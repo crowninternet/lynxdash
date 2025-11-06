@@ -30,16 +30,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   useEffect(() => {
     // Update currentUser when user prop changes (e.g., after login)
     setCurrentUser(user);
-    
-    // Load full profile if user is available and we haven't loaded it for this user yet
-    // This ensures we get the background_image from the API
-    if (user && user.id && !profileLoadedRef.current) {
-      profileLoadedRef.current = true;
-      loadUserProfile();
-    } else if (!user) {
-      // Reset flag when user logs out
-      profileLoadedRef.current = false;
-    }
+    // Don't load profile here - it's already loaded in loadData() to avoid duplicate calls
   }, [user]); // Run when user prop changes
 
   const loadUserProfile = async () => {
@@ -65,23 +56,28 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const loadData = async () => {
     try {
       setLoading(true);
-      // Load bookmarks, categories, and user profile in parallel for faster loading
-      const [bookmarksRes, categoriesRes, profileRes] = await Promise.all([
+      // Load bookmarks and categories in parallel (profile is optional, load separately)
+      const [bookmarksRes, categoriesRes] = await Promise.all([
         bookmarksAPI.getAll(),
-        categoriesAPI.getAll(),
-        userAPI.getProfile().catch(err => {
-          // Don't fail if profile load fails - we already have user data
-          console.warn('Profile load failed, using existing user data:', err);
-          return { data: currentUser };
-        })
+        categoriesAPI.getAll()
       ]);
+      // Update state immediately as data arrives (progressive loading)
       setBookmarks(bookmarksRes.data);
       setCategories(categoriesRes.data);
-      // Update currentUser with full profile data if available
-      if (profileRes?.data) {
-        setCurrentUser(profileRes.data);
-        profileLoadedRef.current = true;
-      }
+      
+      // Load profile separately and non-blocking (optional enhancement)
+      // Don't block UI if profile load fails - we already have user data from login
+      userAPI.getProfile()
+        .then(response => {
+          if (response?.data) {
+            setCurrentUser(response.data);
+            profileLoadedRef.current = true;
+          }
+        })
+        .catch(err => {
+          console.warn('Profile load failed, using existing user data:', err);
+          // Don't fail - we already have user data from login
+        });
     } catch (error) {
       console.error('Error loading data:', error);
       if (error.response?.status === 401 || error.response?.status === 403) {
@@ -239,16 +235,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
-          <div className="text-lg text-gray-700 dark:text-gray-300">Loading...</div>
-        </div>
-      </div>
-    );
-  }
+  // Don't block entire UI - render immediately and show loading states per section
+  // This provides instant feedback and better perceived performance
 
   return (
     <>
@@ -372,7 +360,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               isOver ? 'bg-blue-50' : ''
             }`}
           >
-            {categoryLoading ? (
+            {loading || categoryLoading ? (
               <div className="col-span-full text-center py-12">
                 <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
                 <p className="text-gray-500 dark:text-gray-400">Loading bookmarks...</p>
