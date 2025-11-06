@@ -592,17 +592,22 @@ function UserSettings({ user, onClose, onUpdate }) {
                         backgroundImage: (() => {
                           const img = previewUrl || formData.background_image;
                           if (!img) return 'none';
-                          // If it's base64, use directly
-                          if (img.startsWith('data:image/')) {
-                            return `url(${img})`;
+                          // Use previewUrl (base64) only for preview before upload
+                          if (previewUrl && previewUrl.startsWith('data:image/')) {
+                            return `url(${previewUrl})`;
                           }
-                          // If it's a file path, construct URL
-                          if (img.startsWith('http')) {
-                            return `url(${img})`;
+                          // For stored images, always use URL reference
+                          if (img && !img.startsWith('data:image/')) {
+                            // If it's already a full URL, use it directly
+                            if (img.startsWith('http://') || img.startsWith('https://')) {
+                              return `url(${img})`;
+                            }
+                            // It's a relative path - construct full URL using API base URL
+                            const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
+                            const path = img.startsWith('/') ? img : `/${img}`;
+                            return `url(${API_BASE_URL}${path})`;
                           }
-                          // Relative path
-                          const path = img.startsWith('/') ? img : `/${img}`;
-                          return `url(${path})`;
+                          return 'none';
                         })(),
                         backgroundColor: 'rgba(0, 0, 0, 0.1)',
                         backgroundPosition: 'center center',
