@@ -84,6 +84,17 @@ function App() {
     }
   }, [darkMode]);
 
+  /**
+   * Handle login - optimized for instant UI feedback
+   * 
+   * Performance optimizations:
+   * - Stores tokens immediately (before state update) for faster API calls
+   * - Applies dark mode immediately (before navigation)
+   * - Sets user state last (triggers React Router navigation)
+   * - All operations synchronous (no async delays)
+   * 
+   * This ensures the UI updates instantly and navigation happens immediately.
+   */
   const handleLogin = (userData, accessToken, refreshToken) => {
     const startTime = performance.now();
     console.log('[App] handleLogin called at', startTime);
