@@ -14,7 +14,6 @@ function Login({ onLogin }) {
   const [error, setError] = useState('');
   const [passwordErrors, setPasswordErrors] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const validatePassword = (password) => {
     const errors = [];
@@ -54,64 +53,42 @@ function Login({ onLogin }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    // Prevent double submissions
-    if (isSubmitting) return;
-    
     setError('');
     setLoading(true);
-    setIsSubmitting(true);
 
     try {
-      let response;
       if (isRegister) {
         if (formData.password !== formData.confirmPassword) {
           setError('Passwords do not match');
           setLoading(false);
-          setIsSubmitting(false);
           return;
         }
         const passwordValidation = validatePassword(formData.password);
         if (passwordValidation.length > 0) {
           setError('Password does not meet requirements');
           setLoading(false);
-          setIsSubmitting(false);
           return;
         }
-        response = await authAPI.register(
+        const response = await authAPI.register(
           formData.username,
           formData.email,
           formData.password
         );
+        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
       } else {
-        response = await authAPI.login(
+        const response = await authAPI.login(
           formData.username,
           formData.password
         );
+        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
       }
-      
-      // Immediately call onLogin for instant UI update (optimistic update)
-      onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
-      // Navigation happens immediately via App.jsx routing - no delay needed
     } catch (err) {
       console.error('Registration/Login error:', err);
-      console.error('Error details:', {
-        message: err.message,
-        code: err.code,
-        response: err.response,
-        request: err.request,
-        config: err.config
-      });
       
       // Handle network errors
       if (!err.response) {
-        console.error('Network error - no response received');
-        console.error('Request URL:', err.config?.url);
-        console.error('Base URL:', err.config?.baseURL);
-        console.error('Full URL:', err.config?.baseURL + err.config?.url);
-        setError(`Network error: Unable to connect to server. Please check your connection. (${err.message || 'Unknown error'})`);
+        setError('Network error: Unable to connect to server. Please check your connection.');
         setLoading(false);
-        setIsSubmitting(false);
         return;
       }
 
@@ -135,22 +112,21 @@ function Login({ onLogin }) {
       }
     } finally {
       setLoading(false);
-      setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-      <div className="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl w-full max-w-md border border-gray-200 dark:border-gray-700">
-        <h1 className="text-3xl font-bold text-center mb-6 text-gray-800 dark:text-gray-100">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+      <div className="bg-white p-8 rounded-lg shadow-xl w-full max-w-md">
+        <h1 className="text-3xl font-bold text-center mb-6 text-gray-800">
           Dashy
         </h1>
-        <h2 className="text-xl font-semibold text-center mb-6 text-gray-600 dark:text-gray-400">
+        <h2 className="text-xl font-semibold text-center mb-6 text-gray-600">
           {isRegister ? 'Create Account' : 'Sign In'}
         </h2>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 rounded" role="alert">
+          <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded" role="alert">
             <p className="font-medium">Error:</p>
             <p>{error}</p>
           </div>
@@ -158,7 +134,7 @@ function Login({ onLogin }) {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="username" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-1">
               Username
             </label>
             <input
@@ -170,13 +146,13 @@ function Login({ onLogin }) {
               required
               pattern="[a-zA-Z0-9_]+"
               title="Only letters, numbers, and underscores allowed"
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
 
           {isRegister && (
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
                 Email
               </label>
               <input
@@ -186,13 +162,13 @@ function Login({ onLogin }) {
                 value={formData.email}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
               Password
             </label>
             <input
@@ -203,14 +179,14 @@ function Login({ onLogin }) {
               onChange={handleChange}
               required
               minLength={isRegister ? 8 : undefined}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
             {isRegister && passwordErrors.length > 0 && (
-              <div className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+              <div className="mt-2 text-xs text-gray-600">
                 <p className="font-medium mb-1">Password must contain:</p>
                 <ul className="list-disc list-inside space-y-1">
                   {passwordErrors.map((err, idx) => (
-                    <li key={idx} className="text-red-600 dark:text-red-400">{err}</li>
+                    <li key={idx} className="text-red-600">{err}</li>
                   ))}
                 </ul>
               </div>
@@ -219,7 +195,7 @@ function Login({ onLogin }) {
 
           {isRegister && (
             <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
                 Confirm Password
               </label>
               <input
@@ -229,15 +205,15 @@ function Login({ onLogin }) {
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
             </div>
           )}
 
           <button
             type="submit"
-            disabled={loading || isSubmitting || (isRegister && passwordErrors.length > 0)}
-            className="w-full bg-blue-600 dark:bg-blue-700 text-white py-2 px-4 rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            disabled={loading || (isRegister && passwordErrors.length > 0)}
+            className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {loading ? 'Processing...' : isRegister ? 'Register' : 'Sign In'}
           </button>
@@ -257,7 +233,7 @@ function Login({ onLogin }) {
                 confirmPassword: ''
               });
             }}
-            className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-sm"
+            className="text-blue-600 hover:text-blue-800 text-sm"
           >
             {isRegister
               ? 'Already have an account? Sign in'
@@ -270,7 +246,7 @@ function Login({ onLogin }) {
             <button
               type="button"
               onClick={() => navigate('/forgot-password')}
-              className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-sm"
+              className="text-blue-600 hover:text-blue-800 text-sm"
             >
               Forgot your password?
             </button>

@@ -65,18 +65,6 @@ try {
   }
 }
 
-// Run global settings migration if table doesn't exist
-try {
-  const globalSettingsMigrationPath = join(__dirname, '../../migrations/add_global_settings.sql');
-  const globalSettingsMigrationSQL = readFileSync(globalSettingsMigrationPath, 'utf8');
-  db.exec(globalSettingsMigrationSQL);
-} catch (error) {
-  // Table might already exist, ignore error
-  if (!error.message.includes('already exists')) {
-    console.warn('Global settings migration warning:', error.message);
-  }
-}
-
 console.log('Database initialized successfully');
 
 export default db;

@@ -1,6 +1,5 @@
 import React, { useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
-import * as HeroIcons from '@heroicons/react/24/outline';
 
 function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover }) {
   const ref = useRef(null);
@@ -68,57 +67,24 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover 
       className={`bg-white dark:bg-gray-800 rounded-lg shadow-md hover:shadow-lg transition-all cursor-pointer ${
         isDragging ? 'opacity-50' : ''
       } ${isOver ? 'ring-2 ring-blue-500' : ''}`}
-      style={{
-        transition: 'background-color 0.2s ease, transform 0.2s ease'
-      }}
-      onMouseEnter={(e) => {
-        if (!isDragging) {
-          // Check if dark mode is active
-          const isDarkMode = document.documentElement.classList.contains('dark') || 
-                            document.documentElement.style.colorScheme === 'dark';
-          // Use gray-200 for light mode, #2a3240 for dark mode
-          e.currentTarget.style.backgroundColor = isDarkMode ? '#2a3240' : '#e5e7eb'; // gray-200
-          e.currentTarget.style.transform = 'scale(1.02)';
-        }
-      }}
-      onMouseLeave={(e) => {
-        if (!isDragging) {
-          // Reset to default - Tailwind classes will handle it
-          e.currentTarget.style.backgroundColor = '';
-          e.currentTarget.style.transform = '';
-        }
-      }}
       onClick={handleClick}
     >
       <div className="p-4">
         <div className="flex items-start justify-between mb-2">
           <div className="flex items-center space-x-2 flex-1 min-w-0">
-{bookmark.icon_url ? (
-              // Check if icon_url is a Heroicon name (ends with 'Icon' and starts with capital letter)
-              bookmark.icon_url.endsWith('Icon') && bookmark.icon_url[0] === bookmark.icon_url[0].toUpperCase() ? (
-                (() => {
-                  const IconComponent = HeroIcons[bookmark.icon_url];
-                  return IconComponent ? (
-                    <IconComponent className="w-6 h-6 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                  ) : (
-                    <div className="w-6 h-6 bg-blue-500 rounded flex-shrink-0"></div>
-                  );
-                })()
+            {bookmark.icon_url ? (
+              // Check if icon_url is an emoji (not a URL) - simple check for emoji patterns
+              bookmark.icon_url.length <= 4 && !bookmark.icon_url.startsWith('http') && !bookmark.icon_url.includes('.') ? (
+                <span className="text-2xl flex-shrink-0">{bookmark.icon_url}</span>
               ) : (
-                // Check if icon_url is an emoji (backward compatibility)
-                bookmark.icon_url.length <= 4 && !bookmark.icon_url.startsWith('http') && !bookmark.icon_url.includes('.') ? (
-                  <span className="text-2xl flex-shrink-0">{bookmark.icon_url}</span>
-                ) : (
-                  // Otherwise, treat as image URL (favicon)
-                  <img
-                    src={bookmark.icon_url}
-                    alt=""
-                    className="w-6 h-6 flex-shrink-0"
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                    }}
-                  />
-                )
+                <img
+                  src={bookmark.icon_url}
+                  alt=""
+                  className="w-6 h-6 flex-shrink-0"
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                  }}
+                />
               )
             ) : (
               <div className="w-6 h-6 bg-blue-500 rounded flex-shrink-0"></div>

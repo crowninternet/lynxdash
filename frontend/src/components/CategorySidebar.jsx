@@ -67,15 +67,15 @@ function CategorySidebar({
   };
 
   return (
-    <div className="w-full md:w-64 h-full bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col">
-      <div className="p-3 md:p-4 border-b border-gray-200 dark:border-gray-700">
+    <div className="w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col">
+      <div className="p-4 border-b border-gray-200 dark:border-gray-700">
         <button
           onClick={() => {
             setEditingCategory(null);
             setFormData({ name: '', color: '#3B82F6', icon: 'folder' });
             setShowForm(true);
           }}
-          className="w-full px-3 md:px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm"
+          className="w-full px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm"
         >
           + New Category
         </button>
@@ -84,41 +84,41 @@ function CategorySidebar({
       <div className="flex-1 overflow-y-auto">
         <button
           onClick={() => onSelectCategory(null)}
-          className={`w-full text-left px-3 md:px-4 py-2 md:py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700 active:bg-gray-100 dark:active:bg-gray-600 transition-colors touch-manipulation ${
+          className={`w-full text-left px-4 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
             selectedCategory === null ? 'bg-blue-50 dark:bg-blue-900/30 border-r-2 border-blue-600 dark:border-blue-500' : ''
           }`}
         >
-          <span className="font-medium text-gray-700 dark:text-gray-200 text-sm md:text-base">All Bookmarks</span>
+          <span className="font-medium text-gray-700 dark:text-gray-200">All Bookmarks</span>
         </button>
 
         {categories.map((category) => (
           <div
             key={category.id}
-            className={`group hover:bg-gray-50 dark:hover:bg-gray-700 active:bg-gray-100 dark:active:bg-gray-600 transition-colors touch-manipulation ${
+            className={`group hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
               selectedCategory === category.id ? 'bg-blue-50 dark:bg-blue-900/30 border-r-2 border-blue-600 dark:border-blue-500' : ''
             }`}
           >
-            <div className="flex items-center justify-between px-3 md:px-4 py-2 md:py-1.5">
+            <div className="flex items-center justify-between px-4 py-1.5">
               <button
                 onClick={() => onSelectCategory(category.id)}
-                className="flex-1 text-left flex items-center space-x-2 min-w-0 touch-manipulation"
+                className="flex-1 text-left flex items-center space-x-2 min-w-0"
               >
                 <div
                   className="w-4 h-4 rounded flex-shrink-0"
                   style={{ backgroundColor: category.color }}
                 ></div>
-                <span className="font-medium text-gray-700 dark:text-gray-200 truncate text-sm md:text-base">{category.name}</span>
+                <span className="font-medium text-gray-700 dark:text-gray-200 truncate">{category.name}</span>
               </button>
-              <div className="flex items-center space-x-1 opacity-0 md:group-hover:opacity-100 transition-opacity flex-shrink-0 ml-2">
+              <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 ml-2">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     startEdit(category);
                   }}
-                  className="p-1.5 md:p-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded transition-colors touch-manipulation"
+                  className="p-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded transition-colors"
                   title="Edit category"
                 >
-                  <svg className="w-5 h-5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
                 </button>
@@ -127,10 +127,10 @@ function CategorySidebar({
                     e.stopPropagation();
                     handleDelete(category.id);
                   }}
-                  className="p-1.5 md:p-1 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors touch-manipulation"
+                  className="p-1 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors"
                   title="Delete category"
                 >
-                  <svg className="w-5 h-5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
                 </button>
