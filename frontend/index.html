@@ -5,6 +5,31 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashy - Modern Dashboard</title>
+    <script>
+      // Apply theme immediately to prevent white flash
+      (function() {
+        try {
+          const storedUser = localStorage.getItem('user');
+          if (storedUser) {
+            const userData = JSON.parse(storedUser);
+            if (userData.dark_mode) {
+              document.documentElement.classList.add('dark');
+              document.body.className = 'bg-gray-900';
+            } else {
+              document.documentElement.classList.remove('dark');
+              document.body.className = 'bg-gray-50';
+            }
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.body.className = 'bg-gray-50';
+          }
+        } catch (e) {
+          // Default to light mode if parsing fails
+          document.documentElement.classList.remove('dark');
+          document.body.className = 'bg-gray-50';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

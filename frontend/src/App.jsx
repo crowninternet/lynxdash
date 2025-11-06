@@ -15,15 +15,38 @@ function App() {
     const accessToken = localStorage.getItem('accessToken');
     const refreshToken = localStorage.getItem('refreshToken');
     
+    // Apply theme immediately from localStorage to prevent white flash
+    if (storedUser) {
+      try {
+        const userData = JSON.parse(storedUser);
+        if (userData.dark_mode) {
+          document.documentElement.classList.add('dark');
+          document.body.className = 'dark:bg-gray-900 bg-gray-50';
+        } else {
+          document.documentElement.classList.remove('dark');
+          document.body.className = 'bg-gray-50';
+        }
+      } catch (error) {
+        // If parsing fails, default to light mode
+        document.documentElement.classList.remove('dark');
+        document.body.className = 'bg-gray-50';
+      }
+    } else {
+      // No user data, default to light mode
+      document.documentElement.classList.remove('dark');
+      document.body.className = 'bg-gray-50';
+    }
+    
     if (storedUser && accessToken && refreshToken) {
       try {
         const userData = JSON.parse(storedUser);
         // Set user immediately for instant UI rendering (non-blocking)
         setUser(userData);
-        // Apply dark mode preference immediately
+        // Apply dark mode preference immediately (already done above, but ensure it's set)
         if (userData.dark_mode) {
           setDarkMode(true);
           document.documentElement.classList.add('dark');
+          document.body.className = 'dark:bg-gray-900 bg-gray-50';
         }
         
         // Check token validity in background (non-blocking)
@@ -146,9 +169,14 @@ function App() {
   };
 
   if (loading) {
+    // Apply theme to body immediately for proper background
+    const isDark = document.documentElement.classList.contains('dark');
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg">Loading...</div>
+      <div className={`min-h-screen flex items-center justify-center ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
+        <div className="text-center">
+          <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
+          <p className={`text-lg ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Loading Dashy...</p>
+        </div>
       </div>
     );
   }
