@@ -434,7 +434,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           }}
         >
           {/* Wrapper to ensure overlay matches full scrollable content height */}
-          <div className="relative -m-6 min-h-full">
+          <div className="relative -m-6" style={{ minHeight: '100%' }}>
             {/* Opacity overlay - covers only the bookmarks panel, spans full scrollable height */}
             <div
               style={{
@@ -442,7 +442,6 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 top: 0,
                 left: 0,
                 right: 0,
-                bottom: 0,
                 width: '100%',
                 backgroundColor: currentUser?.background_image 
                   ? (currentUser.dark_mode 
@@ -452,6 +451,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 pointerEvents: 'none',
                 zIndex: 0
               }}
+              className="h-full min-h-full"
             />
             <div
               style={{
