@@ -35,7 +35,13 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   useEffect(() => {
     // Update currentUser when user prop changes (e.g., after login)
     setCurrentUser(user);
-    // Don't load profile here - it's already loaded in loadData() to avoid duplicate calls
+    
+    // If user doesn't have background_image (e.g., loaded from localStorage),
+    // load the full profile to get background_image
+    if (user && !user.background_image) {
+      console.log('[Dashboard] User missing background_image, loading profile...');
+      loadUserProfile();
+    }
   }, [user]); // Run when user prop changes
 
   const loadUserProfile = async () => {
