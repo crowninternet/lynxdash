@@ -194,13 +194,18 @@ api.interceptors.response.use(
 );
 
 // Create a separate axios instance for auth endpoints to avoid interceptor overhead
-// This instance bypasses token refresh logic and has shorter timeout
+// Bypass Vite proxy and connect directly to backend for faster auth calls
+// This avoids SSL/TLS handshake overhead in the proxy layer
+// Note: Browser will handle HTTPS automatically, no need for Node.js httpsAgent
+const AUTH_BACKEND_URL = import.meta.env.VITE_AUTH_BACKEND_URL || 'https://localhost:3001';
+
 const authApi = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: AUTH_BACKEND_URL, // Direct backend URL, bypasses Vite proxy
   headers: {
     'Content-Type': 'application/json',
   },
   timeout: 10000, // 10 second timeout for auth calls
+  // Browser handles HTTPS automatically - no need for httpsAgent
 });
 
 export const authAPI = {
