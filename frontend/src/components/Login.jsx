@@ -58,11 +58,15 @@ function Login({ onLogin }) {
     // Prevent double submissions
     if (isSubmitting) return;
     
+    const startTime = performance.now();
+    console.log('[Login] Starting login at', startTime);
+    
     setError('');
     setLoading(true);
     setIsSubmitting(true);
 
     try {
+      let response;
       if (isRegister) {
         if (formData.password !== formData.confirmPassword) {
           setError('Passwords do not match');
@@ -77,23 +81,29 @@ function Login({ onLogin }) {
           setIsSubmitting(false);
           return;
         }
-        const response = await authAPI.register(
+        const apiStart = performance.now();
+        response = await authAPI.register(
           formData.username,
           formData.email,
           formData.password
         );
-        // Immediately call onLogin for instant UI update (optimistic update)
-        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
-        // Navigation happens immediately via App.jsx routing - no delay needed
+        console.log('[Login] Register API call took', performance.now() - apiStart, 'ms');
       } else {
-        const response = await authAPI.login(
+        const apiStart = performance.now();
+        response = await authAPI.login(
           formData.username,
           formData.password
         );
-        // Immediately call onLogin for instant UI update (optimistic update)
-        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
-        // Navigation happens immediately via App.jsx routing - no delay needed
+        console.log('[Login] Login API call took', performance.now() - apiStart, 'ms');
       }
+      
+      console.log('[Login] API response received, calling onLogin');
+      const onLoginStart = performance.now();
+      // Immediately call onLogin for instant UI update (optimistic update)
+      onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
+      console.log('[Login] onLogin call took', performance.now() - onLoginStart, 'ms');
+      console.log('[Login] Total login time:', performance.now() - startTime, 'ms');
+      // Navigation happens immediately via App.jsx routing - no delay needed
     } catch (err) {
       console.error('Registration/Login error:', err);
       

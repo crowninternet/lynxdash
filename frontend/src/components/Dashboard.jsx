@@ -17,7 +17,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [showSettings, setShowSettings] = useState(false);
   const [editingBookmark, setEditingBookmark] = useState(null);
   const [currentUser, setCurrentUser] = useState(user);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // Start as false - render immediately
   const [saving, setSaving] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
   const profileLoadedRef = useRef(false);
@@ -54,21 +54,37 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   };
 
   const loadData = async () => {
+    // Don't set loading to true - render UI immediately
+    // This allows the Dashboard to appear instantly while data loads in background
+    const startTime = performance.now();
+    console.log('[Dashboard] Starting data load at', startTime);
+    
     try {
-      setLoading(true);
-      // Load bookmarks and categories in parallel (profile is optional, load separately)
+      // Load bookmarks and categories in parallel
+      const bookmarksStart = performance.now();
+      const categoriesStart = performance.now();
+      
       const [bookmarksRes, categoriesRes] = await Promise.all([
-        bookmarksAPI.getAll(),
-        categoriesAPI.getAll()
+        bookmarksAPI.getAll().then(res => {
+          console.log('[Dashboard] Bookmarks loaded in', performance.now() - bookmarksStart, 'ms');
+          return res;
+        }),
+        categoriesAPI.getAll().then(res => {
+          console.log('[Dashboard] Categories loaded in', performance.now() - categoriesStart, 'ms');
+          return res;
+        })
       ]);
+      
       // Update state immediately as data arrives (progressive loading)
       setBookmarks(bookmarksRes.data);
       setCategories(categoriesRes.data);
+      console.log('[Dashboard] Initial data loaded in', performance.now() - startTime, 'ms');
       
       // Load profile separately and non-blocking (optional enhancement)
       // Don't block UI if profile load fails - we already have user data from login
       userAPI.getProfile()
         .then(response => {
+          console.log('[Dashboard] Profile loaded in', performance.now() - startTime, 'ms');
           if (response?.data) {
             setCurrentUser(response.data);
             profileLoadedRef.current = true;
@@ -79,7 +95,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           // Don't fail - we already have user data from login
         });
     } catch (error) {
-      console.error('Error loading data:', error);
+      console.error('[Dashboard] Error loading data:', error);
       if (error.response?.status === 401 || error.response?.status === 403) {
         // Session expired, redirect to login
         localStorage.removeItem('accessToken');
@@ -87,9 +103,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         localStorage.removeItem('user');
         window.location.href = '/login';
       }
-    } finally {
-      setLoading(false);
     }
+    console.log('[Dashboard] Total load time:', performance.now() - startTime, 'ms');
   };
 
   const handleCategorySelect = (categoryId) => {
@@ -360,7 +375,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               isOver ? 'bg-blue-50' : ''
             }`}
           >
-            {loading || categoryLoading ? (
+            {/* Show loading only if we have no bookmarks yet and are still loading */}
+            {bookmarks.length === 0 && (loading || categoryLoading) ? (
               <div className="col-span-full text-center py-12">
                 <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
                 <p className="text-gray-500 dark:text-gray-400">Loading bookmarks...</p>
