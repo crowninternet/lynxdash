@@ -17,3 +17,4 @@ INSERT OR IGNORE INTO global_settings (key, value, encrypted) VALUES
     ('ambient_app_key', '0f6e52a372084f6a9b92673d2d32a2d1a54372ace9b3440dae3b44e72c48a44a', 0),
     ('ambient_device_name', 'SolarShed73', 0);
 
+
