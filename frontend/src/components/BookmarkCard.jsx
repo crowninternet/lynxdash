@@ -68,6 +68,22 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover 
       className={`bg-white dark:bg-gray-800 rounded-lg shadow-md hover:shadow-lg transition-all cursor-pointer ${
         isDragging ? 'opacity-50' : ''
       } ${isOver ? 'ring-2 ring-blue-500' : ''}`}
+      style={{
+        transition: 'background-color 0.2s ease, transform 0.2s ease'
+      }}
+      onMouseEnter={(e) => {
+        if (!isDragging) {
+          e.currentTarget.style.backgroundColor = '#2a3240';
+          e.currentTarget.style.transform = 'scale(1.02)';
+        }
+      }}
+      onMouseLeave={(e) => {
+        if (!isDragging) {
+          // Reset to default - Tailwind classes will handle it
+          e.currentTarget.style.backgroundColor = '';
+          e.currentTarget.style.transform = '';
+        }
+      }}
       onClick={handleClick}
     >
       <div className="p-4">
