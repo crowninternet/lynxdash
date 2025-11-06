@@ -95,7 +95,7 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover 
                 (() => {
                   const IconComponent = HeroIcons[bookmark.icon_url];
                   return IconComponent ? (
-                    <IconComponent className="w-6 h-6 flex-shrink-0 text-gray-700 dark:text-gray-300" />
+                    <IconComponent className="w-6 h-6 flex-shrink-0 text-blue-600 dark:text-blue-400" />
                   ) : (
                     <div className="w-6 h-6 bg-blue-500 rounded flex-shrink-0"></div>
                   );
