@@ -469,6 +469,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           <div className="relative -m-6">
             {/* Opacity overlay - covers only the bookmarks panel, spans full scrollable height */}
             <div
+              ref={overlayRef}
               style={{
                 position: 'absolute',
                 top: 0,
@@ -483,25 +484,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 pointerEvents: 'none',
                 zIndex: 0
               }}
-              className="h-full"
-              ref={(el) => {
-                if (el && el.parentElement) {
-                  const parent = el.parentElement;
-                  const contentDiv = parent.querySelector('[style*="zIndex: 1"]');
-                  if (contentDiv) {
-                    const updateHeight = () => {
-                      el.style.height = `${contentDiv.scrollHeight}px`;
-                    };
-                    updateHeight();
-                    // Update on content changes
-                    const observer = new MutationObserver(updateHeight);
-                    observer.observe(contentDiv, { childList: true, subtree: true });
-                    return () => observer.disconnect();
-                  }
-                }
-              }}
             />
             <div
+              ref={contentRef}
               style={{
                 position: 'relative',
                 zIndex: 1,
