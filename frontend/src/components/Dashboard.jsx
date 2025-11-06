@@ -85,20 +85,12 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       setCategories(categoriesRes.data);
       console.log('[Dashboard] Initial data loaded in', performance.now() - startTime, 'ms');
       
-      // Load profile separately and non-blocking (optional enhancement)
-      // Don't block UI if profile load fails - we already have user data from login
-      userAPI.getProfile()
-        .then(response => {
-          console.log('[Dashboard] Profile loaded in', performance.now() - startTime, 'ms');
-          if (response?.data) {
-            setCurrentUser(response.data);
-            profileLoadedRef.current = true;
-          }
-        })
-        .catch(err => {
-          console.warn('Profile load failed, using existing user data:', err);
-          // Don't fail - we already have user data from login
-        });
+      // Skip profile load entirely - we already have user data from login
+      // Profile load was taking 7+ seconds due to network/proxy overhead
+      // The user data from login includes all necessary fields (dark_mode, background_image, etc.)
+      // Only load profile if we need to refresh background_image after upload
+      // This saves 7+ seconds on initial load
+      console.log('[Dashboard] Skipping profile load - using user data from login');
     } catch (error) {
       console.error('[Dashboard] Error loading data:', error);
       if (error.response?.status === 401 || error.response?.status === 403) {
