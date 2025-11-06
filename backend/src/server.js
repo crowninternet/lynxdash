@@ -1,8 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import https from 'https';
-import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
@@ -16,10 +14,6 @@ import './config/database.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-
-// SSL Certificate paths
-const SSL_KEY_PATH = join(__dirname, '../../ssl/key.pem');
-const SSL_CERT_PATH = join(__dirname, '../../ssl/cert.pem');
 
 // Security headers middleware
 // Trust nginx proxy headers (nginx handles SSL termination)
