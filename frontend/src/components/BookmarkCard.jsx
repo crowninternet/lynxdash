@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
+import * as HeroIcons from '@heroicons/react/24/outline';
 
 function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover }) {
   const ref = useRef(null);
@@ -72,19 +73,32 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover 
       <div className="p-4">
         <div className="flex items-start justify-between mb-2">
           <div className="flex items-center space-x-2 flex-1 min-w-0">
-            {bookmark.icon_url ? (
-              // Check if icon_url is an emoji (not a URL) - simple check for emoji patterns
-              bookmark.icon_url.length <= 4 && !bookmark.icon_url.startsWith('http') && !bookmark.icon_url.includes('.') ? (
-                <span className="text-2xl flex-shrink-0">{bookmark.icon_url}</span>
+{bookmark.icon_url ? (
+              // Check if icon_url is a Heroicon name (ends with 'Icon' and starts with capital letter)
+              bookmark.icon_url.endsWith('Icon') && bookmark.icon_url[0] === bookmark.icon_url[0].toUpperCase() ? (
+                (() => {
+                  const IconComponent = HeroIcons[bookmark.icon_url];
+                  return IconComponent ? (
+                    <IconComponent className="w-6 h-6 flex-shrink-0 text-gray-700 dark:text-gray-300" />
+                  ) : (
+                    <div className="w-6 h-6 bg-blue-500 rounded flex-shrink-0"></div>
+                  );
+                })()
               ) : (
-                <img
-                  src={bookmark.icon_url}
-                  alt=""
-                  className="w-6 h-6 flex-shrink-0"
-                  onError={(e) => {
-                    e.target.style.display = 'none';
-                  }}
-                />
+                // Check if icon_url is an emoji (backward compatibility)
+                bookmark.icon_url.length <= 4 && !bookmark.icon_url.startsWith('http') && !bookmark.icon_url.includes('.') ? (
+                  <span className="text-2xl flex-shrink-0">{bookmark.icon_url}</span>
+                ) : (
+                  // Otherwise, treat as image URL (favicon)
+                  <img
+                    src={bookmark.icon_url}
+                    alt=""
+                    className="w-6 h-6 flex-shrink-0"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                    }}
+                  />
+                )
               )
             ) : (
               <div className="w-6 h-6 bg-blue-500 rounded flex-shrink-0"></div>
