@@ -106,10 +106,21 @@ function Login({ onLogin }) {
       // Navigation happens immediately via App.jsx routing - no delay needed
     } catch (err) {
       console.error('Registration/Login error:', err);
+      console.error('Error details:', {
+        message: err.message,
+        code: err.code,
+        response: err.response,
+        request: err.request,
+        config: err.config
+      });
       
       // Handle network errors
       if (!err.response) {
-        setError('Network error: Unable to connect to server. Please check your connection.');
+        console.error('Network error - no response received');
+        console.error('Request URL:', err.config?.url);
+        console.error('Base URL:', err.config?.baseURL);
+        console.error('Full URL:', err.config?.baseURL + err.config?.url);
+        setError(`Network error: Unable to connect to server. Please check your connection. (${err.message || 'Unknown error'})`);
         setLoading(false);
         setIsSubmitting(false);
         return;

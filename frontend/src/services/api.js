@@ -213,7 +213,9 @@ const authApi = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 3000, // 3 second timeout for auth calls (fail fast)
+  timeout: 10000, // Increased timeout to 10s for network issues
+  // Ensure CORS is handled properly
+  withCredentials: false,
 });
 
 export const authAPI = {
