@@ -85,11 +85,22 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       setCategories(categoriesRes.data);
       console.log('[Dashboard] Initial data loaded in', performance.now() - startTime, 'ms');
       
-      // Skip profile load entirely - we already have user data from login
-      // Profile load was taking 7+ seconds due to network/proxy overhead
-      // The user data from login includes all necessary fields (dark_mode, background_image, etc.)
-      // Only load profile if we need to refresh background_image after upload
-      // This saves 7+ seconds on initial load
+      /**
+       * Performance Optimization: Skip profile load on initial mount
+       * 
+       * The profile endpoint was taking 7+ seconds due to network/proxy SSL overhead.
+       * Since login already returns all necessary user data (dark_mode, background_image, etc.),
+       * we skip the profile load entirely on Dashboard mount.
+       * 
+       * This saves 7+ seconds on initial load without losing any functionality.
+       * Profile will still be loaded when needed (e.g., after background image upload).
+       * 
+       * See: /api/auth/login endpoint returns full user object including:
+       * - dark_mode
+       * - background_image
+       * - background_opacity
+       * - username, email, id
+       */
       console.log('[Dashboard] Skipping profile load - using user data from login');
     } catch (error) {
       console.error('[Dashboard] Error loading data:', error);
