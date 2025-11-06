@@ -46,17 +46,24 @@
             document.documentElement.classList.remove('dark');
           }
           
-          // Set root div background when it exists
+          // Set root div background when it exists (use DOMContentLoaded as fallback)
           const setRootBg = () => {
             const root = document.getElementById('root');
-            if (root) {
+            if (root && root.style) {
               root.style.backgroundColor = bgColor;
-            } else {
-              // Retry if root doesn't exist yet
-              setTimeout(setRootBg, 10);
             }
           };
+          
+          // Try immediately
           setRootBg();
+          
+          // Also try when DOM is ready (in case script runs before root exists)
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', setRootBg);
+          } else {
+            // DOM already loaded, try again
+            setTimeout(setRootBg, 0);
+          }
         } catch (e) {
           // Default to light mode if parsing fails
           document.documentElement.classList.remove('dark');
