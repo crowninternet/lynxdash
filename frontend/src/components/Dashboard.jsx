@@ -20,7 +20,11 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [loading, setLoading] = useState(false); // Start as false - render immediately
   const [saving, setSaving] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const profileLoadedRef = useRef(false);
+  const drawerRef = useRef(null);
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
 
   useEffect(() => {
     // Load data on mount - but don't block rendering
@@ -108,7 +112,56 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const handleCategorySelect = (categoryId) => {
     setSelectedCategory(categoryId);
     setSearchQuery('');
+    // Close mobile menu after selection
+    setMobileMenuOpen(false);
     // No API call needed - filtering is done client-side via filteredBookmarks
+  };
+
+  // Touch gesture handlers for swipe to open/close drawer
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchMove = (e) => {
+    if (!drawerRef.current) return;
+    
+    const touchX = e.touches[0].clientX;
+    const touchY = e.touches[0].clientY;
+    const deltaX = touchX - touchStartX.current;
+    const deltaY = touchY - touchStartY.current;
+    
+    // Only handle horizontal swipes (more horizontal than vertical)
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 10) {
+      const drawer = drawerRef.current;
+      
+      if (deltaX > 0 && !mobileMenuOpen && touchStartX.current < 20) {
+        // Swiping right from left edge - open drawer
+        drawer.style.transform = `translateX(${Math.min(deltaX, 280)}px)`;
+      } else if (deltaX < 0 && mobileMenuOpen) {
+        // Swiping left - close drawer
+        const currentTranslate = mobileMenuOpen ? 0 : -280;
+        drawer.style.transform = `translateX(${Math.max(currentTranslate + deltaX, -280)}px)`;
+      }
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    if (!drawerRef.current) return;
+    
+    const touchX = e.changedTouches[0].clientX;
+    const deltaX = touchX - touchStartX.current;
+    const drawer = drawerRef.current;
+    
+    // Reset transform
+    drawer.style.transform = '';
+    
+    // Open/close based on swipe distance
+    if (deltaX > 100 && !mobileMenuOpen && touchStartX.current < 20) {
+      setMobileMenuOpen(true);
+    } else if (deltaX < -100 && mobileMenuOpen) {
+      setMobileMenuOpen(false);
+    }
   };
 
   const handleSearch = async (query) => {
@@ -254,25 +307,76 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   return (
     <>
       {saving && <LoadingOverlay message="Saving changes..." />}
-      <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
-      <CategorySidebar
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onSelectCategory={handleCategorySelect}
-        onCategoryCreated={loadData}
-        onCategoryUpdated={loadData}
-        onCategoryDeleted={loadData}
-      />
+      <div 
+        className="flex h-screen bg-gray-50 dark:bg-gray-900"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+      {/* Desktop Sidebar - hidden on mobile */}
+      <div className="hidden md:block">
+        <CategorySidebar
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={handleCategorySelect}
+          onCategoryCreated={loadData}
+          onCategoryUpdated={loadData}
+          onCategoryDeleted={loadData}
+        />
+      </div>
+
+      {/* Mobile Drawer - slides in from left */}
+      <div
+        ref={drawerRef}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transform transition-transform duration-300 ease-in-out md:hidden ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <CategorySidebar
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={handleCategorySelect}
+          onCategoryCreated={loadData}
+          onCategoryUpdated={loadData}
+          onCategoryDeleted={loadData}
+        />
+      </div>
+
+      {/* Mobile overlay backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
-          <div className="px-6 py-4 flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Dashy</h1>
-              <WeatherWidget />
+          <div className="px-4 md:px-6 py-4 flex items-center justify-between">
+            <div className="flex items-center space-x-2 md:space-x-4">
+              {/* Mobile hamburger menu button */}
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="md:hidden p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                aria-label="Toggle menu"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  {mobileMenuOpen ? (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  ) : (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  )}
+                </svg>
+              </button>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-800 dark:text-gray-100">Dashy</h1>
+              <div className="hidden sm:block">
+                <WeatherWidget />
+              </div>
             </div>
-            <div className="flex items-center space-x-4">
-              <span className="text-gray-600 dark:text-gray-300">Welcome, {currentUser.username}</span>
+            <div className="flex items-center space-x-2 md:space-x-4">
+              <span className="hidden sm:inline text-sm md:text-base text-gray-600 dark:text-gray-300">
+                Welcome, {currentUser.username}
+              </span>
               <button
                 onClick={() => {
                   // Optimistic logout - clear UI immediately for instant feedback
@@ -288,12 +392,16 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                     // Navigation happens automatically via App.jsx routing
                   }, 100);
                 }}
-                className="px-4 py-2 text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
+                className="px-3 md:px-4 py-2 text-xs md:text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
                 disabled={saving}
               >
                 {saving ? 'Logging out...' : 'Logout'}
               </button>
             </div>
+          </div>
+          {/* Mobile weather widget - shown below header on small screens */}
+          <div className="sm:hidden px-4 pb-2">
+            <WeatherWidget />
           </div>
         </header>
 
@@ -348,8 +456,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             }}
             className="-m-6"
           >
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-gray-700 dark:text-gray-200">
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <h2 className="text-lg md:text-xl font-semibold text-gray-700 dark:text-gray-200 truncate">
               {searchQuery
                 ? `Search Results: "${searchQuery}"`
                 : selectedCategory
@@ -361,7 +469,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 setEditingBookmark(null);
                 setShowForm(true);
               }}
-              className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
+              className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm md:text-base whitespace-nowrap"
             >
               Add Bookmark
             </button>
@@ -369,8 +477,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
 
           <div
             ref={drop}
-            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 ${
-              isOver ? 'bg-blue-50' : ''
+            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 ${
+              isOver ? 'bg-blue-50 dark:bg-blue-900/20' : ''
             }`}
           >
             {/* Show loading only if we have no bookmarks yet and are still loading */}
