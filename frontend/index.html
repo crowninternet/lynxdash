@@ -6,27 +6,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashy - Modern Dashboard</title>
     <script>
-      // Apply theme immediately to prevent white flash
+      // Apply theme immediately to prevent white flash - runs before any rendering
       (function() {
         try {
           const storedUser = localStorage.getItem('user');
+          let isDark = false;
+          
           if (storedUser) {
             const userData = JSON.parse(storedUser);
-            if (userData.dark_mode) {
-              document.documentElement.classList.add('dark');
-              document.body.className = 'bg-gray-900';
-            } else {
-              document.documentElement.classList.remove('dark');
-              document.body.className = 'bg-gray-50';
-            }
+            isDark = userData.dark_mode === 1 || userData.dark_mode === true;
+          }
+          
+          // Apply theme immediately with inline styles (works before CSS loads)
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.backgroundColor = '#111827'; // gray-900
+            document.body.style.backgroundColor = '#111827'; // gray-900
+            document.body.style.color = '#F3F4F6'; // gray-100
           } else {
             document.documentElement.classList.remove('dark');
-            document.body.className = 'bg-gray-50';
+            document.documentElement.style.backgroundColor = '#F9FAFB'; // gray-50
+            document.body.style.backgroundColor = '#F9FAFB'; // gray-50
+            document.body.style.color = '#111827'; // gray-900
           }
+          
+          // Set body to full height to prevent white flash
+          document.body.style.margin = '0';
+          document.body.style.padding = '0';
+          document.body.style.minHeight = '100vh';
+          document.documentElement.style.minHeight = '100vh';
         } catch (e) {
           // Default to light mode if parsing fails
           document.documentElement.classList.remove('dark');
-          document.body.className = 'bg-gray-50';
+          document.documentElement.style.backgroundColor = '#F9FAFB';
+          document.body.style.backgroundColor = '#F9FAFB';
+          document.body.style.margin = '0';
+          document.body.style.padding = '0';
+          document.body.style.minHeight = '100vh';
         }
       })();
     </script>
