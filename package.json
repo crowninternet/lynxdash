@@ -1,0 +1,29 @@
+{
+  "name": "dashy",
+  "version": "1.0.0",
+  "description": "Modern dashboard application for organizing frequently visited URLs",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm start",
+    "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install",
+    "build:frontend": "cd frontend && npm run build",
+    "restart": "./restart.sh",
+    "start:backend": "pm2 start ecosystem.config.js",
+    "stop:backend": "pm2 stop dashy-backend",
+    "logs:backend": "pm2 logs dashy-backend"
+  },
+  "keywords": [
+    "dashboard",
+    "bookmarks",
+    "urls",
+    "organizer"
+  ],
+  "author": "",
+  "license": "MIT"
+}
+

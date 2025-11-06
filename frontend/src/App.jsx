@@ -1,0 +1,159 @@
+import React, { useState, useEffect } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import Login from './components/Login';
+import Dashboard from './components/Dashboard';
+import ForgotPassword from './components/ForgotPassword';
+import ResetPassword from './components/ResetPassword';
+
+function App() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem('user');
+    const accessToken = localStorage.getItem('accessToken');
+    const refreshToken = localStorage.getItem('refreshToken');
+    
+    if (storedUser && accessToken && refreshToken) {
+      try {
+        const userData = JSON.parse(storedUser);
+        setUser(userData);
+        // Apply dark mode preference
+        if (userData.dark_mode) {
+          setDarkMode(true);
+          document.documentElement.classList.add('dark');
+        }
+        
+        // Verify token is still valid, refresh if needed
+        const checkAndRefreshToken = async () => {
+          try {
+            // Decode token to check expiration
+            const payload = JSON.parse(atob(accessToken.split('.')[1]));
+            const exp = payload.exp * 1000;
+            const buffer = 5 * 60 * 1000; // 5 minutes buffer
+            
+            if (Date.now() >= (exp - buffer)) {
+              // Token is expired or about to expire, refresh it
+              const response = await fetch('/api/auth/refresh', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ refreshToken })
+              });
+              
+              if (response.ok) {
+                const data = await response.json();
+                localStorage.setItem('accessToken', data.accessToken);
+                localStorage.setItem('refreshToken', data.refreshToken);
+              } else {
+                // Refresh token is invalid, clear everything
+                localStorage.removeItem('user');
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('refreshToken');
+                setUser(null);
+              }
+            }
+          } catch (error) {
+            console.error('Token refresh check failed:', error);
+            // If token check fails, clear tokens
+            localStorage.removeItem('user');
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+            setUser(null);
+          }
+        };
+        
+        checkAndRefreshToken();
+      } catch (error) {
+        localStorage.removeItem('user');
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+      }
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [darkMode]);
+
+  const handleLogin = (userData, accessToken, refreshToken) => {
+    setUser(userData);
+    localStorage.setItem('user', JSON.stringify(userData));
+    localStorage.setItem('accessToken', accessToken);
+    localStorage.setItem('refreshToken', refreshToken);
+    // Apply dark mode preference
+    if (userData.dark_mode) {
+      setDarkMode(true);
+      document.documentElement.classList.add('dark');
+    }
+  };
+
+  const handleUserUpdate = (updatedUser) => {
+    setUser(updatedUser);
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+    // Update dark mode preference
+    if (updatedUser.dark_mode) {
+      setDarkMode(true);
+      document.documentElement.classList.add('dark');
+    } else {
+      setDarkMode(false);
+      document.documentElement.classList.remove('dark');
+    }
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    localStorage.removeItem('user');
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg">Loading...</div>
+      </div>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          user ? <Navigate to="/" replace /> : <Login onLogin={handleLogin} />
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={
+          user ? <Navigate to="/" replace /> : <ForgotPassword />
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={
+          user ? <Navigate to="/" replace /> : <ResetPassword />
+        }
+      />
+      <Route
+        path="/*"
+        element={
+          user ? (
+            <Dashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+    </Routes>
+  );
+}
+
+export default App;
+

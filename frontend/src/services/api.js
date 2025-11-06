@@ -1,0 +1,246 @@
+import axios from 'axios';
+
+// Use relative URL to go through Vite proxy
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Helper function to check if token is expired (with 5 minute buffer)
+const isTokenExpired = (token) => {
+  if (!token) return true;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    const exp = payload.exp * 1000; // Convert to milliseconds
+    const buffer = 5 * 60 * 1000; // 5 minutes buffer
+    return Date.now() >= (exp - buffer);
+  } catch {
+    return true;
+  }
+};
+
+// Helper function to refresh token
+const refreshToken = async () => {
+  const refreshTokenValue = localStorage.getItem('refreshToken');
+  if (!refreshTokenValue) {
+    throw new Error('No refresh token available');
+  }
+
+  try {
+    const response = await axios.post(`${API_BASE_URL || ''}/api/auth/refresh`, {
+      refreshToken: refreshTokenValue
+    }, {
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+
+    const { accessToken, refreshToken: newRefreshToken } = response.data;
+    localStorage.setItem('accessToken', accessToken);
+    localStorage.setItem('refreshToken', newRefreshToken);
+    return accessToken;
+  } catch (error) {
+    // If refresh token is invalid/expired, clear everything
+    if (error.response?.status === 401) {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+      throw new Error('Refresh token expired. Please log in again.');
+    }
+    throw error;
+  }
+};
+
+// Add access token to requests if available, and refresh if expired
+let isRefreshing = false;
+let refreshPromise = null;
+
+api.interceptors.request.use(async (config) => {
+  // Skip token check for auth endpoints
+  if (config.url?.includes('/api/auth/')) {
+    return config;
+  }
+
+  let accessToken = localStorage.getItem('accessToken');
+  
+  // Check if token is expired and refresh if needed
+  if (accessToken && isTokenExpired(accessToken)) {
+    // If already refreshing, wait for that promise
+    if (isRefreshing && refreshPromise) {
+      try {
+        accessToken = await refreshPromise;
+      } catch (error) {
+        // Refresh failed, will be handled by response interceptor
+        console.error('Token refresh in progress failed:', error);
+      }
+    } else {
+      // Start refresh
+      isRefreshing = true;
+      refreshPromise = refreshToken();
+      try {
+        accessToken = await refreshPromise;
+      } catch (error) {
+        // Refresh failed, clear flag
+        isRefreshing = false;
+        refreshPromise = null;
+        console.error('Failed to refresh token:', error);
+        // Don't block the request, let the response interceptor handle it
+      } finally {
+        isRefreshing = false;
+        refreshPromise = null;
+      }
+    }
+  }
+
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return config;
+});
+
+// Handle auth errors and token refresh
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Skip refresh for auth endpoints to avoid infinite loop
+    if (originalRequest.url?.includes('/api/auth/refresh') || 
+        originalRequest.url?.includes('/api/auth/login') || 
+        originalRequest.url?.includes('/api/auth/register')) {
+      return Promise.reject(error);
+    }
+
+    // If token expired, try to refresh (only once per request)
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+
+      try {
+        // Use existing refresh promise if one is in progress
+        let newAccessToken;
+        if (isRefreshing && refreshPromise) {
+          newAccessToken = await refreshPromise;
+        } else {
+          isRefreshing = true;
+          refreshPromise = refreshToken();
+          newAccessToken = await refreshPromise;
+          isRefreshing = false;
+          refreshPromise = null;
+        }
+
+        // Retry original request with new token
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        return api(originalRequest);
+      } catch (refreshError) {
+        // Refresh failed - tokens are invalid/expired
+        isRefreshing = false;
+        refreshPromise = null;
+        console.error('Token refresh failed:', refreshError);
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+        
+        // Redirect to login
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+        return Promise.reject(new Error('Session expired. Please log in again.'));
+      }
+    }
+
+    // If 403 or other auth error, check if we should redirect
+    if (error.response?.status === 403 || error.response?.status === 401) {
+      const hasTokens = localStorage.getItem('accessToken') && localStorage.getItem('refreshToken');
+      if (!hasTokens && window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      } else if (error.response?.status === 403) {
+        // 403 means invalid token, try to refresh once
+        if (!originalRequest._retry && hasTokens) {
+          originalRequest._retry = true;
+          try {
+            const newAccessToken = await refreshToken();
+            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+            return api(originalRequest);
+          } catch (refreshError) {
+            // Refresh failed, clear and redirect
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+            localStorage.removeItem('user');
+            if (window.location.pathname !== '/login') {
+              window.location.href = '/login';
+            }
+            return Promise.reject(new Error('Session expired. Please log in again.'));
+          }
+        } else {
+          // Already retried or no tokens, redirect to login
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('user');
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login';
+          }
+        }
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export const authAPI = {
+  register: (username, email, password) =>
+    api.post('/api/auth/register', { username, email, password }),
+  login: (username, password) =>
+    api.post('/api/auth/login', { username, password }),
+  refresh: (refreshToken) =>
+    api.post('/api/auth/refresh', { refreshToken }),
+};
+
+export const bookmarksAPI = {
+  getAll: (categoryId = null) =>
+    api.get('/api/bookmarks', { params: { category_id: categoryId } }),
+  getOne: (id) => api.get(`/api/bookmarks/${id}`),
+  search: (query) => api.get('/api/bookmarks/search', { params: { q: query } }),
+  create: (data) => api.post('/api/bookmarks', data),
+  update: (id, data) => api.put(`/api/bookmarks/${id}`, data),
+  delete: (id) => api.delete(`/api/bookmarks/${id}`),
+  reorder: (bookmarks) => api.post('/api/bookmarks/reorder', { bookmarks }),
+};
+
+export const categoriesAPI = {
+  getAll: () => api.get('/api/categories'),
+  getOne: (id) => api.get(`/api/categories/${id}`),
+  create: (data) => api.post('/api/categories', data),
+  update: (id, data) => api.put(`/api/categories/${id}`, data),
+  delete: (id) => api.delete(`/api/categories/${id}`),
+  reorder: (categories) => api.post('/api/categories/reorder', { categories }),
+};
+
+export const userAPI = {
+  getProfile: () => api.get('/api/user/profile'),
+  updateProfile: (data) => api.put('/api/user/profile', data),
+  updatePassword: (currentPassword, newPassword) =>
+    api.put('/api/user/password', { currentPassword, newPassword }),
+  configureSendGrid: (apiKey, senderEmail) => {
+    const payload = { senderEmail };
+    if (apiKey) {
+      payload.apiKey = apiKey;
+    }
+    return api.post('/api/user/configure-sendgrid', payload);
+  },
+  getSendGridConfig: () => api.get('/api/user/sendgrid-config'),
+  testSendGrid: () => api.post('/api/user/test-sendgrid'),
+};
+
+export const passwordResetAPI = {
+  requestReset: (email) => api.post('/api/auth/forgot-password', { email }),
+  verifyToken: (token) => api.get(`/api/auth/verify-reset-token/${token}`),
+  resetPassword: (token, password) => api.post('/api/auth/reset-password', { token, password }),
+};
+
+export default api;
+

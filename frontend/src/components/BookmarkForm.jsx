@@ -1,0 +1,228 @@
+import React, { useState, useEffect } from 'react';
+import { bookmarksAPI } from '../services/api';
+import IconPicker from './IconPicker';
+
+function BookmarkForm({ bookmark, categories, onClose, onSave }) {
+  const [formData, setFormData] = useState({
+    title: '',
+    url: '',
+    description: '',
+    category_id: null,
+    icon: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (bookmark) {
+      setFormData({
+        title: bookmark.title || '',
+        url: bookmark.url || '',
+        description: bookmark.description || '',
+        category_id: bookmark.category_id || null,
+        icon: bookmark.icon_url || ''
+      });
+    }
+  }, [bookmark]);
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+    setError('');
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      // Check if we have valid tokens before submitting
+      const accessToken = localStorage.getItem('accessToken');
+      const refreshTokenValue = localStorage.getItem('refreshToken');
+      
+      if (!accessToken || !refreshTokenValue) {
+        setError('Your session has expired. Please log in again.');
+        setTimeout(() => {
+          window.location.href = '/login';
+        }, 2000);
+        return;
+      }
+
+      const submitData = {
+        title: formData.title.trim(),
+        url: formData.url.trim(),
+        description: formData.description?.trim() || null,
+        category_id: formData.category_id || null,
+        icon_url: formData.icon && formData.icon.trim() !== '' ? formData.icon.trim() : null
+      };
+      
+      // Remove icon field, use icon_url for API
+      delete submitData.icon;
+      
+      // Ensure category_id is either a number or null
+      if (submitData.category_id === '' || submitData.category_id === 'null') {
+        submitData.category_id = null;
+      } else if (submitData.category_id) {
+        submitData.category_id = parseInt(submitData.category_id);
+      }
+      
+      console.log('Submitting bookmark data:', submitData);
+      
+      if (bookmark) {
+        await bookmarksAPI.update(bookmark.id, submitData);
+      } else {
+        await bookmarksAPI.create(submitData);
+      }
+      onSave();
+    } catch (err) {
+      console.error('Bookmark save error:', err);
+      console.error('Error response:', err.response?.data);
+      console.error('Error status:', err.response?.status);
+      console.error('Request data:', err.config?.data);
+      
+      // Handle validation errors
+      if (err.response?.status === 400) {
+        const errorData = err.response.data;
+        console.error('Validation errors:', errorData.errors);
+        if (errorData.errors && Array.isArray(errorData.errors)) {
+          const errorMessages = errorData.errors.map(e => {
+            const msg = e.msg || e.message || JSON.stringify(e);
+            const field = e.path || e.param || '';
+            return field ? `${field}: ${msg}` : msg;
+          }).join(', ');
+          setError(`Validation error: ${errorMessages}`);
+        } else {
+          setError(errorData.message || 'Invalid data. Please check your inputs.');
+        }
+      } else if (err.response?.status === 401 || err.message?.includes('Session expired')) {
+        setError('Your session has expired. Redirecting to login...');
+        setTimeout(() => {
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('user');
+          window.location.href = '/login';
+        }, 2000);
+      } else {
+        setError(err.response?.data?.message || err.message || 'An error occurred');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50">
+      <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <h3 className="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-100">
+          {bookmark ? 'Edit Bookmark' : 'New Bookmark'}
+        </h3>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 rounded">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="title" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Title *
+            </label>
+            <input
+              type="text"
+              id="title"
+              name="title"
+              value={formData.title}
+              onChange={handleChange}
+              required
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="url" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              URL *
+            </label>
+            <input
+              type="url"
+              id="url"
+              name="url"
+              value={formData.url}
+              onChange={handleChange}
+              required
+              placeholder="https://example.com"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
+            />
+          </div>
+
+          <IconPicker
+            selectedIcon={formData.icon}
+            onSelectIcon={(icon) => setFormData({ ...formData, icon })}
+          />
+
+          <div>
+            <label htmlFor="description" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Description
+            </label>
+            <textarea
+              id="description"
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              rows="3"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="category_id" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Category
+            </label>
+            <select
+              id="category_id"
+              name="category_id"
+              value={formData.category_id || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  category_id: e.target.value ? parseInt(e.target.value) : null
+                })
+              }
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            >
+              <option value="">Uncategorized</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex space-x-2">
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 transition-colors"
+            >
+              {loading ? 'Saving...' : bookmark ? 'Update' : 'Create'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default BookmarkForm;
+
