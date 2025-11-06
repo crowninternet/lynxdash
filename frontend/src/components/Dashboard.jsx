@@ -428,13 +428,14 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             backgroundSize: 'cover',
             backgroundPosition: 'center center',
             backgroundRepeat: 'no-repeat',
+            backgroundAttachment: 'fixed',
             backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
             backgroundBlendMode: 'normal'
           }}
         >
           <div
             style={{
-              position: 'absolute',
+              position: 'fixed',
               top: 0,
               left: 0,
               right: 0,
@@ -452,7 +453,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             style={{
               position: 'relative',
               zIndex: 1,
-              padding: '1.5rem'
+              padding: '1.5rem',
+              minHeight: '100%'
             }}
             className="-m-6"
           >
