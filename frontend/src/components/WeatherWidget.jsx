@@ -59,17 +59,21 @@ function WeatherWidget() {
    */
   const fetchWeather = useCallback(async () => {
     try {
+      console.log('[WeatherWidget] fetchWeather called');
       setLoading(true);
       setError(null);
       
       // Fetch weather data from backend API
       // The backend handles caching and API calls to Open-Meteo
+      console.log('[WeatherWidget] Calling weatherAPI.getWeather()...');
       const response = await weatherAPI.getWeather();
+      console.log('[WeatherWidget] Weather API response received:', response.data);
       
       // Update state with fetched data
       setWeatherData(response.data);
       setLastUpdate(new Date());
       setRetryCount(0); // Reset retry count on successful fetch
+      console.log('[WeatherWidget] Weather data updated successfully');
     } catch (err) {
       console.error('Weather fetch error:', err);
       
@@ -328,7 +332,7 @@ function WeatherWidget() {
       {/* Last update timestamp */}
       {lastUpdate && (
         <div className="text-xs text-gray-400 dark:text-gray-500">
-          Updated {formatTime(data.date)}
+          Updated {formatTime(lastUpdate.toISOString())}
         </div>
       )}
       
@@ -337,13 +341,18 @@ function WeatherWidget() {
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
+          console.log('[WeatherWidget] Refresh button clicked, loading:', loading);
           if (!loading) {
+            console.log('[WeatherWidget] Calling fetchWeather...');
             fetchWeather();
+          } else {
+            console.log('[WeatherWidget] Already loading, ignoring click');
           }
         }}
         className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         title="Refresh weather data"
         disabled={loading}
+        type="button"
       >
         <svg className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
