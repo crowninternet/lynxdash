@@ -3,10 +3,11 @@ import axios from 'axios';
 // Use VITE_API_URL environment variable for direct backend connection
 // In production, nginx handles routing
 // In development, connects directly to backend (no proxy overhead)
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
 
 // Debug: Log API base URL to verify environment variable is loaded
-console.log('[API] API_BASE_URL:', API_BASE_URL || '(empty - using relative URLs)');
+console.log('[API] import.meta.env.VITE_API_URL:', import.meta.env.VITE_API_URL);
+console.log('[API] API_BASE_URL:', API_BASE_URL);
 
 const api = axios.create({
   baseURL: API_BASE_URL,

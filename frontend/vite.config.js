@@ -6,8 +6,12 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ mode }) => {
   // Load env file based on `mode` in the current working directory.
-  // Set the third parameter to '' to load all env regardless of the `VITE_` prefix.
   const env = loadEnv(mode, process.cwd(), '');
+  
+  // Default backend URL if not in .env
+  const apiUrl = env.VITE_API_URL || 'http://192.168.1.22:3001';
+  
+  console.log('[Vite Config] VITE_API_URL:', apiUrl);
   
   return {
     plugins: [react()],
@@ -22,9 +26,7 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       minify: 'esbuild', // Use esbuild instead of terser (faster, no extra dependency)
     },
-    // Explicitly define env variables to ensure they're available
-    define: {
-      'import.meta.env.VITE_API_URL': JSON.stringify(env.VITE_API_URL || 'http://192.168.1.22:3001'),
-    },
+    // Use envPrefix to ensure VITE_ prefixed vars are available
+    envPrefix: 'VITE_',
   };
 });
