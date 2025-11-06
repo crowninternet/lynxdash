@@ -460,9 +460,20 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                     console.warn('[Dashboard] Empty background_image path');
                     return undefined;
                   }
-                  const path = bgImg.startsWith('/') ? bgImg : `/${bgImg}`;
+                  // Clean and validate the path
+                  const cleanPath = bgImg.trim();
+                  if (cleanPath.length < 3) {
+                    console.warn('[Dashboard] Background image path too short:', cleanPath);
+                    return undefined;
+                  }
+                  const path = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
+                  // Ensure path doesn't contain invalid characters
+                  if (path.includes(' ') || path.includes('\n') || path.includes('\r')) {
+                    console.warn('[Dashboard] Background image path contains invalid characters:', path);
+                    return undefined;
+                  }
                   const fullUrl = `${API_BASE_URL}${path}`;
-                  console.log('[Dashboard] Background image URL:', fullUrl);
+                  console.log('[Dashboard] Background image URL:', fullUrl, 'from path:', bgImg);
                   return `url(${fullUrl})`;
                 })()
               : undefined,
