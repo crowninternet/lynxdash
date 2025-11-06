@@ -199,24 +199,16 @@ api.interceptors.response.use(
  * 
  * Performance Optimization:
  * - Bypasses token refresh interceptors (no overhead for auth calls)
- * - Uses shorter timeout (10s vs 30s) for faster failure detection
+ * - Uses shorter timeout (3s vs 30s) for faster failure detection
  * - Separate instance prevents interceptor logic from affecting auth flow
- * 
- * Note: Uses Vite proxy (not direct backend) to avoid CORS/SSL certificate issues.
- * The proxy adds ~7s overhead due to SSL/TLS handshake, but backend responds in ~0.135s.
- * This is a known limitation of HTTPS proxying through Vite.
- * 
- * Future optimization options:
- * - Use HTTP for local development (faster, less secure)
- * - Optimize SSL/TLS cipher suites
- * - Use nginx or other reverse proxy with better SSL handling
+ * - Reduced timeout to fail fast and identify network issues
  */
 const authApi = axios.create({
-  baseURL: API_BASE_URL, // Use proxy to avoid CORS/SSL issues
+  baseURL: API_BASE_URL, // Use relative URL (works with both dev server and nginx)
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000, // 10 second timeout for auth calls
+  timeout: 3000, // 3 second timeout for auth calls (fail fast)
 });
 
 export const authAPI = {
