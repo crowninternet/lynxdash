@@ -221,6 +221,7 @@ export const authAPI = {
   login: (username, password) => {
     const startTime = performance.now();
     console.log('[API] Login request starting at', startTime);
+    console.log('[API] Full login URL:', authApi.defaults.baseURL + '/api/auth/login');
     return authApi.post('/api/auth/login', { username, password })
       .then(response => {
         console.log('[API] Login response received in', performance.now() - startTime, 'ms');
@@ -228,6 +229,8 @@ export const authAPI = {
       })
       .catch(error => {
         console.error('[API] Login error after', performance.now() - startTime, 'ms:', error);
+        console.error('[API] Error response:', error.response?.data);
+        console.error('[API] Error status:', error.response?.status);
         throw error;
       });
   },
