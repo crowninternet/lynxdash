@@ -443,18 +443,15 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             backgroundImage: currentUser?.background_image 
               ? (() => {
                   const bgImg = currentUser.background_image;
-                  // Check if it's base64 data
-                  if (bgImg.startsWith('data:image/')) {
-                    // Use base64 directly (for old data)
+                  // Always use URL reference - never base64
+                  // If it's already a full URL, use it directly
+                  if (bgImg.startsWith('http://') || bgImg.startsWith('https://')) {
                     return `url(${bgImg})`;
                   }
-                  // It's a file path - construct proper URL
-                  if (bgImg.startsWith('http')) {
-                    return `url(${bgImg})`;
-                  }
-                  // Relative path - ensure it starts with /
+                  // It's a relative path - construct full URL using API base URL
+                  const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
                   const path = bgImg.startsWith('/') ? bgImg : `/${bgImg}`;
-                  return `url(${path})`;
+                  return `url(${API_BASE_URL}${path})`;
                 })()
               : undefined,
             backgroundSize: 'cover',
