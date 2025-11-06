@@ -8,6 +8,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 30000, // 30 second timeout for regular API calls
 });
 
 // Helper function to check if token is expired (with 5 minute buffer)
@@ -192,13 +193,34 @@ api.interceptors.response.use(
   }
 );
 
+// Create a separate axios instance for auth endpoints to avoid interceptor overhead
+// This instance bypasses token refresh logic and has shorter timeout
+const authApi = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  timeout: 10000, // 10 second timeout for auth calls
+});
+
 export const authAPI = {
   register: (username, email, password) =>
-    api.post('/api/auth/register', { username, email, password }),
-  login: (username, password) =>
-    api.post('/api/auth/login', { username, password }),
+    authApi.post('/api/auth/register', { username, email, password }),
+  login: (username, password) => {
+    const startTime = performance.now();
+    console.log('[API] Login request starting at', startTime);
+    return authApi.post('/api/auth/login', { username, password })
+      .then(response => {
+        console.log('[API] Login response received in', performance.now() - startTime, 'ms');
+        return response;
+      })
+      .catch(error => {
+        console.error('[API] Login error after', performance.now() - startTime, 'ms:', error);
+        throw error;
+      });
+  },
   refresh: (refreshToken) =>
-    api.post('/api/auth/refresh', { refreshToken }),
+    authApi.post('/api/auth/refresh', { refreshToken }),
 };
 
 export const bookmarksAPI = {

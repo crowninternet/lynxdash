@@ -85,18 +85,29 @@ function App() {
   }, [darkMode]);
 
   const handleLogin = (userData, accessToken, refreshToken) => {
-    setUser(userData);
+    const startTime = performance.now();
+    console.log('[App] handleLogin called at', startTime);
+    
+    // Store tokens immediately for API calls
+    localStorage.setItem('accessToken', accessToken);
+    localStorage.setItem('refreshToken', refreshToken);
+    
     // Store user data in localStorage WITHOUT background_image to avoid quota issues
     const userDataForStorage = { ...userData };
     delete userDataForStorage.background_image;
     localStorage.setItem('user', JSON.stringify(userDataForStorage));
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
-    // Apply dark mode preference
+    
+    // Apply dark mode preference immediately
     if (userData.dark_mode) {
       setDarkMode(true);
       document.documentElement.classList.add('dark');
     }
+    
+    // Set user state last - this triggers React Router navigation
+    // Do this synchronously to avoid any async delays
+    setUser(userData);
+    
+    console.log('[App] handleLogin completed in', performance.now() - startTime, 'ms');
   };
 
   const handleUserUpdate = (updatedUser) => {

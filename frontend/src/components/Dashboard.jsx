@@ -23,8 +23,13 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const profileLoadedRef = useRef(false);
 
   useEffect(() => {
-    // Load data on mount
-    loadData();
+    // Load data on mount - but don't block rendering
+    // Use setTimeout to defer data loading slightly, allowing UI to render first
+    const timer = setTimeout(() => {
+      loadData();
+    }, 0); // Defer to next tick, allowing React to render first
+    
+    return () => clearTimeout(timer);
   }, []); // Empty dependency array - only run once on mount
 
   useEffect(() => {
