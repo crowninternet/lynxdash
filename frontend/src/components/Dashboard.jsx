@@ -25,6 +25,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const drawerRef = useRef(null);
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
+  const overlayRef = useRef(null);
+  const contentRef = useRef(null);
 
   useEffect(() => {
     // Load data on mount - but don't block rendering
@@ -46,6 +48,36 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       loadUserProfile();
     }
   }, [user]); // Run when user prop changes
+
+  // Update overlay height to match content height
+  useEffect(() => {
+    const updateOverlayHeight = () => {
+      if (overlayRef.current && contentRef.current) {
+        overlayRef.current.style.height = `${contentRef.current.scrollHeight}px`;
+      }
+    };
+
+    updateOverlayHeight();
+    
+    // Update on window resize and scroll
+    window.addEventListener('resize', updateOverlayHeight);
+    
+    // Use MutationObserver to watch for content changes
+    if (contentRef.current) {
+      const observer = new MutationObserver(updateOverlayHeight);
+      observer.observe(contentRef.current, { 
+        childList: true, 
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class']
+      });
+      
+      return () => {
+        window.removeEventListener('resize', updateOverlayHeight);
+        observer.disconnect();
+      };
+    }
+  }, [bookmarks, categories, searchQuery, selectedCategory]);
 
   const loadUserProfile = async () => {
     try {
