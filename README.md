@@ -9,8 +9,11 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Categories**: Organize bookmarks into custom categories with colors and icons
 - **Search**: Real-time search across all bookmarks
 - **Drag & Drop**: Reorder bookmarks and move them between categories
-- **Favicon Fetching**: Automatic icon retrieval from URLs
+- **Favicon Fetching**: Automatic icon retrieval from URLs (supports data URIs and HTML parsing)
+- **Custom Background Images**: Upload and customize background images for the bookmarks pane
+- **Weather Widget**: Display current weather conditions
 - **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS
+- **Direct Backend Connection**: Frontend connects directly to backend (no proxy overhead for faster performance)
 
 ## Tech Stack
 
@@ -81,10 +84,12 @@ The backend will run on `http://localhost:3001`
 ```bash
 npm run dev:frontend
 # or
-cd frontend && npm start
+cd frontend && npm run dev
 ```
 
-The frontend will run on `http://localhost:3000`
+The frontend will run on `http://localhost:5173` (Vite default port)
+
+**Note**: The frontend connects directly to the backend via `VITE_API_URL` environment variable. No proxy is used, which provides better performance. Make sure your backend is running and accessible at the URL specified in `frontend/.env`.
 
 ## Production Deployment with PM2
 
@@ -180,13 +185,23 @@ dashy/
 
 ## Usage
 
-1. Start the application (see Development section above)
-2. Navigate to `http://localhost:3000`
-3. Register a new account or login
-4. Create categories to organize your bookmarks
-5. Add bookmarks with URLs, titles, and descriptions
-6. Use the search bar to find bookmarks quickly
-7. Drag and drop bookmarks to reorder or move between categories
+1. Start the backend server (see Development section above)
+2. Start the frontend development server
+3. Navigate to `http://localhost:5173` (or the URL shown in the terminal)
+4. Register a new account or login
+5. Create categories to organize your bookmarks
+6. Add bookmarks with URLs, titles, and descriptions
+7. Use the search bar to find bookmarks quickly
+8. Drag and drop bookmarks to reorder or move between categories
+9. Customize your background image and opacity in user settings
+
+## Performance Optimizations
+
+- **Direct Backend Connection**: Frontend connects directly to backend via HTTP, eliminating Vite proxy overhead
+- **Client-Side Filtering**: Category switching and search use client-side filtering for instant results
+- **Progressive Loading**: Dashboard loads data progressively without blocking UI rendering
+- **Optimized Password Hashing**: Reduced bcrypt rounds for faster login while maintaining security
+- **Connection Reuse**: HTTP keep-alive connections for better performance
 
 ## Environment Variables
 
@@ -196,8 +211,10 @@ dashy/
 - `DB_PATH` - Path to SQLite database file
 - `NODE_ENV` - Environment (development/production)
 
-### Frontend
-- `VITE_API_URL` - Backend API URL (default: http://localhost:3001)
+### Frontend (.env)
+- `VITE_API_URL` - Backend API URL (required for direct connection, e.g., `http://192.168.1.22:3001` or `http://localhost:3001`)
+
+**Important**: The frontend uses direct HTTP connection to the backend (no Vite proxy). This eliminates proxy overhead and significantly improves performance. The `VITE_API_URL` must be set correctly in `frontend/.env` for the application to work. If not set, the frontend will use a hardcoded fallback URL.
 
 ## License
 
