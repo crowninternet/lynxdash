@@ -443,6 +443,11 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             backgroundImage: currentUser?.background_image 
               ? (() => {
                   const bgImg = currentUser.background_image;
+                  // Skip if it's base64 (shouldn't happen, but safety check)
+                  if (bgImg.startsWith('data:image/')) {
+                    console.warn('[Dashboard] Skipping base64 background image');
+                    return undefined;
+                  }
                   // Always use URL reference - never base64
                   // If it's already a full URL, use it directly
                   if (bgImg.startsWith('http://') || bgImg.startsWith('https://')) {
@@ -450,8 +455,15 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   }
                   // It's a relative path - construct full URL using API base URL
                   const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
+                  // Ensure path is valid and starts with /
+                  if (!bgImg || bgImg.trim() === '') {
+                    console.warn('[Dashboard] Empty background_image path');
+                    return undefined;
+                  }
                   const path = bgImg.startsWith('/') ? bgImg : `/${bgImg}`;
-                  return `url(${API_BASE_URL}${path})`;
+                  const fullUrl = `${API_BASE_URL}${path}`;
+                  console.log('[Dashboard] Background image URL:', fullUrl);
+                  return `url(${fullUrl})`;
                 })()
               : undefined,
             backgroundSize: 'cover',

@@ -48,9 +48,13 @@
           
           // Set root div background when it exists (use DOMContentLoaded as fallback)
           const setRootBg = () => {
-            const root = document.getElementById('root');
-            if (root && root.style) {
-              root.style.backgroundColor = bgColor;
+            try {
+              const root = document.getElementById('root');
+              if (root) {
+                root.style.backgroundColor = bgColor;
+              }
+            } catch (e) {
+              // Silently fail if root doesn't exist yet
             }
           };
           
