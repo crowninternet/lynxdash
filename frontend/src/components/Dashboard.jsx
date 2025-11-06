@@ -39,7 +39,6 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     // If user doesn't have background_image (e.g., loaded from localStorage),
     // load the full profile to get background_image
     if (user && !user.background_image) {
-      console.log('[Dashboard] User missing background_image, loading profile...');
       loadUserProfile();
     }
   }, [user]); // Run when user prop changes
@@ -67,29 +66,16 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const loadData = async () => {
     // Don't set loading to true - render UI immediately
     // This allows the Dashboard to appear instantly while data loads in background
-    const startTime = performance.now();
-    console.log('[Dashboard] Starting data load at', startTime);
-    
     try {
       // Load bookmarks and categories in parallel
-      const bookmarksStart = performance.now();
-      const categoriesStart = performance.now();
-      
       const [bookmarksRes, categoriesRes] = await Promise.all([
-        bookmarksAPI.getAll().then(res => {
-          console.log('[Dashboard] Bookmarks loaded in', performance.now() - bookmarksStart, 'ms');
-          return res;
-        }),
-        categoriesAPI.getAll().then(res => {
-          console.log('[Dashboard] Categories loaded in', performance.now() - categoriesStart, 'ms');
-          return res;
-        })
+        bookmarksAPI.getAll(),
+        categoriesAPI.getAll()
       ]);
       
       // Update state immediately as data arrives (progressive loading)
       setBookmarks(bookmarksRes.data);
       setCategories(categoriesRes.data);
-      console.log('[Dashboard] Initial data loaded in', performance.now() - startTime, 'ms');
       
       /**
        * Performance Optimization: Skip profile load on initial mount
@@ -107,7 +93,6 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
        * - background_opacity
        * - username, email, id
        */
-      console.log('[Dashboard] Skipping profile load - using user data from login');
     } catch (error) {
       console.error('[Dashboard] Error loading data:', error);
       if (error.response?.status === 401 || error.response?.status === 403) {
@@ -118,7 +103,6 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         window.location.href = '/login';
       }
     }
-    console.log('[Dashboard] Total load time:', performance.now() - startTime, 'ms');
   };
 
   const handleCategorySelect = (categoryId) => {

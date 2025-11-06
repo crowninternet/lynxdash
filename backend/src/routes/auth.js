@@ -82,9 +82,6 @@ router.post('/login', [
   body('password').notEmpty().withMessage('Password is required'),
   
   async (req, res) => {
-    const startTime = performance.now();
-    console.log('[Auth] Login request received at', startTime);
-    
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
@@ -93,28 +90,20 @@ router.post('/login', [
     const { username, password } = req.body;
 
     try {
-      const findUserStart = performance.now();
       const user = User.findByUsername(username);
-      console.log('[Auth] User lookup took', performance.now() - findUserStart, 'ms');
       
       if (!user) {
         return res.status(401).json({ message: 'Invalid credentials' });
       }
 
-      const verifyStart = performance.now();
       const isValid = User.verifyPassword(user, password);
-      console.log('[Auth] Password verification took', performance.now() - verifyStart, 'ms');
       
       if (!isValid) {
         return res.status(401).json({ message: 'Invalid credentials' });
       }
 
-      const tokenStart = performance.now();
       const accessToken = generateToken(user);
       const refreshToken = generateRefreshToken(user);
-      console.log('[Auth] Token generation took', performance.now() - tokenStart, 'ms');
-
-      console.log('[Auth] Total login time:', performance.now() - startTime, 'ms');
       
       res.json({
         message: 'Login successful',

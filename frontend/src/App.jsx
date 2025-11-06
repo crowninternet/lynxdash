@@ -119,9 +119,6 @@ function App() {
    * This ensures the UI updates instantly and navigation happens immediately.
    */
   const handleLogin = (userData, accessToken, refreshToken) => {
-    const startTime = performance.now();
-    console.log('[App] handleLogin called at', startTime);
-    
     // Store tokens immediately for API calls
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
@@ -140,8 +137,6 @@ function App() {
     // Set user state last - this triggers React Router navigation
     // Do this synchronously to avoid any async delays
     setUser(userData);
-    
-    console.log('[App] handleLogin completed in', performance.now() - startTime, 'ms');
   };
 
   const handleUserUpdate = (updatedUser) => {

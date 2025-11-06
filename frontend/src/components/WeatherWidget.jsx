@@ -59,21 +59,17 @@ function WeatherWidget() {
    */
   const fetchWeather = useCallback(async () => {
     try {
-      console.log('[WeatherWidget] fetchWeather called');
       setLoading(true);
       setError(null);
       
       // Fetch weather data from backend API
       // The backend handles caching and API calls to Open-Meteo
-      console.log('[WeatherWidget] Calling weatherAPI.getWeather()...');
       const response = await weatherAPI.getWeather();
-      console.log('[WeatherWidget] Weather API response received:', response.data);
       
       // Update state with fetched data
       setWeatherData(response.data);
       setLastUpdate(new Date());
       setRetryCount(0); // Reset retry count on successful fetch
-      console.log('[WeatherWidget] Weather data updated successfully');
     } catch (err) {
       console.error('Weather fetch error:', err);
       
@@ -341,12 +337,8 @@ function WeatherWidget() {
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          console.log('[WeatherWidget] Refresh button clicked, loading:', loading);
           if (!loading) {
-            console.log('[WeatherWidget] Calling fetchWeather...');
             fetchWeather();
-          } else {
-            console.log('[WeatherWidget] Already loading, ignoring click');
           }
         }}
         className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

@@ -58,9 +58,6 @@ function Login({ onLogin }) {
     // Prevent double submissions
     if (isSubmitting) return;
     
-    const startTime = performance.now();
-    console.log('[Login] Starting login at', startTime);
-    
     setError('');
     setLoading(true);
     setIsSubmitting(true);
@@ -81,28 +78,20 @@ function Login({ onLogin }) {
           setIsSubmitting(false);
           return;
         }
-        const apiStart = performance.now();
         response = await authAPI.register(
           formData.username,
           formData.email,
           formData.password
         );
-        console.log('[Login] Register API call took', performance.now() - apiStart, 'ms');
       } else {
-        const apiStart = performance.now();
         response = await authAPI.login(
           formData.username,
           formData.password
         );
-        console.log('[Login] Login API call took', performance.now() - apiStart, 'ms');
       }
       
-      console.log('[Login] API response received, calling onLogin');
-      const onLoginStart = performance.now();
       // Immediately call onLogin for instant UI update (optimistic update)
       onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
-      console.log('[Login] onLogin call took', performance.now() - onLoginStart, 'ms');
-      console.log('[Login] Total login time:', performance.now() - startTime, 'ms');
       // Navigation happens immediately via App.jsx routing - no delay needed
     } catch (err) {
       console.error('Registration/Login error:', err);

@@ -5,10 +5,6 @@ import axios from 'axios';
 // In development, connects directly to backend (no proxy overhead)
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
 
-// Debug: Log API base URL to verify environment variable is loaded
-console.log('[API] import.meta.env.VITE_API_URL:', import.meta.env.VITE_API_URL);
-console.log('[API] API_BASE_URL:', API_BASE_URL);
-
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
@@ -221,22 +217,8 @@ const authApi = axios.create({
 export const authAPI = {
   register: (username, email, password) =>
     authApi.post('/api/auth/register', { username, email, password }),
-  login: (username, password) => {
-    const startTime = performance.now();
-    console.log('[API] Login request starting at', startTime);
-    console.log('[API] Full login URL:', authApi.defaults.baseURL + '/api/auth/login');
-    return authApi.post('/api/auth/login', { username, password })
-      .then(response => {
-        console.log('[API] Login response received in', performance.now() - startTime, 'ms');
-        return response;
-      })
-      .catch(error => {
-        console.error('[API] Login error after', performance.now() - startTime, 'ms:', error);
-        console.error('[API] Error response:', error.response?.data);
-        console.error('[API] Error status:', error.response?.status);
-        throw error;
-      });
-  },
+  login: (username, password) =>
+    authApi.post('/api/auth/login', { username, password }),
   refresh: (refreshToken) =>
     authApi.post('/api/auth/refresh', { refreshToken }),
 };
