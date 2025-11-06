@@ -10,9 +10,10 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Search**: Real-time search across all bookmarks
 - **Drag & Drop**: Reorder bookmarks and move them between categories
 - **Favicon Fetching**: Automatic icon retrieval from URLs (supports data URIs and HTML parsing)
-- **Custom Background Images**: Upload and customize background images for the bookmarks pane
+- **Custom Background Images**: Upload and customize background images for the bookmarks pane with opacity control
+- **Dynamic Overlay System**: Background opacity overlay automatically spans full scrollable content height
 - **Weather Widget**: Display current weather conditions
-- **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS
+- **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS with swipeable category drawer
 - **Direct Backend Connection**: Frontend connects directly to backend (no proxy overhead for faster performance)
 
 ## Tech Stack
@@ -202,6 +203,24 @@ dashy/
 - **Progressive Loading**: Dashboard loads data progressively without blocking UI rendering
 - **Optimized Password Hashing**: Reduced bcrypt rounds for faster login while maintaining security
 - **Connection Reuse**: HTTP keep-alive connections for better performance
+
+## UI/UX Features
+
+### Custom Background Images
+- Upload custom background images for the bookmarks pane
+- Adjustable opacity control (10-100%)
+- Background images persist across page refreshes
+- Dynamic overlay system ensures opacity layer spans full scrollable content height
+- Overlay automatically adjusts height to match content using React hooks and MutationObserver
+- Works seamlessly on all screen sizes (mobile and desktop)
+
+### Mobile Optimization
+- Responsive layout with mobile-first design
+- Category sidebar hidden on mobile, accessible via swipeable drawer
+- Touch-friendly swipe gestures to open/close category drawer
+- Hamburger menu button for easy category access
+- Optimized grid layout (1 column mobile, 2+ columns on larger screens)
+- Weather widget repositioned for mobile screens
 
 ## Environment Variables
 
