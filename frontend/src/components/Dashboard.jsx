@@ -440,8 +440,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               top: 0,
               left: 0,
               right: 0,
-              minHeight: '100%',
-              height: '100%',
+              bottom: 0,
               backgroundColor: currentUser?.background_image 
                 ? (currentUser.dark_mode 
                     ? `rgba(17, 24, 39, ${1 - (currentUser.background_opacity || 10) / 100})` 
@@ -450,6 +449,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               pointerEvents: 'none',
               zIndex: 0
             }}
+            className="min-h-full"
           />
           <div
             style={{
