@@ -94,10 +94,9 @@ app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-// Run on HTTP - nginx handles SSL termination
+// Run on HTTP - Cloudflare tunnel handles SSL termination
 // This improves performance by avoiding SSL overhead in Node.js
-// Nginx handles SSL/TLS with optimized session caching and connection reuse
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server running on port ${PORT} (HTTP - SSL handled by nginx)`);
+  console.log(`Server running on port ${PORT} (HTTP - SSL handled by Cloudflare tunnel)`);
 });
 
