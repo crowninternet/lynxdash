@@ -73,7 +73,11 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover 
       }}
       onMouseEnter={(e) => {
         if (!isDragging) {
-          e.currentTarget.style.backgroundColor = '#2a3240';
+          // Check if dark mode is active
+          const isDarkMode = document.documentElement.classList.contains('dark') || 
+                            document.documentElement.style.colorScheme === 'dark';
+          // Use gray-200 for light mode, #2a3240 for dark mode
+          e.currentTarget.style.backgroundColor = isDarkMode ? '#2a3240' : '#e5e7eb'; // gray-200
           e.currentTarget.style.transform = 'scale(1.02)';
         }
       }}
