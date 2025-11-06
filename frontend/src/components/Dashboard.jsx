@@ -257,13 +257,19 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
 
   const [draggedBookmark, setDraggedBookmark] = useState(null);
 
-  const filteredBookmarks = searchQuery
+  const filteredBookmarks = (searchQuery
     ? bookmarks.filter(b => 
         b.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         b.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (b.description && b.description.toLowerCase().includes(searchQuery.toLowerCase()))
       )
-    : bookmarks.filter(b => !selectedCategory || b.category_id === selectedCategory);
+    : bookmarks.filter(b => !selectedCategory || b.category_id === selectedCategory)
+  ).sort((a, b) => {
+    // Sort alphabetically by title (case-insensitive)
+    const titleA = (a.title || '').toLowerCase();
+    const titleB = (b.title || '').toLowerCase();
+    return titleA.localeCompare(titleB);
+  });
 
   const [{ isOver }, drop] = useDrop({
     accept: 'bookmark',
