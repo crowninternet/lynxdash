@@ -265,7 +265,19 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       )
     : bookmarks.filter(b => !selectedCategory || b.category_id === selectedCategory)
   ).sort((a, b) => {
-    // Sort alphabetically by title (case-insensitive)
+    // First, sort by order_index if both have it (manual ordering takes precedence)
+    // Bookmarks with order_index NULL or 0 should sort alphabetically
+    // Bookmarks with order_index > 0 should be sorted by order_index first
+    const aOrder = a.order_index && a.order_index > 0 ? a.order_index : null;
+    const bOrder = b.order_index && b.order_index > 0 ? b.order_index : null;
+    
+    if (aOrder != null && bOrder != null) {
+      return aOrder - bOrder;
+    }
+    // If only one has order_index, prioritize it
+    if (aOrder != null) return -1;
+    if (bOrder != null) return 1;
+    // Otherwise, sort alphabetically by title (case-insensitive)
     const titleA = (a.title || '').toLowerCase();
     const titleB = (b.title || '').toLowerCase();
     return titleA.localeCompare(titleB);
