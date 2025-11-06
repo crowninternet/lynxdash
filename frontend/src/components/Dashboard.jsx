@@ -434,7 +434,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           }}
         >
           {/* Wrapper to ensure overlay matches content height */}
-          <div className="relative min-h-full">
+          <div className="relative min-h-full -m-6">
             {/* Opacity overlay - covers only the bookmarks panel, spans full scrollable height */}
             <div
               style={{
@@ -459,7 +459,6 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 padding: '1.5rem',
                 minHeight: '100%'
               }}
-              className="-m-6"
             >
           <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h2 className="text-lg md:text-xl font-semibold text-gray-700 dark:text-gray-200 truncate">
