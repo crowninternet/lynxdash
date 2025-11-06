@@ -111,7 +111,8 @@ api.interceptors.response.use(
     // Skip refresh for auth endpoints to avoid infinite loop
     if (originalRequest.url?.includes('/api/auth/refresh') || 
         originalRequest.url?.includes('/api/auth/login') || 
-        originalRequest.url?.includes('/api/auth/register')) {
+        originalRequest.url?.includes('/api/auth/register') ||
+        originalRequest.url?.includes('/api/weather')) {
       return Promise.reject(error);
     }
 
@@ -223,6 +224,16 @@ export const categoriesAPI = {
 export const userAPI = {
   getProfile: () => api.get('/api/user/profile'),
   updateProfile: (data) => api.put('/api/user/profile', data),
+  uploadBackgroundImage: (file) => {
+    const formData = new FormData();
+    formData.append('background_image', file);
+    return api.post('/api/user/upload-background-image', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    });
+  },
+  removeBackgroundImage: () => api.put('/api/user/profile', { remove_background_image: true }),
   updatePassword: (currentPassword, newPassword) =>
     api.put('/api/user/password', { currentPassword, newPassword }),
   configureSendGrid: (apiKey, senderEmail) => {
@@ -240,6 +251,12 @@ export const passwordResetAPI = {
   requestReset: (email) => api.post('/api/auth/forgot-password', { email }),
   verifyToken: (token) => api.get(`/api/auth/verify-reset-token/${token}`),
   resetPassword: (token, password) => api.post('/api/auth/reset-password', { token, password }),
+};
+
+export const weatherAPI = {
+  getWeather: () => api.get('/api/weather/weather', { timeout: 15000 }),
+  getSettings: () => api.get('/api/weather/settings', { timeout: 5000 }),
+  updateSettings: (settings) => api.put('/api/weather/settings', settings, { timeout: 5000 }),
 };
 
 export default api;

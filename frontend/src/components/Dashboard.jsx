@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useDrop } from 'react-dnd';
 import CategorySidebar from './CategorySidebar';
-import SearchBar from './SearchBar';
+import WeatherWidget from './WeatherWidget';
 import BookmarkCard from './BookmarkCard';
 import BookmarkForm from './BookmarkForm';
 import UserSettings from './UserSettings';
 import LoadingOverlay from './LoadingOverlay';
-import { bookmarksAPI, categoriesAPI } from '../services/api';
+import { bookmarksAPI, categoriesAPI, userAPI } from '../services/api';
 
 function Dashboard({ user, onLogout, onUserUpdate }) {
   const [bookmarks, setBookmarks] = useState([]);
@@ -20,14 +20,40 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
+  const profileLoadedRef = useRef(false);
 
   useEffect(() => {
+    // Load data on mount
     loadData();
-  }, []);
+  }, []); // Empty dependency array - only run once on mount
 
   useEffect(() => {
+    // Update currentUser when user prop changes (e.g., after login)
     setCurrentUser(user);
-  }, [user]);
+    
+    // Load full profile if user is available and we haven't loaded it for this user yet
+    // This ensures we get the background_image from the API
+    if (user && user.id && !profileLoadedRef.current) {
+      profileLoadedRef.current = true;
+      loadUserProfile();
+    } else if (!user) {
+      // Reset flag when user logs out
+      profileLoadedRef.current = false;
+    }
+  }, [user]); // Run when user prop changes
+
+  const loadUserProfile = async () => {
+    try {
+      const response = await userAPI.getProfile();
+      // Update currentUser with full profile including background_image
+      setCurrentUser(response.data);
+      // Don't call onUserUpdate here to avoid infinite loop
+      // The parent component already has the user data from login
+    } catch (error) {
+      console.error('Error loading user profile:', error);
+      // Don't fail silently - if it's an auth error, let loadData handle it
+    }
+  };
 
   const handleUserUpdate = (updatedUser) => {
     setCurrentUser(updatedUser);
@@ -231,7 +257,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           <div className="px-6 py-4 flex items-center justify-between">
             <div className="flex items-center space-x-4">
               <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Dashy</h1>
-              <SearchBar onSearch={handleSearch} />
+              <WeatherWidget />
             </div>
             <div className="flex items-center space-x-4">
               <span className="text-gray-600 dark:text-gray-300">Welcome, {currentUser.username}</span>
@@ -246,11 +272,27 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         </header>
 
         <main 
-          className="flex-1 overflow-y-auto p-6"
+          className="flex-1 overflow-y-auto p-6 relative"
           style={{
-            backgroundImage: currentUser?.background_image ? `url(${currentUser.background_image})` : undefined,
+            backgroundImage: currentUser?.background_image 
+              ? (() => {
+                  const bgImg = currentUser.background_image;
+                  // Check if it's base64 data
+                  if (bgImg.startsWith('data:image/')) {
+                    // Use base64 directly (for old data)
+                    return `url(${bgImg})`;
+                  }
+                  // It's a file path - construct proper URL
+                  if (bgImg.startsWith('http')) {
+                    return `url(${bgImg})`;
+                  }
+                  // Relative path - ensure it starts with /
+                  const path = bgImg.startsWith('/') ? bgImg : `/${bgImg}`;
+                  return `url(${path})`;
+                })()
+              : undefined,
             backgroundSize: 'cover',
-            backgroundPosition: 'center',
+            backgroundPosition: 'center center',
             backgroundRepeat: 'no-repeat',
             backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
             backgroundBlendMode: 'normal'
@@ -258,12 +300,24 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         >
           <div
             style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
               backgroundColor: currentUser?.background_image 
                 ? (currentUser.dark_mode 
                     ? `rgba(17, 24, 39, ${1 - (currentUser.background_opacity || 10) / 100})` 
                     : `rgba(249, 250, 251, ${1 - (currentUser.background_opacity || 10) / 100})`)
                 : 'transparent',
-              minHeight: '100%',
+              pointerEvents: 'none',
+              zIndex: 0
+            }}
+          />
+          <div
+            style={{
+              position: 'relative',
+              zIndex: 1,
               padding: '1.5rem'
             }}
             className="-m-6"

@@ -103,7 +103,9 @@ router.post('/login', [
           id: user.id,
           username: user.username,
           email: user.email,
-          dark_mode: user.dark_mode || 0
+          dark_mode: user.dark_mode || 0,
+          background_image: user.background_image || null,
+          background_opacity: user.background_opacity || 10
         }
       });
     } catch (error) {

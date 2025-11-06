@@ -59,3 +59,4 @@ class PasswordResetToken {
 
 export default PasswordResetToken;
 
+

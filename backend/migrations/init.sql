@@ -40,3 +40,4 @@ CREATE INDEX IF NOT EXISTS idx_bookmarks_user_id ON bookmarks(user_id);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_category_id ON bookmarks(category_id);
 CREATE INDEX IF NOT EXISTS idx_categories_user_id ON categories(user_id);
 
+

@@ -27,3 +27,4 @@ curl -k -s https://localhost/ > /dev/null && echo "Frontend: OK" || echo "Fronte
 echo ""
 echo "Done!"
 
+

@@ -11,6 +11,8 @@ function UserSettings({ user, onClose, onUpdate }) {
     background_image: user?.background_image || null,
     background_opacity: user?.background_opacity || 10
   });
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
     newPassword: '',
@@ -145,67 +147,82 @@ function UserSettings({ user, onClose, onUpdate }) {
       if (!file.type.startsWith('image/')) {
         setError('Please select an image file');
         e.target.value = ''; // Reset file input
+        setSelectedFile(null);
+        setPreviewUrl(null);
         return;
       }
       // Validate file size (max 20MB)
       if (file.size > 20 * 1024 * 1024) {
         setError('Image size must be less than 20MB');
         e.target.value = ''; // Reset file input
+        setSelectedFile(null);
+        setPreviewUrl(null);
         return;
       }
       
       setError('');
       setSuccess('');
+      setSelectedFile(file);
       
+      // Create preview URL for display
       const reader = new FileReader();
       reader.onloadend = () => {
-        try {
-          const result = reader.result;
-          // Validate that we got a valid data URL
-          if (!result || typeof result !== 'string' || !result.startsWith('data:image/')) {
-            throw new Error('Invalid image data');
-          }
-          
-          // Check if base64 encoded size is reasonable (base64 is ~33% larger than original)
-          // If original is 20MB, base64 will be ~27MB, which should fit in 30MB limit
-          if (result.length > 28 * 1024 * 1024) {
-            setError('Image file is too large after encoding. Please use a smaller image.');
-            e.target.value = ''; // Reset file input
-            return;
-          }
-          
-          setFormData({
-            ...formData,
-            background_image: result
-          });
-          setError('');
-        } catch (err) {
-          console.error('Error processing image:', err);
-          setError('Error processing image file. Please try another image.');
-          e.target.value = ''; // Reset file input
-        }
+        setPreviewUrl(reader.result);
       };
       reader.onerror = () => {
         console.error('FileReader error:', reader.error);
         setError('Error reading image file. Please try another image.');
-        e.target.value = ''; // Reset file input
-      };
-      reader.onabort = () => {
-        setError('Image upload was cancelled.');
-        e.target.value = ''; // Reset file input
+        e.target.value = '';
+        setSelectedFile(null);
+        setPreviewUrl(null);
       };
       reader.readAsDataURL(file);
     } else {
       // No file selected, clear any previous errors
       setError('');
+      setSelectedFile(null);
+      setPreviewUrl(null);
     }
   };
 
-  const handleRemoveImage = () => {
-    setFormData({
-      ...formData,
-      background_image: null
-    });
+  const handleRemoveImage = async () => {
+    try {
+      setSaving(true);
+      setError('');
+      setSuccess('');
+      
+      // Remove image from server
+      await userAPI.removeBackgroundImage();
+      
+      // Update local state
+      setFormData({
+        ...formData,
+        background_image: null
+      });
+      setSelectedFile(null);
+      setPreviewUrl(null);
+      
+      // Reset file input
+      const fileInput = document.getElementById('background_image');
+      if (fileInput) {
+        fileInput.value = '';
+      }
+      
+      setSuccess('Background image removed successfully');
+      
+      // Reload profile to get updated data
+      await loadProfile();
+      if (onUpdate) {
+        const response = await userAPI.getProfile();
+        onUpdate(response.data);
+      }
+    } catch (err) {
+      console.error('Error removing image:', err);
+      const errorMessage = err.response?.data?.message || 'An error occurred while removing image';
+      setError(errorMessage);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleOpacityChange = (e) => {
@@ -250,30 +267,53 @@ function UserSettings({ user, onClose, onUpdate }) {
     setSaving(true);
 
     try {
-      // Validate background image size before sending
-      if (formData.background_image && formData.background_image.length > 28 * 1024 * 1024) {
-        setError('Image file is too large. Please use an image smaller than 20MB.');
-        setSaving(false);
-        return;
+      // If a new file is selected, upload it first
+      if (selectedFile) {
+        try {
+          const uploadResponse = await userAPI.uploadBackgroundImage(selectedFile);
+          setSuccess('Background image uploaded successfully');
+          
+          // Update formData with the new image path
+          setFormData({
+            ...formData,
+            background_image: uploadResponse.data.background_image
+          });
+          
+          // Clear selected file and preview
+          setSelectedFile(null);
+          setPreviewUrl(null);
+          
+          // Reset file input
+          const fileInput = document.getElementById('background_image');
+          if (fileInput) {
+            fileInput.value = '';
+          }
+          
+          // Update parent component
+          if (onUpdate) {
+            onUpdate(uploadResponse.data);
+          }
+        } catch (uploadErr) {
+          console.error('Image upload error:', uploadErr);
+          const errorMessage = uploadErr.response?.data?.message || uploadErr.message || 'An error occurred while uploading image';
+          setError(errorMessage);
+          setSaving(false);
+          return;
+        }
       }
       
+      // Update other profile fields (username, email, opacity)
       const updateData = {
         username: formData.username,
         email: formData.email,
-        background_image: formData.background_image,
         background_opacity: formData.background_opacity
       };
       
       const response = await userAPI.updateProfile(updateData);
-      setSuccess('Profile updated successfully');
+      setSuccess(selectedFile ? 'Profile and background image updated successfully' : 'Profile updated successfully');
+      
       if (onUpdate) {
         onUpdate(response.data);
-      }
-      
-      // Reset file input after successful upload
-      const fileInput = document.getElementById('background_image');
-      if (fileInput) {
-        fileInput.value = '';
       }
     } catch (err) {
       console.error('Profile update error:', err);
@@ -284,15 +324,6 @@ function UserSettings({ user, onClose, onUpdate }) {
       // Handle specific error codes
       if (errorCode === 'PAYLOAD_TOO_LARGE' || err.response?.status === 413) {
         setError('Image file is too large. Please use an image smaller than 20MB.');
-        // Clear the image from form data if it's too large
-        setFormData({
-          ...formData,
-          background_image: null
-        });
-        const fileInput = document.getElementById('background_image');
-        if (fileInput) {
-          fileInput.value = '';
-        }
       } else if (errorDetails && Array.isArray(errorDetails)) {
         const detailsText = errorDetails.map(e => e.msg || e.message || e).join(', ');
         setError(detailsText || errorMessage);
@@ -553,13 +584,30 @@ function UserSettings({ user, onClose, onUpdate }) {
                   Upload an image to use as the background for the bookmarks pane. The dark mode background color will show through based on opacity.
                 </p>
                 
-                {formData.background_image && (
+                {(formData.background_image || previewUrl) && (
                   <div className="mb-3 relative">
                     <div 
                       className="w-full h-32 rounded-lg border border-gray-300 dark:border-gray-600 bg-cover bg-center bg-no-repeat"
                       style={{
-                        backgroundImage: `url(${formData.background_image})`,
-                        backgroundColor: 'rgba(0, 0, 0, 0.1)'
+                        backgroundImage: (() => {
+                          const img = previewUrl || formData.background_image;
+                          if (!img) return 'none';
+                          // If it's base64, use directly
+                          if (img.startsWith('data:image/')) {
+                            return `url(${img})`;
+                          }
+                          // If it's a file path, construct URL
+                          if (img.startsWith('http')) {
+                            return `url(${img})`;
+                          }
+                          // Relative path
+                          const path = img.startsWith('/') ? img : `/${img}`;
+                          return `url(${path})`;
+                        })(),
+                        backgroundColor: 'rgba(0, 0, 0, 0.1)',
+                        backgroundPosition: 'center center',
+                        backgroundRepeat: 'no-repeat',
+                        backgroundSize: 'cover'
                       }}
                     >
                       <div 

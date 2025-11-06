@@ -40,6 +40,11 @@ export default defineConfig({
         target: 'https://localhost:3001',
         changeOrigin: true,
         secure: false
+      },
+      '/uploads': {
+        target: 'https://localhost:3001',
+        changeOrigin: true,
+        secure: false
       }
     }
   }

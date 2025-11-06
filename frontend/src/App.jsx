@@ -83,7 +83,10 @@ function App() {
 
   const handleLogin = (userData, accessToken, refreshToken) => {
     setUser(userData);
-    localStorage.setItem('user', JSON.stringify(userData));
+    // Store user data in localStorage WITHOUT background_image to avoid quota issues
+    const userDataForStorage = { ...userData };
+    delete userDataForStorage.background_image;
+    localStorage.setItem('user', JSON.stringify(userDataForStorage));
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
     // Apply dark mode preference
@@ -95,7 +98,11 @@ function App() {
 
   const handleUserUpdate = (updatedUser) => {
     setUser(updatedUser);
-    localStorage.setItem('user', JSON.stringify(updatedUser));
+    // Store user data in localStorage WITHOUT background_image to avoid quota issues
+    // background_image is stored in the database and fetched when needed
+    const userDataForStorage = { ...updatedUser };
+    delete userDataForStorage.background_image;
+    localStorage.setItem('user', JSON.stringify(userDataForStorage));
     // Update dark mode preference
     if (updatedUser.dark_mode) {
       setDarkMode(true);
