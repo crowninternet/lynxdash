@@ -28,6 +28,13 @@ const getApiBaseUrl = () => {
 
 const API_BASE_URL = getApiBaseUrl();
 
+// Debug logging (remove in production if needed)
+if (typeof window !== 'undefined') {
+  console.log('[API] Current hostname:', window.location.hostname);
+  console.log('[API] API_BASE_URL:', API_BASE_URL || '(relative URLs)');
+  console.log('[API] Full API URL example:', API_BASE_URL ? `${API_BASE_URL}/api/auth/login` : '/api/auth/login');
+}
+
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
@@ -230,7 +237,7 @@ api.interceptors.response.use(
  * - Connects directly to backend (no Vite proxy overhead)
  */
 const authApi = axios.create({
-  baseURL: API_BASE_URL, // Direct backend connection via VITE_API_URL
+  baseURL: API_BASE_URL || '', // Empty string = relative URLs
   headers: {
     'Content-Type': 'application/json',
   },
