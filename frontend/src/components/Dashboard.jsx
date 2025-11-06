@@ -453,19 +453,22 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                     return `url(${bgImg})`;
                   }
                   // It's a relative path - construct full URL using API base URL
+                  // First, check if we're accessing via Cloudflare tunnel or production domain
+                  // This takes precedence over VITE_API_URL to ensure tunnel works correctly
                   const getApiBaseUrl = () => {
-                    if (import.meta.env.VITE_API_URL) {
-                      return import.meta.env.VITE_API_URL;
-                    }
                     if (typeof window !== 'undefined') {
                       const hostname = window.location.hostname;
+                      // Use relative URLs for production domains (not localhost or local IP)
                       if (hostname !== 'localhost' && 
                           hostname !== '127.0.0.1' && 
-                          !hostname.startsWith('192.168.')) {
-                        return window.location.origin; // Use current domain
+                          !hostname.startsWith('192.168.') &&
+                          !hostname.startsWith('10.') &&
+                          !hostname.startsWith('172.')) {
+                        return ''; // Empty string = relative URLs (same domain)
                       }
                     }
-                    return 'http://192.168.1.22:3001';
+                    // For local development, use VITE_API_URL if set, otherwise fallback to local IP
+                    return import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
                   };
                   const API_BASE_URL = getApiBaseUrl();
                   // Ensure path is valid and starts with /
@@ -482,7 +485,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   if (path.includes(' ') || path.includes('\n') || path.includes('\r')) {
                     return undefined;
                   }
-                  const fullUrl = `${API_BASE_URL}${path}`;
+                  // If API_BASE_URL is empty (relative URLs), just use the path
+                  // Otherwise, construct full URL
+                  const fullUrl = API_BASE_URL ? `${API_BASE_URL}${path}` : path;
                   return `url(${fullUrl})`;
                 })()
               : undefined,
