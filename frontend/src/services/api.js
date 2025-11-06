@@ -1,9 +1,32 @@
 import axios from 'axios';
 
-// Use VITE_API_URL environment variable for direct backend connection
-// In production, nginx handles routing
-// In development, connects directly to backend (no proxy overhead)
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
+// Detect API base URL based on current hostname
+// When accessing via Cloudflare tunnel or production domain, use relative URLs
+// When accessing locally, use direct IP connection
+const getApiBaseUrl = () => {
+  // If VITE_API_URL is explicitly set, use it
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  
+  // If accessing via Cloudflare tunnel or production domain, use relative URLs
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    // Use relative URLs for production domains (not localhost or local IP)
+    if (hostname !== 'localhost' && 
+        hostname !== '127.0.0.1' && 
+        !hostname.startsWith('192.168.') &&
+        !hostname.startsWith('10.') &&
+        !hostname.startsWith('172.')) {
+      return ''; // Empty string = relative URLs (same domain)
+    }
+  }
+  
+  // Fallback to local IP for local development
+  return 'http://192.168.1.22:3001';
+};
+
+const API_BASE_URL = getApiBaseUrl();
 
 const api = axios.create({
   baseURL: API_BASE_URL,

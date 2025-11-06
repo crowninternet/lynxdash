@@ -603,7 +603,21 @@ function UserSettings({ user, onClose, onUpdate }) {
                               return `url(${img})`;
                             }
                             // It's a relative path - construct full URL using API base URL
-                            const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
+                            const getApiBaseUrl = () => {
+                              if (import.meta.env.VITE_API_URL) {
+                                return import.meta.env.VITE_API_URL;
+                              }
+                              if (typeof window !== 'undefined') {
+                                const hostname = window.location.hostname;
+                                if (hostname !== 'localhost' && 
+                                    hostname !== '127.0.0.1' && 
+                                    !hostname.startsWith('192.168.')) {
+                                  return window.location.origin; // Use current domain
+                                }
+                              }
+                              return 'http://192.168.1.22:3001';
+                            };
+                            const API_BASE_URL = getApiBaseUrl();
                             const path = img.startsWith('/') ? img : `/${img}`;
                             return `url(${API_BASE_URL}${path})`;
                           }
