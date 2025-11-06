@@ -84,8 +84,7 @@ function Login({ onLogin }) {
         );
         // Immediately call onLogin for instant UI update (optimistic update)
         onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
-        // Small delay to show success state before navigation
-        await new Promise(resolve => setTimeout(resolve, 100));
+        // Navigation happens immediately via App.jsx routing - no delay needed
       } else {
         const response = await authAPI.login(
           formData.username,
@@ -93,8 +92,7 @@ function Login({ onLogin }) {
         );
         // Immediately call onLogin for instant UI update (optimistic update)
         onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
-        // Small delay to show success state before navigation
-        await new Promise(resolve => setTimeout(resolve, 100));
+        // Navigation happens immediately via App.jsx routing - no delay needed
       }
     } catch (err) {
       console.error('Registration/Login error:', err);
