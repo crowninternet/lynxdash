@@ -473,7 +473,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 left: 0,
                 right: 0,
                 width: '100%',
-                backgroundColor: currentUser?.background_image 
+                backgroundColor: currentUser?.background_image && !currentUser.background_image.startsWith('data:image/')
                   ? (currentUser.dark_mode 
                       ? `rgba(17, 24, 39, ${1 - (currentUser.background_opacity || 10) / 100})` 
                       : `rgba(249, 250, 251, ${1 - (currentUser.background_opacity || 10) / 100})`)
