@@ -433,6 +433,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             backgroundBlendMode: 'normal'
           }}
         >
+          {/* Opacity overlay - fixed to viewport to cover entire scrollable area */}
           <div
             style={{
               position: 'fixed',
@@ -448,6 +449,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               pointerEvents: 'none',
               zIndex: 0
             }}
+            className="md:left-64"
           />
           <div
             style={{
