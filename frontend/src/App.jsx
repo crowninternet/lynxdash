@@ -171,12 +171,41 @@ function App() {
   if (loading) {
     // Apply theme to body immediately for proper background
     const isDark = document.documentElement.classList.contains('dark');
+    const bgColor = isDark ? '#111827' : '#F9FAFB';
+    const textColor = isDark ? '#F3F4F6' : '#111827';
+    
     return (
-      <div className={`min-h-screen flex items-center justify-center ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
-          <p className={`text-lg ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Loading Dashy...</p>
+      <div 
+        style={{ 
+          minHeight: '100vh', 
+          width: '100%',
+          backgroundColor: bgColor,
+          color: textColor,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}
+      >
+        <div style={{ textAlign: 'center' }}>
+          <div 
+            style={{
+              display: 'inline-block',
+              animation: 'spin 1s linear infinite',
+              borderRadius: '50%',
+              height: '48px',
+              width: '48px',
+              border: `4px solid ${isDark ? '#4B5563' : '#D1D5DB'}`,
+              borderTopColor: '#2563EB',
+              marginBottom: '16px'
+            }}
+          ></div>
+          <p style={{ fontSize: '18px', color: textColor }}>Loading Dashy...</p>
         </div>
+        <style>{`
+          @keyframes spin {
+            to { transform: rotate(360deg); }
+          }
+        `}</style>
       </div>
     );
   }
