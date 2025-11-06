@@ -18,14 +18,16 @@ function App() {
     if (storedUser && accessToken && refreshToken) {
       try {
         const userData = JSON.parse(storedUser);
+        // Set user immediately for instant UI rendering (non-blocking)
         setUser(userData);
-        // Apply dark mode preference
+        // Apply dark mode preference immediately
         if (userData.dark_mode) {
           setDarkMode(true);
           document.documentElement.classList.add('dark');
         }
         
-        // Verify token is still valid, refresh if needed
+        // Check token validity in background (non-blocking)
+        // This allows the UI to render immediately while token refresh happens async
         const checkAndRefreshToken = async () => {
           try {
             // Decode token to check expiration
@@ -55,21 +57,22 @@ function App() {
             }
           } catch (error) {
             console.error('Token refresh check failed:', error);
-            // If token check fails, clear tokens
-            localStorage.removeItem('user');
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('refreshToken');
-            setUser(null);
+            // Don't clear tokens on error - let the API interceptor handle auth failures
+            // This prevents clearing valid sessions due to network issues
           }
         };
         
+        // Don't await - let token check run in background
+        // This allows UI to render immediately
         checkAndRefreshToken();
       } catch (error) {
+        // Only clear on parse errors
         localStorage.removeItem('user');
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
       }
     }
+    // Set loading to false immediately - don't wait for token check
     setLoading(false);
   }, []);
 

@@ -1,8 +1,10 @@
 import db from '../config/database.js';
 import bcrypt from 'bcryptjs';
 
-// Strong password hashing with increased rounds (12 rounds = ~300ms, good balance)
-const BCRYPT_ROUNDS = 12;
+// Password hashing with optimized rounds (10 rounds = ~100ms, still secure but faster)
+// Reduced from 12 rounds to improve login performance while maintaining security
+// 10 rounds provides excellent security (2^10 = 1024 iterations) with better UX
+const BCRYPT_ROUNDS = 10;
 
 class User {
   static create(username, email, password) {

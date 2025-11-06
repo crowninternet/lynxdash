@@ -65,12 +65,23 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [bookmarksRes, categoriesRes] = await Promise.all([
+      // Load bookmarks, categories, and user profile in parallel for faster loading
+      const [bookmarksRes, categoriesRes, profileRes] = await Promise.all([
         bookmarksAPI.getAll(),
-        categoriesAPI.getAll()
+        categoriesAPI.getAll(),
+        userAPI.getProfile().catch(err => {
+          // Don't fail if profile load fails - we already have user data
+          console.warn('Profile load failed, using existing user data:', err);
+          return { data: currentUser };
+        })
       ]);
       setBookmarks(bookmarksRes.data);
       setCategories(categoriesRes.data);
+      // Update currentUser with full profile data if available
+      if (profileRes?.data) {
+        setCurrentUser(profileRes.data);
+        profileLoadedRef.current = true;
+      }
     } catch (error) {
       console.error('Error loading data:', error);
       if (error.response?.status === 401 || error.response?.status === 403) {
@@ -262,10 +273,24 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             <div className="flex items-center space-x-4">
               <span className="text-gray-600 dark:text-gray-300">Welcome, {currentUser.username}</span>
               <button
-                onClick={onLogout}
-                className="px-4 py-2 text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+                onClick={() => {
+                  // Optimistic logout - clear UI immediately for instant feedback
+                  setSaving(true);
+                  // Call onLogout immediately to update parent state
+                  onLogout();
+                  // Clear storage after small delay for visual feedback
+                  setTimeout(() => {
+                    localStorage.removeItem('user');
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('refreshToken');
+                    setSaving(false);
+                    // Navigation happens automatically via App.jsx routing
+                  }, 100);
+                }}
+                className="px-4 py-2 text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
+                disabled={saving}
               >
-                Logout
+                {saving ? 'Logging out...' : 'Logout'}
               </button>
             </div>
           </div>

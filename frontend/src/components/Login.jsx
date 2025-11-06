@@ -14,6 +14,7 @@ function Login({ onLogin }) {
   const [error, setError] = useState('');
   const [passwordErrors, setPasswordErrors] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const validatePassword = (password) => {
     const errors = [];
@@ -53,20 +54,27 @@ function Login({ onLogin }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Prevent double submissions
+    if (isSubmitting) return;
+    
     setError('');
     setLoading(true);
+    setIsSubmitting(true);
 
     try {
       if (isRegister) {
         if (formData.password !== formData.confirmPassword) {
           setError('Passwords do not match');
           setLoading(false);
+          setIsSubmitting(false);
           return;
         }
         const passwordValidation = validatePassword(formData.password);
         if (passwordValidation.length > 0) {
           setError('Password does not meet requirements');
           setLoading(false);
+          setIsSubmitting(false);
           return;
         }
         const response = await authAPI.register(
@@ -74,13 +82,19 @@ function Login({ onLogin }) {
           formData.email,
           formData.password
         );
+        // Immediately call onLogin for instant UI update (optimistic update)
         onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
+        // Small delay to show success state before navigation
+        await new Promise(resolve => setTimeout(resolve, 100));
       } else {
         const response = await authAPI.login(
           formData.username,
           formData.password
         );
+        // Immediately call onLogin for instant UI update (optimistic update)
         onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
+        // Small delay to show success state before navigation
+        await new Promise(resolve => setTimeout(resolve, 100));
       }
     } catch (err) {
       console.error('Registration/Login error:', err);
@@ -89,6 +103,7 @@ function Login({ onLogin }) {
       if (!err.response) {
         setError('Network error: Unable to connect to server. Please check your connection.');
         setLoading(false);
+        setIsSubmitting(false);
         return;
       }
 
@@ -112,6 +127,7 @@ function Login({ onLogin }) {
       }
     } finally {
       setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -212,7 +228,7 @@ function Login({ onLogin }) {
 
           <button
             type="submit"
-            disabled={loading || (isRegister && passwordErrors.length > 0)}
+            disabled={loading || isSubmitting || (isRegister && passwordErrors.length > 0)}
             className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {loading ? 'Processing...' : isRegister ? 'Register' : 'Sign In'}
