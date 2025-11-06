@@ -107,9 +107,9 @@ router.post('/upload-background-image', upload.single('background_image'), async
 });
 
 // Get current user profile
-router.get('/profile', (req, res) => {
+router.get('/profile', async (req, res) => {
   try {
-    const user = User.findById(req.user.id);
+    const user = await User.findById(req.user.id);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
