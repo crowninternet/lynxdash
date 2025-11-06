@@ -13,19 +13,19 @@ export default defineConfig(({ mode }) => {
   
   console.log('[Vite Config] VITE_API_URL:', apiUrl);
   
-      return {
-        plugins: [react()],
-        server: {
-          port: 5173, // Default Vite dev server port
-          host: '0.0.0.0',
-          // Allow Cloudflare tunnel domain
-          allowedHosts: [
-            'dashy.crowndns.com',
-            'localhost',
-            '.localhost'
-          ],
-          // No proxy - frontend uses VITE_API_URL environment variable to connect directly to backend
-        },
+  return {
+    plugins: [react()],
+    server: {
+      port: 5173, // Default Vite dev server port
+      host: '0.0.0.0',
+      // Allow Cloudflare tunnel domain
+      allowedHosts: [
+        'dashy.crowndns.com',
+        'localhost',
+        '.localhost'
+      ],
+      // No proxy - frontend uses VITE_API_URL environment variable to connect directly to backend
+    },
     build: {
       outDir: 'dist',
       assetsDir: 'assets',
