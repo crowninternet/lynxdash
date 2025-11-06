@@ -1,8 +1,12 @@
 import axios from 'axios';
 
-// Use relative URL - nginx handles routing in production
-// In development, Vite proxy handles routing
+// Use VITE_API_URL environment variable for direct backend connection
+// In production, nginx handles routing
+// In development, connects directly to backend (no proxy overhead)
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+
+// Debug: Log API base URL to verify environment variable is loaded
+console.log('[API] API_BASE_URL:', API_BASE_URL || '(empty - using relative URLs)');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -201,10 +205,10 @@ api.interceptors.response.use(
  * - Bypasses token refresh interceptors (no overhead for auth calls)
  * - Uses shorter timeout (3s vs 30s) for faster failure detection
  * - Separate instance prevents interceptor logic from affecting auth flow
- * - Reduced timeout to fail fast and identify network issues
+ * - Connects directly to backend (no Vite proxy overhead)
  */
 const authApi = axios.create({
-  baseURL: API_BASE_URL, // Use relative URL (works with both dev server and nginx)
+  baseURL: API_BASE_URL, // Direct backend connection via VITE_API_URL
   headers: {
     'Content-Type': 'application/json',
   },
