@@ -4,12 +4,8 @@ import axios from 'axios';
 // When accessing via Cloudflare tunnel or production domain, use relative URLs
 // When accessing locally, use direct IP connection
 const getApiBaseUrl = () => {
-  // If VITE_API_URL is explicitly set, use it
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
-  }
-  
-  // If accessing via Cloudflare tunnel or production domain, use relative URLs
+  // First, check if we're accessing via Cloudflare tunnel or production domain
+  // This takes precedence over VITE_API_URL to ensure tunnel works correctly
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname;
     // Use relative URLs for production domains (not localhost or local IP)
@@ -22,8 +18,8 @@ const getApiBaseUrl = () => {
     }
   }
   
-  // Fallback to local IP for local development
-  return 'http://192.168.1.22:3001';
+  // For local development, use VITE_API_URL if set, otherwise fallback to local IP
+  return import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
 };
 
 const API_BASE_URL = getApiBaseUrl();
