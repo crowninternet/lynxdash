@@ -433,14 +433,15 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             backgroundBlendMode: 'normal'
           }}
         >
-          {/* Opacity overlay - fixed to viewport to cover entire scrollable area */}
+          {/* Opacity overlay - covers only the bookmarks panel, spans full scrollable height */}
           <div
             style={{
-              position: 'fixed',
+              position: 'absolute',
               top: 0,
               left: 0,
               right: 0,
-              bottom: 0,
+              minHeight: '100%',
+              height: '100%',
               backgroundColor: currentUser?.background_image 
                 ? (currentUser.dark_mode 
                     ? `rgba(17, 24, 39, ${1 - (currentUser.background_opacity || 10) / 100})` 
@@ -449,7 +450,6 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               pointerEvents: 'none',
               zIndex: 0
             }}
-            className="md:left-64"
           />
           <div
             style={{
