@@ -57,7 +57,9 @@ const refreshToken = async () => {
   }
 
   try {
-    const response = await axios.post(`${API_BASE_URL || ''}/api/auth/refresh`, {
+    const apiUrl = API_BASE_URL || '';
+    const refreshUrl = apiUrl ? `${apiUrl}/api/auth/refresh` : '/api/auth/refresh';
+    const response = await axios.post(refreshUrl, {
       refreshToken: refreshTokenValue
     }, {
       headers: {
