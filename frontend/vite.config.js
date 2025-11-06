@@ -43,8 +43,15 @@ export default defineConfig({
         // Optimize proxy for better performance
         timeout: 10000, // 10 second timeout
         ws: false, // Disable WebSocket proxying for API calls
-        // Keep connections alive to avoid SSL handshake overhead
-        agent: false, // Use default agent with keep-alive
+        // Use HTTP/1.1 keep-alive to reuse connections
+        agent: false, // Use default agent (supports keep-alive)
+        // Configure proxy to reuse connections
+        configure: (proxy, options) => {
+          proxy.on('proxyReq', (proxyReq, req, res) => {
+            // Add keep-alive header to reuse connections
+            proxyReq.setHeader('Connection', 'keep-alive');
+          });
+        },
       },
       '/uploads': {
         target: 'https://localhost:3001',
