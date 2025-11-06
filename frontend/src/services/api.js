@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-// Use relative URL to go through Vite proxy
+// Use relative URL - nginx handles routing in production
+// In development, Vite proxy handles routing
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 const api = axios.create({

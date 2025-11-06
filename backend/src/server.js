@@ -22,14 +22,10 @@ const SSL_KEY_PATH = join(__dirname, '../../ssl/key.pem');
 const SSL_CERT_PATH = join(__dirname, '../../ssl/cert.pem');
 
 // Security headers middleware
+// Trust nginx proxy headers (nginx handles SSL termination)
+// Note: req.secure is read-only, so we check X-Forwarded-Proto header instead
 app.use((req, res, next) => {
-  // Force HTTPS
-  if (req.headers['x-forwarded-proto'] !== 'https' && req.secure === false) {
-    return res.redirect(301, `https://${req.headers.host}${req.url}`);
-  }
-  
-  // Security headers
-  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  // Security headers (nginx also sets these, but good to have here too)
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-XSS-Protection', '1; mode=block');
@@ -104,20 +100,10 @@ app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-// Create HTTPS server if certificates exist
-if (fs.existsSync(SSL_KEY_PATH) && fs.existsSync(SSL_CERT_PATH)) {
-  const options = {
-    key: fs.readFileSync(SSL_KEY_PATH),
-    cert: fs.readFileSync(SSL_CERT_PATH)
-  };
-  
-  // Start HTTPS server only
-  https.createServer(options, app).listen(PORT, '0.0.0.0', () => {
-    console.log(`HTTPS Server running on port ${PORT}`);
-  });
-} else {
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on port ${PORT}`);
-  });
-}
+// Run on HTTP - nginx handles SSL termination
+// This improves performance by avoiding SSL overhead in Node.js
+// Nginx handles SSL/TLS with optimized session caching and connection reuse
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Server running on port ${PORT} (HTTP - SSL handled by nginx)`);
+});
 

@@ -16,8 +16,9 @@ const httpsOptions = fs.existsSync(SSL_KEY_PATH) && fs.existsSync(SSL_CERT_PATH)
   cert: fs.readFileSync(SSL_CERT_PATH)
 } : undefined;
 
-// Create HTTP redirect server on port 80
-if (httpsOptions) {
+// Only create HTTP redirect server in development mode (not during build)
+// In production, nginx handles HTTP to HTTPS redirect
+if (process.env.NODE_ENV !== 'production' && httpsOptions) {
   const redirectApp = (req, res) => {
     const host = req.headers.host?.replace(':80', '') || req.headers.host;
     res.writeHead(301, { Location: `https://${host}${req.url}` });
@@ -60,6 +61,11 @@ export default defineConfig({
         timeout: 30000, // 30 second timeout for file uploads
       }
     }
+  },
+  build: {
+    outDir: 'dist',
+    assetsDir: 'assets',
+    sourcemap: false,
+    minify: 'esbuild', // Use esbuild instead of terser (faster, no extra dependency)
   }
 });
-
