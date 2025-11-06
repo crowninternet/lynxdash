@@ -39,12 +39,18 @@ export default defineConfig({
       '/api': {
         target: 'https://localhost:3001',
         changeOrigin: true,
-        secure: false
+        secure: false,
+        // Optimize proxy for better performance
+        timeout: 10000, // 10 second timeout
+        ws: false, // Disable WebSocket proxying for API calls
+        // Keep connections alive to avoid SSL handshake overhead
+        agent: false, // Use default agent with keep-alive
       },
       '/uploads': {
         target: 'https://localhost:3001',
         changeOrigin: true,
-        secure: false
+        secure: false,
+        timeout: 30000, // 30 second timeout for file uploads
       }
     }
   }
