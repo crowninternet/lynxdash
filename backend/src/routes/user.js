@@ -62,7 +62,7 @@ router.post('/upload-background-image', upload.single('background_image'), async
       return res.status(400).json({ message: 'No image file provided' });
     }
 
-    const user = User.findById(req.user.id);
+    const user = await User.findById(req.user.id);
     if (!user) {
       // Delete uploaded file if user not found
       fs.unlinkSync(req.file.path);
@@ -85,7 +85,7 @@ router.post('/upload-background-image', upload.single('background_image'), async
     const imagePath = `/uploads/images/${req.file.filename}`;
     
     // Update user's background_image
-    const updatedUser = User.update(req.user.id, { background_image: imagePath });
+    const updatedUser = await User.update(req.user.id, { background_image: imagePath });
     
     res.json({
       id: updatedUser.id,

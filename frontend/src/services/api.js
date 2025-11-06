@@ -280,6 +280,13 @@ export const userAPI = {
     return api.post('/api/user/upload-background-image', formData, {
       headers: {
         'Content-Type': 'multipart/form-data'
+      },
+      timeout: 60000, // 60 second timeout for large file uploads
+      onUploadProgress: (progressEvent) => {
+        if (progressEvent.total) {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          console.log(`Upload progress: ${percentCompleted}%`);
+        }
       }
     });
   },
