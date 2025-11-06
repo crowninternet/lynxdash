@@ -445,7 +445,6 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   const bgImg = currentUser.background_image;
                   // Skip if it's base64 (shouldn't happen, but safety check)
                   if (bgImg.startsWith('data:image/')) {
-                    console.warn('[Dashboard] Skipping base64 background image');
                     return undefined;
                   }
                   // Always use URL reference - never base64
@@ -457,23 +456,19 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
                   // Ensure path is valid and starts with /
                   if (!bgImg || bgImg.trim() === '') {
-                    console.warn('[Dashboard] Empty background_image path');
                     return undefined;
                   }
                   // Clean and validate the path
                   const cleanPath = bgImg.trim();
                   if (cleanPath.length < 3) {
-                    console.warn('[Dashboard] Background image path too short:', cleanPath);
                     return undefined;
                   }
                   const path = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
                   // Ensure path doesn't contain invalid characters
                   if (path.includes(' ') || path.includes('\n') || path.includes('\r')) {
-                    console.warn('[Dashboard] Background image path contains invalid characters:', path);
                     return undefined;
                   }
                   const fullUrl = `${API_BASE_URL}${path}`;
-                  console.log('[Dashboard] Background image URL:', fullUrl, 'from path:', bgImg);
                   return `url(${fullUrl})`;
                 })()
               : undefined,
