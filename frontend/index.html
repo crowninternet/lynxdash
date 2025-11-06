@@ -5,6 +5,19 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashy - Modern Dashboard</title>
+    <style>
+      /* Prevent white flash - apply immediately */
+      html, body {
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        width: 100%;
+      }
+      #root {
+        min-height: 100vh;
+        width: 100%;
+      }
+    </style>
     <script>
       // Apply theme immediately to prevent white flash - runs before any rendering
       (function() {
@@ -23,26 +36,23 @@
             document.documentElement.style.backgroundColor = '#111827'; // gray-900
             document.body.style.backgroundColor = '#111827'; // gray-900
             document.body.style.color = '#F3F4F6'; // gray-100
+            const root = document.getElementById('root');
+            if (root) root.style.backgroundColor = '#111827';
           } else {
             document.documentElement.classList.remove('dark');
             document.documentElement.style.backgroundColor = '#F9FAFB'; // gray-50
             document.body.style.backgroundColor = '#F9FAFB'; // gray-50
             document.body.style.color = '#111827'; // gray-900
+            const root = document.getElementById('root');
+            if (root) root.style.backgroundColor = '#F9FAFB';
           }
-          
-          // Set body to full height to prevent white flash
-          document.body.style.margin = '0';
-          document.body.style.padding = '0';
-          document.body.style.minHeight = '100vh';
-          document.documentElement.style.minHeight = '100vh';
         } catch (e) {
           // Default to light mode if parsing fails
           document.documentElement.classList.remove('dark');
           document.documentElement.style.backgroundColor = '#F9FAFB';
           document.body.style.backgroundColor = '#F9FAFB';
-          document.body.style.margin = '0';
-          document.body.style.padding = '0';
-          document.body.style.minHeight = '100vh';
+          const root = document.getElementById('root');
+          if (root) root.style.backgroundColor = '#F9FAFB';
         }
       })();
     </script>
