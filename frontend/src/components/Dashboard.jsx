@@ -433,33 +433,34 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             backgroundBlendMode: 'normal'
           }}
         >
-          {/* Opacity overlay - covers only the bookmarks panel, spans full scrollable height */}
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: currentUser?.background_image 
-                ? (currentUser.dark_mode 
-                    ? `rgba(17, 24, 39, ${1 - (currentUser.background_opacity || 10) / 100})` 
-                    : `rgba(249, 250, 251, ${1 - (currentUser.background_opacity || 10) / 100})`)
-                : 'transparent',
-              pointerEvents: 'none',
-              zIndex: 0
-            }}
-            className="min-h-full"
-          />
-          <div
-            style={{
-              position: 'relative',
-              zIndex: 1,
-              padding: '1.5rem',
-              minHeight: '100%'
-            }}
-            className="-m-6"
-          >
+          {/* Wrapper to ensure overlay matches content height */}
+          <div className="relative min-h-full">
+            {/* Opacity overlay - covers only the bookmarks panel, spans full scrollable height */}
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: currentUser?.background_image 
+                  ? (currentUser.dark_mode 
+                      ? `rgba(17, 24, 39, ${1 - (currentUser.background_opacity || 10) / 100})` 
+                      : `rgba(249, 250, 251, ${1 - (currentUser.background_opacity || 10) / 100})`)
+                  : 'transparent',
+                pointerEvents: 'none',
+                zIndex: 0
+              }}
+            />
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                padding: '1.5rem',
+                minHeight: '100%'
+              }}
+              className="-m-6"
+            >
           <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <h2 className="text-lg md:text-xl font-semibold text-gray-700 dark:text-gray-200 truncate">
               {searchQuery
@@ -509,6 +510,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               ))
             )}
           </div>
+            </div>
           </div>
         </main>
       </div>
