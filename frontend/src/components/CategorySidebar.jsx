@@ -23,8 +23,11 @@ function CategoryItem({ category, index, selectedCategory, onSelectCategory, onE
     })
   });
 
-  const [{ isOver }, drop] = useDrop({
+  const [{ isOver, canDrop }, drop] = useDrop({
     accept: 'category',
+    canDrop: (draggedItem) => {
+      return draggedItem.id !== category.id;
+    },
     hover: (draggedItem) => {
       if (!ref.current) {
         return;
@@ -63,7 +66,8 @@ function CategoryItem({ category, index, selectedCategory, onSelectCategory, onE
       }
     },
     collect: (monitor) => ({
-      isOver: monitor.isOver()
+      isOver: monitor.isOver(),
+      canDrop: monitor.canDrop()
     })
   });
 
@@ -84,12 +88,16 @@ function CategoryItem({ category, index, selectedCategory, onSelectCategory, onE
       ref={ref}
       className={`group hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-move ${
         selectedCategory === category.id ? 'bg-blue-50 dark:bg-blue-900/30 border-r-2 border-blue-600 dark:border-blue-500' : ''
-      } ${isDragging ? 'opacity-50' : ''} ${isOver ? 'ring-2 ring-blue-500' : ''}`}
+      } ${isDragging ? 'opacity-50' : ''} ${isOver && canDrop ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-900/20' : ''}`}
     >
       <div className="flex items-center justify-between px-4 py-1.5">
         <button
           onClick={handleClick}
-          className="flex-1 text-left flex items-center space-x-2 min-w-0"
+          onMouseDown={(e) => {
+            // Allow dragging to start even if clicking on button
+            // Don't prevent default - let drag handle it
+          }}
+          className="flex-1 text-left flex items-center space-x-2 min-w-0 pointer-events-auto"
         >
           <div
             className="w-4 h-4 rounded flex-shrink-0"
