@@ -4,11 +4,19 @@ import { categoriesAPI } from '../services/api';
 
 function CategoryItem({ category, index, selectedCategory, onSelectCategory, onEdit, onDelete, onHover, onReorder }) {
   const ref = React.useRef(null);
+  const isDraggingRef = React.useRef(false);
 
   const [{ isDragging }, drag] = useDrag({
     type: 'category',
     item: () => {
+      isDraggingRef.current = true;
       return { id: category.id, index, category };
+    },
+    end: () => {
+      // Reset dragging flag after a short delay to allow drop to process
+      setTimeout(() => {
+        isDraggingRef.current = false;
+      }, 100);
     },
     collect: (monitor) => ({
       isDragging: monitor.isDragging()
@@ -33,9 +41,24 @@ function CategoryItem({ category, index, selectedCategory, onSelectCategory, onE
         draggedItem.index = index;
       }
     },
-    drop: async (draggedItem) => {
-      if (draggedItem.id !== category.id && draggedItem.index !== index) {
-        console.log('[CategoryItem] Drop triggered:', { dragIndex: draggedItem.index, dropIndex: index });
+    drop: async (draggedItem, monitor) => {
+      if (draggedItem.id === category.id) {
+        return;
+      }
+      
+      const didDrop = monitor.didDrop();
+      if (didDrop) {
+        return; // Already handled by a nested drop target
+      }
+
+      console.log('[CategoryItem] Drop triggered:', { 
+        dragId: draggedItem.id, 
+        dropId: category.id,
+        dragIndex: draggedItem.index, 
+        dropIndex: index 
+      });
+      
+      if (draggedItem.index !== undefined && draggedItem.index !== index) {
         await onReorder(draggedItem.index, index);
       }
     },
@@ -46,16 +69,26 @@ function CategoryItem({ category, index, selectedCategory, onSelectCategory, onE
 
   drag(drop(ref));
 
+  const handleClick = (e) => {
+    // Prevent click if we just finished dragging
+    if (isDraggingRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    onSelectCategory(category.id);
+  };
+
   return (
     <div
       ref={ref}
-      className={`group hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
+      className={`group hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-move ${
         selectedCategory === category.id ? 'bg-blue-50 dark:bg-blue-900/30 border-r-2 border-blue-600 dark:border-blue-500' : ''
       } ${isDragging ? 'opacity-50' : ''} ${isOver ? 'ring-2 ring-blue-500' : ''}`}
     >
       <div className="flex items-center justify-between px-4 py-1.5">
         <button
-          onClick={() => onSelectCategory(category.id)}
+          onClick={handleClick}
           className="flex-1 text-left flex items-center space-x-2 min-w-0"
         >
           <div
