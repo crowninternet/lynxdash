@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import * as HeroIcons from '@heroicons/react/24/outline';
 
-function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover }) {
+function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover, categoryColor }) {
   const ref = useRef(null);
 
   const [{ isDragging }, drag] = useDrag({
@@ -98,10 +98,14 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover 
               bookmark.icon_url.endsWith('Icon') && bookmark.icon_url[0] === bookmark.icon_url[0].toUpperCase() ? (
                 (() => {
                   const IconComponent = HeroIcons[bookmark.icon_url];
+                  const iconColor = categoryColor || '#3B82F6'; // Default to blue if no category color
                   return IconComponent ? (
-                    <IconComponent className="w-6 h-6 flex-shrink-0 text-blue-600 dark:text-blue-400" />
+                    <IconComponent 
+                      className="w-6 h-6 flex-shrink-0" 
+                      style={{ color: iconColor }}
+                    />
                   ) : (
-                    <div className="w-6 h-6 bg-blue-500 rounded flex-shrink-0"></div>
+                    <div className="w-6 h-6 rounded flex-shrink-0" style={{ backgroundColor: iconColor }}></div>
                   );
                 })()
               ) : (
@@ -121,7 +125,7 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover 
                 )
               )
             ) : (
-              <div className="w-6 h-6 bg-blue-500 rounded flex-shrink-0"></div>
+              <div className="w-6 h-6 rounded flex-shrink-0" style={{ backgroundColor: categoryColor || '#3B82F6' }}></div>
             )}
             <h3 className="font-semibold text-gray-800 dark:text-gray-100 truncate">{bookmark.title}</h3>
           </div>

@@ -600,17 +600,24 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 {searchQuery ? 'No bookmarks found' : 'No bookmarks yet. Add one to get started!'}
               </div>
             ) : (
-              filteredBookmarks.map((bookmark, index) => (
-                <BookmarkCard
-                  key={bookmark.id}
-                  bookmark={bookmark}
-                  index={index}
-                  onEdit={handleEditBookmark}
-                  onDelete={handleBookmarkDeleted}
-                  onDragStart={handleBookmarkDragStart}
-                  onHover={handleBookmarkHover}
-                />
-              ))
+              filteredBookmarks.map((bookmark, index) => {
+                // Find the category for this bookmark to get its color
+                const category = categories.find(c => c.id === bookmark.category_id);
+                const categoryColor = category?.color || '#3B82F6'; // Default to blue if no category
+                
+                return (
+                  <BookmarkCard
+                    key={bookmark.id}
+                    bookmark={bookmark}
+                    index={index}
+                    categoryColor={categoryColor}
+                    onEdit={handleEditBookmark}
+                    onDelete={handleBookmarkDeleted}
+                    onDragStart={handleBookmarkDragStart}
+                    onHover={handleBookmarkHover}
+                  />
+                );
+              })
             )}
           </div>
             </div>
