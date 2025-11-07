@@ -124,9 +124,10 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       setCategories(sortedCategories);
       
       // Set first category as default if no category is selected and categories exist
-      // Note: selectedCategory === null means "All Bookmarks" is selected
-      // We keep null as default to show all bookmarks initially
-      // User can then select a specific category if desired
+      // This ensures the first category is selected on initial load
+      if (selectedCategory === null && sortedCategories.length > 0) {
+        setSelectedCategory(sortedCategories[0].id);
+      }
       
       /**
        * Performance Optimization: Skip profile load on initial mount
