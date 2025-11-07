@@ -4,22 +4,30 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 
 ## Features
 
-- **User Authentication**: Secure JWT-based authentication system
+- **User Authentication**: Secure JWT-based authentication system with refresh tokens
 - **Bookmark Management**: Add, edit, delete, and organize bookmarks
 - **Categories**: Organize bookmarks into custom categories with colors and icons
 - **Search**: Real-time search across all bookmarks
 - **Drag & Drop**: Reorder bookmarks and move them between categories
-- **Favicon Fetching**: Automatic icon retrieval from URLs
-- **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS
+- **Favicon Fetching**: Automatic icon retrieval from URLs with HTML parsing support
+- **Heroicons Library**: Full Heroicons icon library integration with categorized icon picker
+- **Custom Background Images**: Upload custom background images for the bookmarks pane with opacity control
+- **Weather Widget**: Real-time weather display using Open-Meteo API
+- **Hover Effects**: Interactive bookmark cards with 2% scale transform and theme-aware background colors
+- **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS with swipeable category drawer
+- **Performance Optimized**: Client-side filtering, progressive loading, and optimized API calls
 
 ## Tech Stack
 
 - **Backend**: Node.js with Express.js
 - **Frontend**: React with Vite
 - **Database**: SQLite with better-sqlite3
-- **Authentication**: JWT (jsonwebtoken)
+- **Authentication**: JWT (jsonwebtoken) with refresh tokens
 - **Process Manager**: PM2
+- **Web Server**: Nginx (reverse proxy and static file serving)
 - **Styling**: Tailwind CSS
+- **Icons**: Heroicons (@heroicons/react)
+- **Weather API**: Open-Meteo
 
 ## Prerequisites
 
@@ -84,46 +92,65 @@ npm run dev:frontend
 cd frontend && npm start
 ```
 
-The frontend will run on `http://localhost:3000`
+The frontend will run on `http://localhost:5173` (Vite default port)
 
-## Production Deployment with PM2
+**Note**: The frontend connects directly to the backend using `VITE_API_URL` environment variable. No proxy is required.
+
+## Production Deployment
+
+### With PM2 and Nginx
 
 1. Build the frontend:
 ```bash
 cd frontend
 npm run build
+cp -r dist/* /var/www/dashy/
 ```
 
-2. Start the backend with PM2:
+2. Configure Nginx (see `/etc/nginx/sites-available/dashy`):
+   - Serves static files from `/var/www/dashy`
+   - Proxies `/api` and `/uploads` to backend on port 3001
+   - Handles SPA routing for React Router
+
+3. Start the backend with PM2:
 ```bash
 pm2 start ecosystem.config.js
 ```
 
-3. View PM2 status:
+4. View PM2 status:
 ```bash
 pm2 status
 ```
 
-4. View logs:
+5. View logs:
 ```bash
 pm2 logs dashy-backend
 ```
 
-5. Stop the application:
+6. Stop the application:
 ```bash
 pm2 stop dashy-backend
 ```
 
-6. Restart the application:
+7. Restart the application:
 ```bash
 pm2 restart dashy-backend
 ```
 
-7. Save PM2 configuration:
+8. Save PM2 configuration:
 ```bash
 pm2 save
 pm2 startup
 ```
+
+### Performance Optimizations
+
+- **Client-side filtering**: Category switching is instant with client-side filtering
+- **Progressive loading**: Bookmarks and categories load in parallel
+- **Optimized authentication**: Separate auth API instance with faster timeouts
+- **Reduced bcrypt rounds**: Faster password hashing (10 rounds vs 12)
+- **Direct backend connection**: No Vite proxy overhead in production
+- **Nginx reverse proxy**: Efficient static file serving and API proxying
 
 ## API Endpoints
 
@@ -147,6 +174,15 @@ pm2 startup
 - `PUT /api/categories/:id` - Update category
 - `DELETE /api/categories/:id` - Delete category
 - `POST /api/categories/reorder` - Reorder categories
+
+### User Profile
+- `GET /api/user/profile` - Get user profile
+- `PUT /api/user/profile` - Update user profile
+- `POST /api/user/upload-background-image` - Upload background image (multipart/form-data, max 20MB)
+- `DELETE /api/user/remove-background-image` - Remove background image
+
+### Weather
+- `GET /api/weather/weather` - Get current weather and forecast (cached for 10 minutes)
 
 All endpoints except `/api/auth/*` require authentication via JWT token in the Authorization header:
 ```
@@ -181,12 +217,39 @@ dashy/
 ## Usage
 
 1. Start the application (see Development section above)
-2. Navigate to `http://localhost:3000`
+2. Navigate to `http://localhost:5173` (development) or your production domain
 3. Register a new account or login
 4. Create categories to organize your bookmarks
 5. Add bookmarks with URLs, titles, and descriptions
-6. Use the search bar to find bookmarks quickly
-7. Drag and drop bookmarks to reorder or move between categories
+6. Choose icons from the Heroicons library or use automatic favicon fetching
+7. Use the search bar to find bookmarks quickly
+8. Drag and drop bookmarks to reorder or move between categories
+9. Customize your dashboard by uploading a background image in User Settings
+10. Adjust background opacity to blend your image with the theme
+
+## UI/UX Features
+
+### Icon System
+- **Heroicons Library**: Full access to all Heroicons with categorized picker
+- **Backward Compatibility**: Supports emojis and favicons
+- **Dynamic Rendering**: Icons are rendered as React components for better performance
+
+### Bookmark Cards
+- **Hover Effects**: 2% scale transform with theme-aware background color changes
+- **Dark Mode**: `#2a3240` background on hover in dark mode
+- **Light Mode**: `gray-200` background on hover in light mode
+- **Smooth Transitions**: 0.2s ease transitions for all hover effects
+
+### Mobile Optimization
+- **Swipeable Drawer**: Category sidebar can be opened/closed with swipe gestures
+- **Responsive Layout**: Truncated category column on smaller screens
+- **Touch-Friendly**: Larger touch targets and optimized spacing
+
+### Background Customization
+- **Custom Images**: Upload images up to 20MB
+- **Opacity Control**: Adjust opacity from 10% to 100%
+- **Full Coverage**: Background spans full scrollable content area
+- **Dynamic Overlay**: Overlay height automatically matches content height
 
 ## Environment Variables
 
@@ -196,8 +259,11 @@ dashy/
 - `DB_PATH` - Path to SQLite database file
 - `NODE_ENV` - Environment (development/production)
 
-### Frontend
-- `VITE_API_URL` - Backend API URL (default: http://localhost:3001)
+### Frontend (.env)
+- `VITE_API_URL` - Backend API URL (default: http://192.168.1.22:3001)
+  - For local development, set to your backend IP/port
+  - For production with Cloudflare tunnel, leave empty to use relative URLs
+  - The app automatically detects hostname and uses relative URLs for production domains
 
 ## License
 
