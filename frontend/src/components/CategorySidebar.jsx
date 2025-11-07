@@ -35,6 +35,7 @@ function CategoryItem({ category, index, selectedCategory, onSelectCategory, onE
     },
     drop: async (draggedItem) => {
       if (draggedItem.id !== category.id && draggedItem.index !== index) {
+        console.log('[CategoryItem] Drop triggered:', { dragIndex: draggedItem.index, dropIndex: index });
         await onReorder(draggedItem.index, index);
       }
     },
@@ -180,20 +181,25 @@ function CategorySidebar({
     // Insert at new position
     sortedCategories.splice(hoverIndex, 0, draggedCategory);
 
-    // Update order_index for all categories
+    // Update order_index for ALL categories (not just reordered ones)
+    // This ensures the order is consistent across all categories
     const reorderedCategories = sortedCategories.map((category, index) => ({
       id: category.id,
-      order_index: index,
-      user_id: category.user_id
+      order_index: index
+      // user_id will be set by backend from req.user.id
     }));
 
     try {
-      await categoriesAPI.reorder(reorderedCategories);
+      console.log('[CategorySidebar] Reordering categories:', reorderedCategories);
+      const response = await categoriesAPI.reorder(reorderedCategories);
+      console.log('[CategorySidebar] Reorder response:', response);
+      // Reload data to get updated order from backend
       if (onCategoryReordered) {
         onCategoryReordered();
       }
     } catch (error) {
-      console.error('Error reordering categories:', error);
+      console.error('[CategorySidebar] Error reordering categories:', error);
+      console.error('[CategorySidebar] Error details:', error.response?.data);
       alert(error.response?.data?.message || 'Error reordering categories');
     }
   };

@@ -122,6 +122,12 @@ router.post('/reorder', [
 
     try {
       const { categories } = req.body;
+      console.log('[Categories] Reorder request received:', { 
+        count: categories?.length, 
+        userId: req.user.id,
+        categories: categories?.map(c => ({ id: c.id, order_index: c.order_index }))
+      });
+      
       // Verify all categories belong to the user
       const userCategories = categories.map(c => ({
         ...c,
@@ -129,6 +135,7 @@ router.post('/reorder', [
       }));
       
       Category.updateOrder(userCategories);
+      console.log('[Categories] Order updated successfully');
       res.json({ message: 'Category order updated successfully' });
     } catch (error) {
       console.error('Error updating category order:', error);
