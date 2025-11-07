@@ -109,9 +109,24 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         categoriesAPI.getAll()
       ]);
       
+      // Sort categories by order_index, then alphabetically
+      const sortedCategories = [...categoriesRes.data].sort((a, b) => {
+        const aOrder = a.order_index != null ? a.order_index : Infinity;
+        const bOrder = b.order_index != null ? b.order_index : Infinity;
+        if (aOrder !== bOrder) {
+          return aOrder - bOrder;
+        }
+        return (a.name || '').localeCompare(b.name || '');
+      });
+      
       // Update state immediately as data arrives (progressive loading)
       setBookmarks(bookmarksRes.data);
-      setCategories(categoriesRes.data);
+      setCategories(sortedCategories);
+      
+      // Set first category as default if no category is selected and categories exist
+      // Note: selectedCategory === null means "All Bookmarks" is selected
+      // We keep null as default to show all bookmarks initially
+      // User can then select a specific category if desired
       
       /**
        * Performance Optimization: Skip profile load on initial mount
@@ -372,6 +387,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           onCategoryCreated={loadData}
           onCategoryUpdated={loadData}
           onCategoryDeleted={loadData}
+          onCategoryReordered={loadData}
         />
       </div>
 
@@ -389,6 +405,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           onCategoryCreated={loadData}
           onCategoryUpdated={loadData}
           onCategoryDeleted={loadData}
+          onCategoryReordered={loadData}
         />
       </div>
 

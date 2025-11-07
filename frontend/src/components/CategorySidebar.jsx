@@ -1,5 +1,98 @@
 import React, { useState } from 'react';
+import { useDrag, useDrop } from 'react-dnd';
 import { categoriesAPI } from '../services/api';
+
+function CategoryItem({ category, index, selectedCategory, onSelectCategory, onEdit, onDelete, onHover, onReorder }) {
+  const ref = React.useRef(null);
+
+  const [{ isDragging }, drag] = useDrag({
+    type: 'category',
+    item: () => {
+      return { id: category.id, index, category };
+    },
+    collect: (monitor) => ({
+      isDragging: monitor.isDragging()
+    })
+  });
+
+  const [{ isOver }, drop] = useDrop({
+    accept: 'category',
+    hover: (draggedItem) => {
+      if (!ref.current) {
+        return;
+      }
+      if (draggedItem.id === category.id) {
+        return;
+      }
+
+      // Update hover position for visual feedback
+      if (draggedItem.index !== undefined && draggedItem.index !== index) {
+        if (onHover) {
+          onHover(index);
+        }
+        draggedItem.index = index;
+      }
+    },
+    drop: async (draggedItem) => {
+      if (draggedItem.id !== category.id && draggedItem.index !== index) {
+        await onReorder(draggedItem.index, index);
+      }
+    },
+    collect: (monitor) => ({
+      isOver: monitor.isOver()
+    })
+  });
+
+  drag(drop(ref));
+
+  return (
+    <div
+      ref={ref}
+      className={`group hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
+        selectedCategory === category.id ? 'bg-blue-50 dark:bg-blue-900/30 border-r-2 border-blue-600 dark:border-blue-500' : ''
+      } ${isDragging ? 'opacity-50' : ''} ${isOver ? 'ring-2 ring-blue-500' : ''}`}
+    >
+      <div className="flex items-center justify-between px-4 py-1.5">
+        <button
+          onClick={() => onSelectCategory(category.id)}
+          className="flex-1 text-left flex items-center space-x-2 min-w-0"
+        >
+          <div
+            className="w-4 h-4 rounded flex-shrink-0"
+            style={{ backgroundColor: category.color }}
+          ></div>
+          <span className="font-medium text-gray-700 dark:text-gray-200 truncate">{category.name}</span>
+        </button>
+        <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 ml-2">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(category);
+            }}
+            className="p-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded transition-colors"
+            title="Edit category"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(category.id);
+            }}
+            className="p-1 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors"
+            title="Delete category"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function CategorySidebar({
   categories,
@@ -7,7 +100,8 @@ function CategorySidebar({
   onSelectCategory,
   onCategoryCreated,
   onCategoryUpdated,
-  onCategoryDeleted
+  onCategoryDeleted,
+  onCategoryReordered
 }) {
   const [showForm, setShowForm] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
@@ -66,6 +160,48 @@ function CategorySidebar({
     setShowForm(true);
   };
 
+  const handleReorder = async (dragIndex, hoverIndex) => {
+    if (dragIndex === hoverIndex) return;
+
+    // Sort categories by order_index first, then by name for consistent ordering
+    const sortedCategories = [...categories].sort((a, b) => {
+      const aOrder = a.order_index != null ? a.order_index : Infinity;
+      const bOrder = b.order_index != null ? b.order_index : Infinity;
+      if (aOrder !== bOrder) {
+        return aOrder - bOrder;
+      }
+      return (a.name || '').localeCompare(b.name || '');
+    });
+
+    const draggedCategory = sortedCategories[dragIndex];
+    
+    // Remove dragged item
+    sortedCategories.splice(dragIndex, 1);
+    // Insert at new position
+    sortedCategories.splice(hoverIndex, 0, draggedCategory);
+
+    // Update order_index for all categories
+    const reorderedCategories = sortedCategories.map((category, index) => ({
+      id: category.id,
+      order_index: index,
+      user_id: category.user_id
+    }));
+
+    try {
+      await categoriesAPI.reorder(reorderedCategories);
+      if (onCategoryReordered) {
+        onCategoryReordered();
+      }
+    } catch (error) {
+      console.error('Error reordering categories:', error);
+      alert(error.response?.data?.message || 'Error reordering categories');
+    }
+  };
+
+  const handleHover = (hoverIndex) => {
+    // Visual feedback handled by react-dnd
+  };
+
   return (
     <div className="w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col">
       <div className="p-4 border-b border-gray-200 dark:border-gray-700">
@@ -91,52 +227,18 @@ function CategorySidebar({
           <span className="font-medium text-gray-700 dark:text-gray-200">All Bookmarks</span>
         </button>
 
-        {categories.map((category) => (
-          <div
+        {categories.map((category, index) => (
+          <CategoryItem
             key={category.id}
-            className={`group hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
-              selectedCategory === category.id ? 'bg-blue-50 dark:bg-blue-900/30 border-r-2 border-blue-600 dark:border-blue-500' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between px-4 py-1.5">
-              <button
-                onClick={() => onSelectCategory(category.id)}
-                className="flex-1 text-left flex items-center space-x-2 min-w-0"
-              >
-                <div
-                  className="w-4 h-4 rounded flex-shrink-0"
-                  style={{ backgroundColor: category.color }}
-                ></div>
-                <span className="font-medium text-gray-700 dark:text-gray-200 truncate">{category.name}</span>
-              </button>
-              <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 ml-2">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    startEdit(category);
-                  }}
-                  className="p-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded transition-colors"
-                  title="Edit category"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(category.id);
-                  }}
-                  className="p-1 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors"
-                  title="Delete category"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
+            category={category}
+            index={index}
+            selectedCategory={selectedCategory}
+            onSelectCategory={onSelectCategory}
+            onEdit={startEdit}
+            onDelete={handleDelete}
+            onHover={handleHover}
+            onReorder={handleReorder}
+          />
         ))}
       </div>
 
