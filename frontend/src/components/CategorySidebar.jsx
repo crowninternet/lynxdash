@@ -5,17 +5,20 @@ import { categoriesAPI } from '../services/api';
 function CategoryItem({ category, index, selectedCategory, onSelectCategory, onEdit, onDelete, onHover, onReorder }) {
   const ref = React.useRef(null);
   const isDraggingRef = React.useRef(false);
+  const originalIndexRef = React.useRef(null);
 
   const [{ isDragging }, drag] = useDrag({
     type: 'category',
     item: () => {
       isDraggingRef.current = true;
+      originalIndexRef.current = index;
       return { id: category.id, index, category };
     },
     end: () => {
       // Reset dragging flag after a short delay to allow drop to process
       setTimeout(() => {
         isDraggingRef.current = false;
+        originalIndexRef.current = null;
       }, 100);
     },
     collect: (monitor) => ({
@@ -36,6 +39,11 @@ function CategoryItem({ category, index, selectedCategory, onSelectCategory, onE
         return;
       }
 
+      // Store original index on first hover if not already set
+      if (draggedItem.originalIndex === undefined) {
+        draggedItem.originalIndex = draggedItem.index;
+      }
+
       // Update hover position for visual feedback
       if (draggedItem.index !== undefined && draggedItem.index !== index) {
         if (onHover) {
@@ -54,15 +62,19 @@ function CategoryItem({ category, index, selectedCategory, onSelectCategory, onE
         return; // Already handled by a nested drop target
       }
 
+      // Use originalIndex if available, otherwise use current index
+      const dragIndex = draggedItem.originalIndex !== undefined ? draggedItem.originalIndex : draggedItem.index;
+
       console.log('[CategoryItem] Drop triggered:', { 
         dragId: draggedItem.id, 
         dropId: category.id,
-        dragIndex: draggedItem.index, 
+        originalDragIndex: dragIndex,
+        currentDragIndex: draggedItem.index,
         dropIndex: index 
       });
       
-      if (draggedItem.index !== undefined && draggedItem.index !== index) {
-        await onReorder(draggedItem.index, index);
+      if (dragIndex !== undefined && dragIndex !== index) {
+        await onReorder(dragIndex, index);
       }
     },
     collect: (monitor) => ({
