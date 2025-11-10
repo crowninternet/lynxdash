@@ -24,6 +24,7 @@ router.get('/users', async (req, res) => {
       background_opacity: user.background_opacity || 10,
       zip_code: user.zip_code || '85142',
       is_admin: user.is_admin || 0,
+      is_suspended: user.is_suspended || 0,
       created_at: user.created_at
     }));
     res.json(sanitizedUsers);
@@ -53,6 +54,7 @@ router.get('/users/:id', async (req, res) => {
       background_opacity: user.background_opacity || 10,
       zip_code: user.zip_code || '85142',
       is_admin: user.is_admin || 0,
+      is_suspended: user.is_suspended || 0,
       created_at: user.created_at
     });
   } catch (error) {
@@ -360,6 +362,104 @@ router.post('/test-sendgrid', [
     }
   }
 ]);
+
+// Suspend user
+router.post('/users/:id/suspend', async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
+    
+    // Prevent admin from suspending themselves
+    if (userId === req.user.id) {
+      return res.status(400).json({ message: 'Cannot suspend yourself' });
+    }
+
+    const user = User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    User.suspend(userId);
+    res.json({ message: 'User suspended successfully' });
+  } catch (error) {
+    console.error('Error suspending user:', error);
+    res.status(500).json({ message: 'Error suspending user' });
+  }
+});
+
+// Unsuspend user
+router.post('/users/:id/unsuspend', async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const user = User.findById(userId);
+    
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    User.unsuspend(userId);
+    
+    // Send email notification
+    try {
+      await emailService.sendUnsuspendNotification(user.email, user.username);
+    } catch (emailError) {
+      console.error('Error sending unsuspend notification email:', emailError);
+      // Don't fail the request if email fails
+    }
+
+    res.json({ message: 'User unsuspended successfully. Notification email sent.' });
+  } catch (error) {
+    console.error('Error unsuspending user:', error);
+    res.status(500).json({ message: 'Error unsuspending user' });
+  }
+});
+
+// Get pending unsuspend requests
+router.get('/unsuspend-requests', async (req, res) => {
+  try {
+    const requests = User.getPendingUnsuspendRequests();
+    res.json(requests);
+  } catch (error) {
+    console.error('Error fetching unsuspend requests:', error);
+    res.status(500).json({ message: 'Error fetching unsuspend requests' });
+  }
+});
+
+// Approve unsuspend request
+router.post('/unsuspend-requests/:id/approve', async (req, res) => {
+  try {
+    const requestId = parseInt(req.params.id);
+    const user = User.approveUnsuspendRequest(requestId);
+    
+    if (!user) {
+      return res.status(404).json({ message: 'Unsuspend request not found' });
+    }
+
+    // Send email notification
+    try {
+      await emailService.sendUnsuspendNotification(user.email, user.username);
+    } catch (emailError) {
+      console.error('Error sending unsuspend notification email:', emailError);
+      // Don't fail the request if email fails
+    }
+
+    res.json({ message: 'Unsuspend request approved. User has been unsuspended and notified.' });
+  } catch (error) {
+    console.error('Error approving unsuspend request:', error);
+    res.status(500).json({ message: 'Error approving unsuspend request' });
+  }
+});
+
+// Reject unsuspend request
+router.post('/unsuspend-requests/:id/reject', async (req, res) => {
+  try {
+    const requestId = parseInt(req.params.id);
+    User.rejectUnsuspendRequest(requestId);
+    res.json({ message: 'Unsuspend request rejected' });
+  } catch (error) {
+    console.error('Error rejecting unsuspend request:', error);
+    res.status(500).json({ message: 'Error rejecting unsuspend request' });
+  }
+});
 
 export default router;
 

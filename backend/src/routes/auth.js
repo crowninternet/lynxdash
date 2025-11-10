@@ -4,6 +4,7 @@ import User from '../models/User.js';
 import PasswordResetToken from '../models/PasswordResetToken.js';
 import emailService from '../services/email.js';
 import { generateToken, generateRefreshToken, verifyRefreshToken } from '../middleware/auth.js';
+import db from '../config/database.js';
 
 // Performance timing helper
 const performance = globalThis.performance || require('perf_hooks').performance;
@@ -101,6 +102,15 @@ router.post('/login', [
       
       if (!isValid) {
         return res.status(401).json({ message: 'Invalid credentials' });
+      }
+
+      // Check if user is suspended
+      if (user.is_suspended === 1 || user.is_suspended === true) {
+        return res.status(403).json({ 
+          message: 'Account is suspended',
+          code: 'ACCOUNT_SUSPENDED',
+          user_id: user.id
+        });
       }
 
       const accessToken = generateToken(user);
@@ -280,6 +290,59 @@ router.post('/reset-password', [
     } catch (error) {
       console.error('Password reset error:', error);
       res.status(500).json({ message: 'Error resetting password' });
+    }
+  }
+]);
+
+// Handle suspended user actions
+router.post('/suspended-user-action', [
+  body('user_id').isInt().withMessage('User ID is required'),
+  body('action').isIn(['delete', 'request_unsuspend']).withMessage('Action must be delete or request_unsuspend'),
+  body('password').notEmpty().withMessage('Password is required for verification'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    try {
+      const { user_id, action, password } = req.body;
+      
+      // Fetch user with password_hash for verification
+      const userStmt = db.prepare('SELECT * FROM users WHERE id = ?');
+      const user = userStmt.get(user_id);
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      // Verify password
+      const isValid = User.verifyPassword(user, password);
+      if (!isValid) {
+        return res.status(401).json({ message: 'Invalid password' });
+      }
+
+      // Verify user is actually suspended
+      if (!user.is_suspended || user.is_suspended === 0) {
+        return res.status(400).json({ message: 'User is not suspended' });
+      }
+
+      if (action === 'delete') {
+        // Delete the user account
+        User.delete(user_id);
+        res.json({ message: 'Account deleted successfully' });
+      } else if (action === 'request_unsuspend') {
+        // Create unsuspend request
+        const request = User.createUnsuspendRequest(user_id);
+        res.json({ 
+          message: 'Unsuspend request submitted. An admin will review your request.',
+          request_id: request.id
+        });
+      }
+    } catch (error) {
+      console.error('Suspended user action error:', error);
+      res.status(500).json({ message: 'Error processing request' });
     }
   }
 ]);

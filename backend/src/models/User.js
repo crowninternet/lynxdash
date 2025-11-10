@@ -14,7 +14,7 @@ class User {
   }
 
   static findById(id) {
-    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, created_at FROM users WHERE id = ?');
+    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, created_at FROM users WHERE id = ?');
     return stmt.get(id);
   }
 
@@ -43,15 +43,15 @@ class User {
   }
 
   static update(userId, updates) {
-    const allowedFields = ['username', 'email', 'dark_mode', 'background_image', 'background_opacity', 'zip_code', 'is_admin'];
+    const allowedFields = ['username', 'email', 'dark_mode', 'background_image', 'background_opacity', 'zip_code', 'is_admin', 'is_suspended'];
     const fields = [];
     const values = [];
 
     Object.keys(updates).forEach(key => {
       if (allowedFields.includes(key)) {
         fields.push(`${key} = ?`);
-        // Convert boolean is_admin to integer
-        if (key === 'is_admin') {
+        // Convert boolean is_admin and is_suspended to integer
+        if (key === 'is_admin' || key === 'is_suspended') {
           values.push(updates[key] ? 1 : 0);
         } else {
           values.push(updates[key]);
@@ -70,7 +70,7 @@ class User {
   }
 
   static getAll() {
-    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, created_at FROM users ORDER BY created_at DESC');
+    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, created_at FROM users ORDER BY created_at DESC');
     return stmt.all();
   }
 
@@ -103,6 +103,58 @@ class User {
       isValid: errors.length === 0,
       errors
     };
+  }
+
+  static suspend(userId) {
+    return this.update(userId, { is_suspended: true });
+  }
+
+  static unsuspend(userId) {
+    return this.update(userId, { is_suspended: false });
+  }
+
+  // Unsuspend request methods
+  static createUnsuspendRequest(userId) {
+    // Check if there's already a pending request
+    const existing = db.prepare('SELECT id FROM unsuspend_requests WHERE user_id = ? AND status = ?').get(userId, 'pending');
+    if (existing) {
+      return existing; // Return existing request
+    }
+    
+    const stmt = db.prepare('INSERT INTO unsuspend_requests (user_id, status) VALUES (?, ?)');
+    const result = stmt.run(userId, 'pending');
+    return { id: result.lastInsertRowid, user_id: userId, status: 'pending', requested_at: new Date().toISOString() };
+  }
+
+  static getPendingUnsuspendRequests() {
+    const stmt = db.prepare(`
+      SELECT ur.id, ur.user_id, ur.requested_at, ur.status, u.username, u.email
+      FROM unsuspend_requests ur
+      JOIN users u ON ur.user_id = u.id
+      WHERE ur.status = 'pending'
+      ORDER BY ur.requested_at DESC
+    `);
+    return stmt.all();
+  }
+
+  static approveUnsuspendRequest(requestId) {
+    const request = db.prepare('SELECT user_id FROM unsuspend_requests WHERE id = ?').get(requestId);
+    if (!request) {
+      return null;
+    }
+    
+    // Update request status
+    db.prepare('UPDATE unsuspend_requests SET status = ? WHERE id = ?').run('approved', requestId);
+    
+    // Unsuspend the user and return user object
+    const user = this.unsuspend(request.user_id);
+    return user;
+  }
+
+  static rejectUnsuspendRequest(requestId) {
+    const stmt = db.prepare('UPDATE unsuspend_requests SET status = ? WHERE id = ?');
+    stmt.run('rejected', requestId);
+    return true;
   }
 }
 

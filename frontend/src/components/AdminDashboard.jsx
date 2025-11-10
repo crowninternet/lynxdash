@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import UserManagement from './UserManagement';
 import SendGridSettings from './SendGridSettings';
+import UnsuspendRequests from './UnsuspendRequests';
 import { adminAPI } from '../services/api';
 import { userAPI } from '../services/api';
 
@@ -14,6 +15,7 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
     admins: 0,
     regular: 0
   });
+  const refreshUserListRef = useRef(null);
 
   const loadStats = async () => {
     try {
@@ -26,6 +28,14 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
       });
     } catch (error) {
       console.error('Error loading stats:', error);
+    }
+  };
+
+  const handleRequestProcessed = () => {
+    loadStats();
+    // Trigger user list refresh using ref to ensure we have the latest callback
+    if (refreshUserListRef.current) {
+      refreshUserListRef.current();
     }
   };
 
@@ -222,8 +232,21 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
             </nav>
           </div>
 
+          {/* Unsuspend Requests Notification */}
+          {activeTab === 'users' && (
+            <UnsuspendRequests onRequestProcessed={handleRequestProcessed} />
+          )}
+
           {/* Tab Content */}
-          {activeTab === 'users' && <UserManagement onUserChange={loadStats} />}
+          {activeTab === 'users' && (
+            <UserManagement 
+              onUserChange={loadStats} 
+              currentAdminId={currentUser?.id}
+              onRefreshReady={(callback) => {
+                refreshUserListRef.current = callback;
+              }}
+            />
+          )}
           {activeTab === 'sendgrid' && <SendGridSettings />}
         </main>
       </div>

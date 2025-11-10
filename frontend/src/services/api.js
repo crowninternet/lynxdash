@@ -249,6 +249,8 @@ export const authAPI = {
     authApi.post('/api/auth/login', { username, password }),
   refresh: (refreshToken) =>
     authApi.post('/api/auth/refresh', { refreshToken }),
+  suspendedUserAction: (userId, action, password) =>
+    authApi.post('/api/auth/suspended-user-action', { user_id: userId, action, password }),
 };
 
 export const bookmarksAPI = {
@@ -319,6 +321,11 @@ export const adminAPI = {
   createUser: (userData) => api.post('/api/admin/users', userData),
   updateUser: (id, userData) => api.put(`/api/admin/users/${id}`, userData),
   deleteUser: (id) => api.delete(`/api/admin/users/${id}`),
+  suspendUser: (id) => api.post(`/api/admin/users/${id}/suspend`),
+  unsuspendUser: (id) => api.post(`/api/admin/users/${id}/unsuspend`),
+  getUnsuspendRequests: () => api.get('/api/admin/unsuspend-requests'),
+  approveUnsuspendRequest: (id) => api.post(`/api/admin/unsuspend-requests/${id}/approve`),
+  rejectUnsuspendRequest: (id) => api.post(`/api/admin/unsuspend-requests/${id}/reject`),
   // SendGrid configuration (system-wide)
   getSendGridConfig: () => api.get('/api/admin/sendgrid-config'),
   configureSendGrid: (apiKey, senderEmail) => {

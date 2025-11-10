@@ -89,6 +89,18 @@ try {
   }
 }
 
+// Run user suspension migration if column doesn't exist
+try {
+  const suspensionMigrationPath = join(__dirname, '../../migrations/add_user_suspension.sql');
+  const suspensionMigrationSQL = readFileSync(suspensionMigrationPath, 'utf8');
+  db.exec(suspensionMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column') && !error.message.includes('already exists')) {
+    console.warn('User suspension migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

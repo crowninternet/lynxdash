@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
+import SuspendedUserLogin from './SuspendedUserLogin';
 
 function Login({ onLogin }) {
   const navigate = useNavigate();
   const [isRegister, setIsRegister] = useState(false);
+  const [suspendedUser, setSuspendedUser] = useState(null); // { userId, username }
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -14,6 +16,11 @@ function Login({ onLogin }) {
   const [error, setError] = useState('');
   const [passwordErrors, setPasswordErrors] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // If suspended user is detected, show SuspendedUserLogin component
+  if (suspendedUser) {
+    return <SuspendedUserLogin userId={suspendedUser.userId} username={suspendedUser.username} />;
+  }
 
   const validatePassword = (password) => {
     const errors = [];
@@ -80,6 +87,16 @@ function Login({ onLogin }) {
           formData.username,
           formData.password
         );
+        
+        // Check if account is suspended
+        if (response.data.code === 'ACCOUNT_SUSPENDED') {
+          setSuspendedUser({
+            userId: response.data.user_id,
+            username: formData.username
+          });
+          return;
+        }
+        
         onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
       }
     } catch (err) {
@@ -89,6 +106,15 @@ function Login({ onLogin }) {
       if (!err.response) {
         setError('Network error: Unable to connect to server. Please check your connection.');
         setLoading(false);
+        return;
+      }
+
+      // Handle suspended account
+      if (err.response?.status === 403 && err.response?.data?.code === 'ACCOUNT_SUSPENDED') {
+        setSuspendedUser({
+          userId: err.response.data.user_id,
+          username: formData.username
+        });
         return;
       }
 

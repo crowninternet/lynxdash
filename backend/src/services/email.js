@@ -320,6 +320,83 @@ class EmailService {
       throw error;
     }
   }
+
+  /**
+   * Send unsuspend notification email
+   */
+  async sendUnsuspendNotification(toEmail, username) {
+    await this.initialize();
+
+    if (!this.initialized) {
+      throw new Error('SendGrid not initialized. Please configure API key.');
+    }
+
+    const senderEmail = await this.getSendGridSenderEmail();
+    if (!senderEmail) {
+      throw new Error('SendGrid sender email not configured. Please configure a verified sender email address.');
+    }
+
+    const msg = {
+      to: toEmail,
+      from: senderEmail,
+      subject: 'Your Dashy Account Has Been Unsuspended',
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+            .success-box { background-color: #10b981; color: white; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center; }
+            .footer { margin-top: 30px; font-size: 12px; color: #666; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h2>Account Unsuspended</h2>
+            <div class="success-box">
+              <h3>GOOD NEWS!</h3>
+              <p>Your Dashy account has been unsuspended and you can now log in again.</p>
+            </div>
+            <p>Hello ${username},</p>
+            <p>We're pleased to inform you that your account suspension has been lifted. You can now access your Dashy dashboard again.</p>
+            <p>If you have any questions or concerns, please don't hesitate to contact support.</p>
+            <div class="footer">
+              <p>This is an automated message from Dashy.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `,
+      text: `
+        Account Unsuspended
+        
+        GOOD NEWS!
+        
+        Your Dashy account has been unsuspended and you can now log in again.
+        
+        Hello ${username},
+        
+        We're pleased to inform you that your account suspension has been lifted. You can now access your Dashy dashboard again.
+        
+        If you have any questions or concerns, please don't hesitate to contact support.
+        
+        This is an automated message from Dashy.
+      `
+    };
+
+    try {
+      await sgMail.send(msg);
+      return true;
+    } catch (error) {
+      console.error('Error sending unsuspend notification email:', error);
+      if (error.response) {
+        console.error('SendGrid error details:', error.response.body);
+      }
+      throw error;
+    }
+  }
 }
 
 export default new EmailService();
