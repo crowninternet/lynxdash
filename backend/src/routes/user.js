@@ -6,7 +6,6 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import User from '../models/User.js';
-import emailService from '../services/email.js';
 import { authenticateToken } from '../middleware/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -254,106 +253,6 @@ router.put('/password', [
     }
   }
 ]);
-
-// Configure SendGrid API key and sender email (admin function)
-router.post('/configure-sendgrid', [
-  body('senderEmail').isEmail().normalizeEmail().withMessage('Valid sender email address is required'),
-  body('apiKey').optional().notEmpty().withMessage('SendGrid API key must not be empty if provided'),
-  
-  async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
-
-    try {
-      const { apiKey, senderEmail } = req.body;
-      
-      // Check if SendGrid is already configured
-      const existingConfig = await emailService.getSendGridConfig();
-      
-      // If API key is not provided but SendGrid is already configured, keep existing API key
-      if (!apiKey && existingConfig.configured) {
-        // Update only sender email, keep existing API key
-        const success = await emailService.setSendGridSenderEmail(senderEmail);
-        if (success) {
-          const config = await emailService.getSendGridConfig();
-          res.json({ 
-            message: 'SendGrid sender email updated successfully.',
-            config: config
-          });
-        } else {
-          res.status(500).json({ message: 'Error updating SendGrid configuration' });
-        }
-      } else {
-        // API key is provided or this is initial configuration
-        if (!apiKey) {
-          return res.status(400).json({ message: 'API key is required for initial configuration' });
-        }
-        
-        const success = await emailService.configureSendGrid(apiKey, senderEmail);
-        
-        if (success) {
-          // Return the configuration so frontend can display it
-          const config = await emailService.getSendGridConfig();
-          res.json({ 
-            message: 'SendGrid configured successfully. Make sure your sender email is verified in SendGrid dashboard.',
-            config: config
-          });
-        } else {
-          res.status(500).json({ message: 'Error configuring SendGrid' });
-        }
-      }
-    } catch (error) {
-      console.error('Error configuring SendGrid:', error);
-      res.status(500).json({ message: 'Error configuring SendGrid' });
-    }
-  }
-]);
-
-// Get SendGrid configuration
-router.get('/sendgrid-config', async (req, res) => {
-  try {
-    const config = await emailService.getSendGridConfig();
-    res.json(config);
-  } catch (error) {
-    console.error('Error retrieving SendGrid config:', error);
-    res.status(500).json({ message: 'Error retrieving SendGrid configuration' });
-  }
-});
-
-// Send test email to verify SendGrid configuration
-router.post('/test-sendgrid', async (req, res) => {
-  try {
-    const user = User.findById(req.user.id);
-    if (!user || !user.email) {
-      return res.status(400).json({ message: 'User email not found' });
-    }
-
-    await emailService.sendTestEmail(user.email);
-    res.json({ 
-      message: 'Test email sent successfully! Please check your inbox.' 
-    });
-  } catch (error) {
-    console.error('Error sending test email:', error);
-    
-    // Provide more specific error messages
-    let errorMessage = 'Error sending test email';
-    if (error.message.includes('not initialized')) {
-      errorMessage = 'SendGrid API key not configured. Please configure SendGrid first.';
-    } else if (error.message.includes('sender email not configured')) {
-      errorMessage = 'SendGrid sender email not configured. Please configure SendGrid first.';
-    } else if (error.response?.body?.errors) {
-      // SendGrid API errors
-      const sendGridErrors = error.response.body.errors;
-      errorMessage = sendGridErrors.map(e => e.message || e).join(', ');
-    } else if (error.message) {
-      errorMessage = error.message;
-    }
-    
-    res.status(500).json({ message: errorMessage });
-  }
-});
 
 export default router;
 

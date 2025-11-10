@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import UserManagement from './UserManagement';
+import SendGridSettings from './SendGridSettings';
 import { adminAPI } from '../services/api';
 
 function AdminDashboard({ user, onLogout }) {
+  const [activeTab, setActiveTab] = useState('users');
   const [currentUser, setCurrentUser] = useState(user);
   const [saving, setSaving] = useState(false);
   const [userStats, setUserStats] = useState({
@@ -119,8 +121,35 @@ function AdminDashboard({ user, onLogout }) {
             </div>
           </div>
 
-          {/* User Management */}
-          <UserManagement onUserChange={loadStats} />
+          {/* Tab Navigation */}
+          <div className="mb-6 border-b border-gray-200 dark:border-gray-700">
+            <nav className="flex space-x-4">
+              <button
+                onClick={() => setActiveTab('users')}
+                className={`px-4 py-2 text-sm font-medium transition-colors ${
+                  activeTab === 'users'
+                    ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                }`}
+              >
+                User Management
+              </button>
+              <button
+                onClick={() => setActiveTab('sendgrid')}
+                className={`px-4 py-2 text-sm font-medium transition-colors ${
+                  activeTab === 'sendgrid'
+                    ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                }`}
+              >
+                Email Settings
+              </button>
+            </nav>
+          </div>
+
+          {/* Tab Content */}
+          {activeTab === 'users' && <UserManagement onUserChange={loadStats} />}
+          {activeTab === 'sendgrid' && <SendGridSettings />}
         </main>
       </div>
     </div>

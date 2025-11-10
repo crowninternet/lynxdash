@@ -293,15 +293,6 @@ export const userAPI = {
   removeBackgroundImage: () => api.put('/api/user/profile', { remove_background_image: true }),
   updatePassword: (currentPassword, newPassword) =>
     api.put('/api/user/password', { currentPassword, newPassword }),
-  configureSendGrid: (apiKey, senderEmail) => {
-    const payload = { senderEmail };
-    if (apiKey) {
-      payload.apiKey = apiKey;
-    }
-    return api.post('/api/user/configure-sendgrid', payload);
-  },
-  getSendGridConfig: () => api.get('/api/user/sendgrid-config'),
-  testSendGrid: () => api.post('/api/user/test-sendgrid'),
 };
 
 export const passwordResetAPI = {
@@ -328,6 +319,16 @@ export const adminAPI = {
   createUser: (userData) => api.post('/api/admin/users', userData),
   updateUser: (id, userData) => api.put(`/api/admin/users/${id}`, userData),
   deleteUser: (id) => api.delete(`/api/admin/users/${id}`),
+  // SendGrid configuration (system-wide)
+  getSendGridConfig: () => api.get('/api/admin/sendgrid-config'),
+  configureSendGrid: (apiKey, senderEmail) => {
+    const payload = { senderEmail };
+    if (apiKey) {
+      payload.apiKey = apiKey;
+    }
+    return api.post('/api/admin/configure-sendgrid', payload);
+  },
+  testSendGrid: (email) => api.post('/api/admin/test-sendgrid', { email }),
 };
 
 export default api;

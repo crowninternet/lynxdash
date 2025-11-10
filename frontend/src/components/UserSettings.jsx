@@ -19,10 +19,6 @@ function UserSettings({ user, onClose, onUpdate }) {
     newPassword: '',
     confirmPassword: ''
   });
-  const [sendGridApiKey, setSendGridApiKey] = useState('');
-  const [sendGridSenderEmail, setSendGridSenderEmail] = useState('');
-  const [sendGridApiKeyMasked, setSendGridApiKeyMasked] = useState('');
-  const [testingEmail, setTestingEmail] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
@@ -51,36 +47,6 @@ function UserSettings({ user, onClose, onUpdate }) {
     }
   };
 
-  const loadSendGridConfig = async () => {
-    try {
-      const response = await userAPI.getSendGridConfig();
-      console.log('SendGrid config response:', response);
-      console.log('Response data:', response.data);
-      
-      // Backend returns config directly, axios wraps it in response.data
-      const config = response.data;
-      if (config) {
-        console.log('Config received:', config);
-        if (config.senderEmail) {
-          console.log('Setting sender email:', config.senderEmail);
-          setSendGridSenderEmail(config.senderEmail);
-        } else {
-          console.log('No sender email in config');
-        }
-        if (config.apiKeyMasked) {
-          console.log('Setting masked API key:', config.apiKeyMasked);
-          setSendGridApiKeyMasked(config.apiKeyMasked);
-        } else {
-          console.log('No masked API key in config');
-        }
-      } else {
-        console.log('No config data in response');
-      }
-    } catch (error) {
-      console.error('Error loading SendGrid config:', error);
-      console.error('Error details:', error.response?.data);
-    }
-  };
 
   useEffect(() => {
     loadProfile();
@@ -118,13 +84,6 @@ function UserSettings({ user, onClose, onUpdate }) {
   useEffect(() => {
     console.log('formData.dark_mode changed:', formData.dark_mode, 'type:', typeof formData.dark_mode);
   }, [formData.dark_mode]);
-
-  useEffect(() => {
-    // Load SendGrid config when tab becomes active
-    if (activeTab === 'sendgrid') {
-      loadSendGridConfig();
-    }
-  }, [activeTab]);
 
   const validatePassword = (password) => {
     const errors = [];
@@ -410,65 +369,6 @@ function UserSettings({ user, onClose, onUpdate }) {
     }
   };
 
-  const handleSendGridSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
-    setLoading(true);
-
-    try {
-      // Only send API key if a new one is provided
-      const apiKey = sendGridApiKey.trim() || undefined;
-      const response = await userAPI.configureSendGrid(apiKey, sendGridSenderEmail);
-      setSuccess('SendGrid configured successfully! Make sure your sender email is verified in SendGrid dashboard. Password reset emails are now enabled.');
-      
-      // Keep sender email displayed, clear API key input, show masked API key
-      setSendGridApiKey('');
-      
-      // Update state with returned config
-      if (response.data && response.data.config) {
-        const config = response.data.config;
-        console.log('Config from save response:', config);
-        if (config.senderEmail) {
-          setSendGridSenderEmail(config.senderEmail);
-        }
-        if (config.apiKeyMasked) {
-          setSendGridApiKeyMasked(config.apiKeyMasked);
-        }
-      } else {
-        // If config not in response, reload it
-        console.log('Reloading config after save...');
-        await loadSendGridConfig();
-      }
-    } catch (err) {
-      const errorMessage = err.response?.data?.message || 'An error occurred';
-      const errorDetails = err.response?.data?.errors;
-      if (errorDetails && Array.isArray(errorDetails)) {
-        const detailsText = errorDetails.map(e => typeof e === 'string' ? e : e.msg || e.message || JSON.stringify(e)).join(', ');
-        setError(detailsText || errorMessage);
-      } else {
-        setError(errorMessage);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleTestEmail = async () => {
-    setError('');
-    setSuccess('');
-    setTestingEmail(true);
-
-    try {
-      await userAPI.testSendGrid();
-      setSuccess('Test email sent successfully! Please check your inbox at ' + user.email);
-    } catch (err) {
-      const errorMessage = err.response?.data?.message || 'An error occurred while sending test email';
-      setError(errorMessage);
-    } finally {
-      setTestingEmail(false);
-    }
-  };
 
   return (
     <>
@@ -517,21 +417,6 @@ function UserSettings({ user, onClose, onUpdate }) {
             }`}
           >
             Password
-          </button>
-          <button
-            onClick={() => {
-              setActiveTab('sendgrid');
-              setError('');
-              setSuccess('');
-              loadSendGridConfig();
-            }}
-            className={`flex-1 px-6 py-3 text-sm font-medium transition-colors ${
-              activeTab === 'sendgrid'
-                ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
-            }`}
-          >
-            SendGrid
           </button>
         </div>
 
@@ -862,127 +747,6 @@ function UserSettings({ user, onClose, onUpdate }) {
             </form>
           )}
 
-          {activeTab === 'sendgrid' && (
-            <form onSubmit={handleSendGridSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="sendGridApiKey" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  SendGrid API Key <span className="text-red-500">*</span>
-                  {sendGridApiKeyMasked && (
-                    <span className="ml-2 text-xs font-normal text-green-600 dark:text-green-400">
-                      (Configured: {sendGridApiKeyMasked})
-                    </span>
-                  )}
-                </label>
-                {sendGridApiKeyMasked && (
-                  <div className="mb-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded text-xs text-green-700 dark:text-green-300">
-                    API Key configured: {sendGridApiKeyMasked}
-                  </div>
-                )}
-                {!sendGridApiKeyMasked && (
-                  <div className="mb-2 p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded text-xs text-yellow-700 dark:text-yellow-300">
-                    No API key configured. Please enter your SendGrid API key below.
-                  </div>
-                )}
-                <input
-                  type="password"
-                  id="sendGridApiKey"
-                  name="sendGridApiKey"
-                  value={sendGridApiKey}
-                  onChange={(e) => {
-                    setSendGridApiKey(e.target.value);
-                    setError('');
-                    setSuccess('');
-                  }}
-                  placeholder={sendGridApiKeyMasked ? "Enter new API key to update (or leave blank to keep current)" : "Enter your SendGrid API key (starts with SG.)"}
-                  required={!sendGridApiKeyMasked}
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm"
-                />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {sendGridApiKeyMasked 
-                    ? 'API key is configured. Enter a new key only if you want to update it. The last 6 characters are shown above for verification.'
-                    : 'Your API key starts with "SG." and will be encrypted before storage.'}
-                </p>
-              </div>
-
-              <div>
-                <label htmlFor="sendGridSenderEmail" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Verified Sender Email Address <span className="text-red-500">*</span>
-                </label>
-                {sendGridSenderEmail && (
-                  <div className="mb-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded text-xs text-green-700 dark:text-green-300">
-                    Current sender email: {sendGridSenderEmail}
-                  </div>
-                )}
-                {!sendGridSenderEmail && (
-                  <div className="mb-2 p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded text-xs text-yellow-700 dark:text-yellow-300">
-                    No sender email configured. Please enter your verified sender email address below.
-                  </div>
-                )}
-                <input
-                  type="email"
-                  id="sendGridSenderEmail"
-                  name="sendGridSenderEmail"
-                  value={sendGridSenderEmail}
-                  onChange={(e) => {
-                    setSendGridSenderEmail(e.target.value);
-                    setError('');
-                    setSuccess('');
-                  }}
-                  placeholder={sendGridSenderEmail ? "" : "Enter your verified sender email address"}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  This email must be verified in SendGrid dashboard. It will be used as the "From" address for password reset emails.
-                </p>
-              </div>
-
-              <div className="flex space-x-2 pt-4">
-                <button
-                  type="submit"
-                  disabled={loading || (!sendGridApiKey.trim() && !sendGridApiKeyMasked) || !sendGridSenderEmail.trim()}
-                  className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  {loading ? 'Saving...' : sendGridApiKeyMasked ? 'Update Configuration' : 'Save Configuration'}
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-
-              <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                <div className="mb-2">
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-                    Test your SendGrid configuration by sending a test email to your account email address ({user.email}):
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleTestEmail}
-                  disabled={testingEmail}
-                  className="w-full px-4 py-2 bg-green-600 dark:bg-green-700 text-white rounded-lg hover:bg-green-700 dark:hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
-                >
-                  {testingEmail ? (
-                    <>
-                      <div className="inline-block animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
-                      Sending Test Email...
-                    </>
-                  ) : (
-                    <>
-                      <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                      </svg>
-                      Send Test Email
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          )}
         </div>
       </div>
     </div>
