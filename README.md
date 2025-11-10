@@ -5,6 +5,8 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 ## Features
 
 - **User Authentication**: Secure JWT-based authentication system with refresh tokens
+- **Admin Dashboard**: Super user account system with comprehensive user management
+- **User Suspension System**: Suspend/unsuspend users with request workflow and email notifications
 - **Bookmark Management**: Add, edit, delete, and organize bookmarks
 - **Categories**: Organize bookmarks into custom categories with colors and icons
 - **Search**: Real-time search across all bookmarks
@@ -187,10 +189,30 @@ pm2 startup
 - `GET /api/weather/weather?zip_code=12345` - Get current weather and forecast for specified zip code (cached for 10 minutes per zip code)
 - `GET /api/weather/settings?zip_code=12345` - Get location name and coordinates for zip code (geocoded via Nominatim)
 
+### Admin (Requires Admin Authentication)
+- `GET /api/admin/users` - Get all users (admin only)
+- `GET /api/admin/users/:id` - Get single user (admin only)
+- `POST /api/admin/users` - Create new user (admin only)
+- `PUT /api/admin/users/:id` - Update user (admin only)
+- `DELETE /api/admin/users/:id` - Delete user (admin only)
+- `POST /api/admin/users/:id/suspend` - Suspend a user (admin only)
+- `POST /api/admin/users/:id/unsuspend` - Unsuspend a user (admin only)
+- `GET /api/admin/unsuspend-requests` - Get all pending unsuspend requests (admin only)
+- `POST /api/admin/unsuspend-requests/:id/approve` - Approve unsuspend request (admin only)
+- `POST /api/admin/unsuspend-requests/:id/reject` - Reject unsuspend request (admin only)
+- `GET /api/admin/sendgrid-config` - Get SendGrid configuration (admin only)
+- `POST /api/admin/configure-sendgrid` - Configure SendGrid settings (admin only)
+- `POST /api/admin/test-sendgrid` - Send test email via SendGrid (admin only)
+
+### Suspended User Actions
+- `POST /api/auth/suspended-user-action` - Handle suspended user actions (delete account or request unsuspension)
+
 All endpoints except `/api/auth/*` require authentication via JWT token in the Authorization header:
 ```
 Authorization: Bearer <token>
 ```
+
+Admin endpoints require both authentication and admin privileges (`is_admin = 1`).
 
 ## Project Structure
 
@@ -219,6 +241,8 @@ dashy/
 
 ## Usage
 
+### Regular Users
+
 1. Start the application (see Development section above)
 2. Navigate to `http://localhost:5173` (development) or your production domain
 3. Register a new account or login
@@ -232,6 +256,35 @@ dashy/
 11. Adjust background opacity to blend your image with the theme
 12. Set your zip code in User Settings → Profile to customize weather location
 13. Verify your location by checking the town/city name displayed below the zip code input
+
+### Admin Users
+
+1. Create the first admin user:
+   ```bash
+   cd backend
+   node scripts/create-admin.js
+   ```
+   This will create an admin user with username `admin` and email `admin@dashy.local` with a randomly generated password.
+
+2. Login with admin credentials - you will be automatically redirected to the Admin Dashboard
+
+3. Admin Dashboard Features:
+   - **User Management**: View, create, edit, suspend, unsuspend, and delete users
+   - **User Sorting**: Sort users by username, role, or status (alphabetical by default)
+   - **Unsuspend Requests**: View and manage pending unsuspend requests from suspended users
+   - **Email Settings**: Configure SendGrid API key and sender email for system-wide email notifications
+   - **Dark Mode Toggle**: Switch between light and dark themes
+   - **Statistics**: View total users, admin users, and regular users
+
+4. User Suspension:
+   - Suspend users to prevent login access while preserving their data
+   - Suspended users can request unsuspension or delete their account
+   - Approve/reject unsuspend requests with email notifications
+   - User table automatically refreshes when requests are approved
+
+5. Admin Protection:
+   - Admins cannot suspend or delete themselves
+   - Admin actions are hidden for the currently logged-in admin user
 
 ## UI/UX Features
 
@@ -264,6 +317,28 @@ dashy/
 - **Automatic Geocoding**: Zip codes are automatically converted to coordinates using Nominatim (OpenStreetMap)
 - **Per-User Caching**: Weather data is cached per zip code for optimal performance
 - **Location Display**: Town/city name appears below zip code input for verification
+
+### Admin Dashboard
+- **User Management**: Complete CRUD operations for user accounts
+- **User Suspension**: Suspend users to prevent login while preserving data
+- **Unsuspend Requests**: Manage requests from suspended users to restore access
+- **Email Notifications**: Automatic email notifications when accounts are unsuspended
+- **SendGrid Integration**: System-wide email configuration for notifications
+- **Real-Time Updates**: User table automatically refreshes when actions are performed
+- **Sorting & Filtering**: Sort users by username, role, or status with visual indicators
+- **Icon-Based Actions**: Modern icon-based action buttons for better UX
+- **Dark Mode**: Toggle between light and dark themes
+- **Self-Protection**: Admins cannot suspend or delete themselves
+
+### User Suspension System
+- **Suspension Workflow**: Admins can suspend users with a single click
+- **Suspended User Login**: Suspended users see a special interface with options to:
+  - Request account unsuspension (requires password verification)
+  - Delete their account permanently (requires password verification)
+- **Unsuspend Requests**: Requests are queued for admin review
+- **Email Notifications**: Users receive email when their account is unsuspended
+- **Status Tracking**: User status is clearly displayed in the admin user table
+- **Automatic Refresh**: User table updates immediately when requests are approved
 
 ## Environment Variables
 
