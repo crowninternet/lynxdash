@@ -178,13 +178,14 @@ pm2 startup
 - `POST /api/categories/reorder` - Reorder categories
 
 ### User Profile
-- `GET /api/user/profile` - Get user profile
-- `PUT /api/user/profile` - Update user profile
+- `GET /api/user/profile` - Get user profile (includes zip_code)
+- `PUT /api/user/profile` - Update user profile (supports zip_code field)
 - `POST /api/user/upload-background-image` - Upload background image (multipart/form-data, max 20MB)
 - `DELETE /api/user/remove-background-image` - Remove background image
 
 ### Weather
-- `GET /api/weather/weather` - Get current weather and forecast (cached for 10 minutes)
+- `GET /api/weather/weather?zip_code=12345` - Get current weather and forecast for specified zip code (cached for 10 minutes per zip code)
+- `GET /api/weather/settings?zip_code=12345` - Get location name and coordinates for zip code (geocoded via Nominatim)
 
 All endpoints except `/api/auth/*` require authentication via JWT token in the Authorization header:
 ```
@@ -238,6 +239,7 @@ dashy/
 - **Heroicons Library**: Full access to all Heroicons with categorized picker
 - **Backward Compatibility**: Supports emojis and favicons
 - **Dynamic Rendering**: Icons are rendered as React components for better performance
+- **Category Color Matching**: Bookmark icons automatically match their category colors for visual consistency
 
 ### Bookmark Cards
 - **Hover Effects**: 2% scale transform with theme-aware background color changes
