@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { userAPI } from '../services/api';
+import { userAPI, weatherAPI } from '../services/api';
 import LoadingOverlay from './LoadingOverlay';
 
 function UserSettings({ user, onClose, onUpdate }) {
@@ -28,6 +28,8 @@ function UserSettings({ user, onClose, onUpdate }) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [passwordErrors, setPasswordErrors] = useState([]);
+  const [zipCodeLocation, setZipCodeLocation] = useState('');
+  const [loadingLocation, setLoadingLocation] = useState(false);
 
   const loadProfile = async () => {
     try {
@@ -83,6 +85,35 @@ function UserSettings({ user, onClose, onUpdate }) {
   useEffect(() => {
     loadProfile();
   }, []);
+
+  // Fetch location name when zip code changes
+  useEffect(() => {
+    const fetchLocationName = async () => {
+      if (!formData.zip_code || formData.zip_code.length !== 5) {
+        setZipCodeLocation('');
+        return;
+      }
+
+      setLoadingLocation(true);
+      try {
+        const response = await weatherAPI.getSettings(formData.zip_code);
+        if (response.data && response.data.location) {
+          setZipCodeLocation(response.data.location);
+        } else {
+          setZipCodeLocation('');
+        }
+      } catch (error) {
+        console.error('Error fetching location:', error);
+        setZipCodeLocation('');
+      } finally {
+        setLoadingLocation(false);
+      }
+    };
+
+    // Debounce the API call
+    const timeoutId = setTimeout(fetchLocationName, 500);
+    return () => clearTimeout(timeoutId);
+  }, [formData.zip_code]);
 
   useEffect(() => {
     console.log('formData.dark_mode changed:', formData.dark_mode, 'type:', typeof formData.dark_mode);
@@ -565,9 +596,26 @@ function UserSettings({ user, onClose, onUpdate }) {
                   title="Enter a 5-digit US zip code"
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                 />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Enter your zip code to customize weather location
-                </p>
+                {loadingLocation && (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Looking up location...
+                  </p>
+                )}
+                {!loadingLocation && zipCodeLocation && (
+                  <p className="mt-1 text-xs text-blue-600 dark:text-blue-400 font-medium">
+                    {zipCodeLocation}
+                  </p>
+                )}
+                {!loadingLocation && !zipCodeLocation && formData.zip_code && formData.zip_code.length === 5 && (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Enter your zip code to customize weather location
+                  </p>
+                )}
+                {!loadingLocation && !zipCodeLocation && (!formData.zip_code || formData.zip_code.length !== 5) && (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Enter your zip code to customize weather location
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-700/50">
