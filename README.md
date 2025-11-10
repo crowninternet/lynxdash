@@ -11,8 +11,10 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Drag & Drop**: Reorder bookmarks and move them between categories
 - **Favicon Fetching**: Automatic icon retrieval from URLs with HTML parsing support
 - **Heroicons Library**: Full Heroicons icon library integration with categorized icon picker
+- **Category-Colored Icons**: Bookmark icons automatically match their category colors
 - **Custom Background Images**: Upload custom background images for the bookmarks pane with opacity control
-- **Weather Widget**: Real-time weather display using Open-Meteo API
+- **Weather Widget**: Real-time weather display using Open-Meteo API with user-defined zip code preference
+- **Location Name Display**: Real-time location lookup and display in profile settings when entering zip code
 - **Hover Effects**: Interactive bookmark cards with 2% scale transform and theme-aware background colors
 - **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS with swipeable category drawer
 - **Performance Optimized**: Client-side filtering, progressive loading, and optimized API calls
@@ -222,10 +224,13 @@ dashy/
 4. Create categories to organize your bookmarks
 5. Add bookmarks with URLs, titles, and descriptions
 6. Choose icons from the Heroicons library or use automatic favicon fetching
-7. Use the search bar to find bookmarks quickly
-8. Drag and drop bookmarks to reorder or move between categories
-9. Customize your dashboard by uploading a background image in User Settings
-10. Adjust background opacity to blend your image with the theme
+7. Icons will automatically match their category colors
+8. Use the search bar to find bookmarks quickly
+9. Drag and drop bookmarks to reorder or move between categories
+10. Customize your dashboard by uploading a background image in User Settings
+11. Adjust background opacity to blend your image with the theme
+12. Set your zip code in User Settings → Profile to customize weather location
+13. Verify your location by checking the town/city name displayed below the zip code input
 
 ## UI/UX Features
 
@@ -250,6 +255,13 @@ dashy/
 - **Opacity Control**: Adjust opacity from 10% to 100%
 - **Full Coverage**: Background spans full scrollable content area
 - **Dynamic Overlay**: Overlay height automatically matches content height
+
+### Weather Customization
+- **User-Defined Location**: Each user can set their own zip code for personalized weather
+- **Location Verification**: Real-time location name display when entering zip code in profile settings
+- **Automatic Geocoding**: Zip codes are automatically converted to coordinates using Nominatim (OpenStreetMap)
+- **Per-User Caching**: Weather data is cached per zip code for optimal performance
+- **Location Display**: Town/city name appears below zip code input for verification
 
 ## Environment Variables
 
