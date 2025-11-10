@@ -21,12 +21,12 @@ const router = express.Router();
 
 /**
  * Weather location configuration
- * Coordinates for zip code 85142 (Queen Creek, Arizona)
- * These coordinates are used to fetch weather data from Open-Meteo API
+ * Default coordinates for zip code 85142 (Queen Creek, Arizona)
+ * These coordinates are used as fallback if geocoding fails
  */
-const WEATHER_LATITUDE = 33.2487;
-const WEATHER_LONGITUDE = -111.6343;
-const WEATHER_ZIP = '85142';
+const DEFAULT_LATITUDE = 33.2487;
+const DEFAULT_LONGITUDE = -111.6343;
+const DEFAULT_ZIP = '85142';
 
 /**
  * In-memory cache for weather data
@@ -36,33 +36,102 @@ const WEATHER_ZIP = '85142';
  * with API rate limit considerations.
  * 
  * Structure:
- * - data: The cached weather data object
- * - timestamp: Unix timestamp (milliseconds) when data was cached
+ * - data: The cached weather data object (keyed by zip_code)
+ * - timestamp: Unix timestamp (milliseconds) when data was cached (keyed by zip_code)
  * - ttl: Time to live in milliseconds (10 minutes)
  */
 let weatherCache = {
-  data: null,
-  timestamp: null,
+  data: {}, // Keyed by zip_code
+  timestamp: {}, // Keyed by zip_code
   ttl: 10 * 60 * 1000 // 10 minutes in milliseconds
 };
 
 /**
+ * In-memory cache for geocoding results (zip_code -> coordinates)
+ * 
+ * This cache stores geocoding results to avoid repeated API calls for the same zip code.
+ * Geocoding results rarely change, so we cache them indefinitely.
+ * 
+ * Structure:
+ * - zip_code: { latitude, longitude, name }
+ */
+let geocodeCache = {};
+
+/**
+ * Geocode zip code to coordinates using Nominatim (OpenStreetMap)
+ * 
+ * @param {string} zipCode - US zip code (e.g., "85142")
+ * @returns {Promise<{latitude: number, longitude: number, name: string}>}
+ */
+async function geocodeZipCode(zipCode) {
+  // Check cache first
+  if (geocodeCache[zipCode]) {
+    return geocodeCache[zipCode];
+  }
+
+  try {
+    // Use Nominatim geocoding API (free, no API key required)
+    const response = await axios.get('https://nominatim.openstreetmap.org/search', {
+      params: {
+        q: `${zipCode}, USA`,
+        format: 'json',
+        limit: 1,
+        addressdetails: 1
+      },
+      headers: {
+        'User-Agent': 'Dashy Weather Widget' // Required by Nominatim
+      },
+      timeout: 5000
+    });
+
+    if (response.data && response.data.length > 0) {
+      const result = response.data[0];
+      const geocodeResult = {
+        latitude: parseFloat(result.lat),
+        longitude: parseFloat(result.lon),
+        name: result.display_name || `${zipCode}, USA`
+      };
+      
+      // Cache the result
+      geocodeCache[zipCode] = geocodeResult;
+      return geocodeResult;
+    } else {
+      throw new Error('No geocoding results found');
+    }
+  } catch (error) {
+    console.error('Geocoding error:', error);
+    // Return default coordinates if geocoding fails
+    return {
+      latitude: DEFAULT_LATITUDE,
+      longitude: DEFAULT_LONGITUDE,
+      name: `${zipCode}, USA`
+    };
+  }
+}
+
+/**
  * GET /api/weather/weather
  * 
- * Fetches current weather data from Open-Meteo API for the configured location.
+ * Fetches current weather data from Open-Meteo API for the specified zip code.
+ * 
+ * Query Parameters:
+ * - zip_code (optional): US zip code (defaults to '85142')
  * 
  * Process:
- * 1. Checks cache first - if data exists and is less than 10 minutes old, returns cached data
- * 2. Makes parallel API calls to fetch current conditions and daily forecast
- * 3. Converts metric units to imperial units
- * 4. Formats data into a consistent structure
- * 5. Caches the formatted data
- * 6. Returns formatted weather data
+ * 1. Gets zip_code from query parameter or uses default
+ * 2. Checks cache first - if data exists and is less than 10 minutes old, returns cached data
+ * 3. Geocodes zip_code to coordinates (cached)
+ * 4. Makes parallel API calls to fetch current conditions and daily forecast
+ * 5. Converts metric units to imperial units
+ * 6. Formats data into a consistent structure
+ * 7. Caches the formatted data (keyed by zip_code)
+ * 8. Returns formatted weather data
  * 
  * Error Handling:
  * - If API fails but cache exists, returns stale cached data (graceful degradation)
  * - Returns appropriate HTTP status codes and error messages
  * - Handles timeout errors (10 second timeout)
+ * - Falls back to default coordinates if geocoding fails
  * 
  * @returns {Object} Weather data object containing:
  *   - location: { zip, name, latitude, longitude }
@@ -71,14 +140,21 @@ let weatherCache = {
  */
 router.get('/weather', async (req, res) => {
   try {
+    // Get zip_code from query parameter or use default
+    const zipCode = req.query.zip_code || DEFAULT_ZIP;
+    
     // Check cache first to avoid unnecessary API calls
     // If cached data exists and is still fresh (less than TTL), return it immediately
-    if (weatherCache.data && weatherCache.timestamp) {
-      const age = Date.now() - weatherCache.timestamp;
+    if (weatherCache.data[zipCode] && weatherCache.timestamp[zipCode]) {
+      const age = Date.now() - weatherCache.timestamp[zipCode];
       if (age < weatherCache.ttl) {
-        return res.json(weatherCache.data);
+        return res.json(weatherCache.data[zipCode]);
       }
     }
+
+    // Geocode zip code to get coordinates
+    const location = await geocodeZipCode(zipCode);
+    const { latitude, longitude, name } = location;
 
     /**
      * Fetch weather data from Open-Meteo API
@@ -94,8 +170,8 @@ router.get('/weather', async (req, res) => {
       // Returns real-time weather data at 2m height
       axios.get('https://api.open-meteo.com/v1/forecast', {
         params: {
-          latitude: WEATHER_LATITUDE,
-          longitude: WEATHER_LONGITUDE,
+          latitude: latitude,
+          longitude: longitude,
           // Requested weather variables (comma-separated)
           // temperature_2m: Temperature at 2 meters height
           // relative_humidity_2m: Humidity percentage at 2 meters
@@ -115,8 +191,8 @@ router.get('/weather', async (req, res) => {
       // Returns daily high/low temperatures and weather codes
       axios.get('https://api.open-meteo.com/v1/forecast', {
         params: {
-          latitude: WEATHER_LATITUDE,
-          longitude: WEATHER_LONGITUDE,
+          latitude: latitude,
+          longitude: longitude,
           // Daily forecast variables
           // temperature_2m_max: Maximum temperature for the day
           // temperature_2m_min: Minimum temperature for the day
@@ -169,10 +245,10 @@ router.get('/weather', async (req, res) => {
      */
     const formattedData = {
       location: {
-        zip: WEATHER_ZIP,
-        name: 'Queen Creek, AZ',
-        latitude: WEATHER_LATITUDE,
-        longitude: WEATHER_LONGITUDE
+        zip: zipCode,
+        name: name,
+        latitude: latitude,
+        longitude: longitude
       },
       data: {
         date: new Date().toISOString(), // ISO 8601 timestamp
@@ -191,9 +267,9 @@ router.get('/weather', async (req, res) => {
       }
     };
 
-    // Cache the formatted data for future requests
-    weatherCache.data = formattedData;
-    weatherCache.timestamp = Date.now();
+    // Cache the formatted data for future requests (keyed by zip_code)
+    weatherCache.data[zipCode] = formattedData;
+    weatherCache.timestamp[zipCode] = Date.now();
 
     // Return the formatted weather data
     res.json(formattedData);
@@ -207,9 +283,10 @@ router.get('/weather', async (req, res) => {
      * return it rather than showing an error. This provides a better
      * user experience by showing recent weather data instead of an error.
      */
-    if (weatherCache.data) {
+    const zipCode = req.query.zip_code || DEFAULT_ZIP;
+    if (weatherCache.data[zipCode]) {
       console.log('API error, returning cached data');
-      return res.json(weatherCache.data);
+      return res.json(weatherCache.data[zipCode]);
     }
     
     // Handle different types of errors
@@ -306,11 +383,13 @@ function getWeatherDescription(code) {
  */
 router.get('/settings', async (req, res) => {
   try {
+    const zipCode = req.query.zip_code || DEFAULT_ZIP;
+    const location = await geocodeZipCode(zipCode);
     res.json({
-      zip: WEATHER_ZIP,
-      location: 'Queen Creek, AZ',
-      latitude: WEATHER_LATITUDE,
-      longitude: WEATHER_LONGITUDE
+      zip: zipCode,
+      location: location.name,
+      latitude: location.latitude,
+      longitude: location.longitude
     });
   } catch (error) {
     console.error('Settings fetch error:', error);

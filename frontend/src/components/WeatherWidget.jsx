@@ -21,7 +21,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { weatherAPI } from '../services/api';
 
-function WeatherWidget() {
+function WeatherWidget({ zipCode }) {
   /**
    * Component State
    * 
@@ -64,7 +64,7 @@ function WeatherWidget() {
       
       // Fetch weather data from backend API
       // The backend handles caching and API calls to Open-Meteo
-      const response = await weatherAPI.getWeather();
+      const response = await weatherAPI.getWeather(zipCode);
       
       // Update state with fetched data
       setWeatherData(response.data);

@@ -14,7 +14,7 @@ class User {
   }
 
   static findById(id) {
-    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, created_at FROM users WHERE id = ?');
+    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, created_at FROM users WHERE id = ?');
     return stmt.get(id);
   }
 
@@ -43,7 +43,7 @@ class User {
   }
 
   static update(userId, updates) {
-    const allowedFields = ['username', 'email', 'dark_mode', 'background_image', 'background_opacity'];
+    const allowedFields = ['username', 'email', 'dark_mode', 'background_image', 'background_opacity', 'zip_code'];
     const fields = [];
     const values = [];
 

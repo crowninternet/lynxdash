@@ -9,7 +9,8 @@ function UserSettings({ user, onClose, onUpdate }) {
     email: user?.email || '',
     dark_mode: !!(user?.dark_mode === 1 || user?.dark_mode === true),
     background_image: user?.background_image || null,
-    background_opacity: user?.background_opacity || 10
+    background_opacity: user?.background_opacity || 10,
+    zip_code: user?.zip_code || '85142'
   });
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -40,7 +41,8 @@ function UserSettings({ user, onClose, onUpdate }) {
         email: response.data.email,
         dark_mode: darkModeValue,
         background_image: response.data.background_image || null,
-        background_opacity: response.data.background_opacity || 10
+        background_opacity: response.data.background_opacity || 10,
+        zip_code: response.data.zip_code || '85142'
       });
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -302,11 +304,12 @@ function UserSettings({ user, onClose, onUpdate }) {
         }
       }
       
-      // Update other profile fields (username, email, opacity)
+      // Update other profile fields (username, email, opacity, zip_code)
       const updateData = {
         username: formData.username,
         email: formData.email,
-        background_opacity: formData.background_opacity
+        background_opacity: formData.background_opacity,
+        zip_code: formData.zip_code
       };
       
       const response = await userAPI.updateProfile(updateData);
@@ -546,6 +549,25 @@ function UserSettings({ user, onClose, onUpdate }) {
                   required
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="zip_code" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Zip Code (for Weather)
+                </label>
+                <input
+                  type="text"
+                  id="zip_code"
+                  name="zip_code"
+                  value={formData.zip_code}
+                  onChange={handleProfileChange}
+                  pattern="[0-9]{5}"
+                  title="Enter a 5-digit US zip code"
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Enter your zip code to customize weather location
+                </p>
               </div>
 
               <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-700/50">

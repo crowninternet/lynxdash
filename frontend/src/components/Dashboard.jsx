@@ -438,7 +438,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               </button>
               <h1 className="text-xl md:text-2xl font-bold text-gray-800 dark:text-gray-100">Dashy</h1>
               <div className="hidden sm:block">
-                <WeatherWidget />
+                <WeatherWidget zipCode={currentUser?.zip_code} />
               </div>
             </div>
             <div className="flex items-center space-x-2 md:space-x-4">
@@ -469,7 +469,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           </div>
           {/* Mobile weather widget - shown below header on small screens */}
           <div className="sm:hidden px-4 pb-2">
-            <WeatherWidget />
+            <WeatherWidget zipCode={currentUser?.zip_code} />
           </div>
         </header>
 

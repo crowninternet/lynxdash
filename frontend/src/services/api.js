@@ -311,7 +311,10 @@ export const passwordResetAPI = {
 };
 
 export const weatherAPI = {
-  getWeather: () => api.get('/api/weather/weather', { timeout: 15000 }),
+  getWeather: (zipCode) => {
+    const params = zipCode ? { zip_code: zipCode } : {};
+    return api.get('/api/weather/weather', { params, timeout: 15000 });
+  },
   getSettings: () => api.get('/api/weather/settings', { timeout: 5000 }),
   updateSettings: (settings) => api.put('/api/weather/settings', settings, { timeout: 5000 }),
 };

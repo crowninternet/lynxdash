@@ -94,6 +94,7 @@ router.post('/upload-background-image', upload.single('background_image'), async
       dark_mode: updatedUser.dark_mode || 0,
       background_image: updatedUser.background_image || null,
       background_opacity: updatedUser.background_opacity || 10,
+      zip_code: updatedUser.zip_code || '85142',
       created_at: updatedUser.created_at
     });
   } catch (error) {
@@ -120,6 +121,7 @@ router.get('/profile', async (req, res) => {
       dark_mode: user.dark_mode || 0,
       background_image: user.background_image || null,
       background_opacity: user.background_opacity || 10,
+      zip_code: user.zip_code || '85142',
       created_at: user.created_at
     });
   } catch (error) {
@@ -161,6 +163,7 @@ router.put('/profile', [
       // Don't allow background_image to be updated via this endpoint - use upload endpoint instead
       // if (req.body.background_image !== undefined) updates.background_image = req.body.background_image || null;
       if (req.body.background_opacity !== undefined) updates.background_opacity = req.body.background_opacity;
+      if (req.body.zip_code !== undefined) updates.zip_code = req.body.zip_code;
       
       // Handle background_image removal (set to null)
       if (req.body.remove_background_image === true) {
@@ -202,6 +205,7 @@ router.put('/profile', [
         dark_mode: updatedUser.dark_mode || 0,
         background_image: updatedUser.background_image || null,
         background_opacity: updatedUser.background_opacity || 10,
+        zip_code: updatedUser.zip_code || '85142',
         created_at: updatedUser.created_at
       });
     } catch (error) {

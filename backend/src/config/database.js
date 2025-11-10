@@ -65,6 +65,18 @@ try {
   }
 }
 
+// Run zip_code migration if column doesn't exist
+try {
+  const zipCodeMigrationPath = join(__dirname, '../../migrations/add_zip_code.sql');
+  const zipCodeMigrationSQL = readFileSync(zipCodeMigrationPath, 'utf8');
+  db.exec(zipCodeMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Zip code migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;
