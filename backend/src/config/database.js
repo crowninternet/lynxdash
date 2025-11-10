@@ -77,6 +77,18 @@ try {
   }
 }
 
+// Run is_admin migration if column doesn't exist
+try {
+  const isAdminMigrationPath = join(__dirname, '../../migrations/add_is_admin.sql');
+  const isAdminMigrationSQL = readFileSync(isAdminMigrationPath, 'utf8');
+  db.exec(isAdminMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Is admin migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

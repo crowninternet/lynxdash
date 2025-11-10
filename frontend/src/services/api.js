@@ -322,5 +322,13 @@ export const weatherAPI = {
   updateSettings: (settings) => api.put('/api/weather/settings', settings, { timeout: 5000 }),
 };
 
+export const adminAPI = {
+  getAllUsers: () => api.get('/api/admin/users'),
+  getUser: (id) => api.get(`/api/admin/users/${id}`),
+  createUser: (userData) => api.post('/api/admin/users', userData),
+  updateUser: (id, userData) => api.put(`/api/admin/users/${id}`, userData),
+  deleteUser: (id) => api.delete(`/api/admin/users/${id}`),
+};
+
 export default api;
 
