@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import UserManagement from './UserManagement';
 import SendGridSettings from './SendGridSettings';
 import { adminAPI } from '../services/api';
+import { userAPI } from '../services/api';
 
-function AdminDashboard({ user, onLogout }) {
+function AdminDashboard({ user, onLogout, onUserUpdate }) {
   const [activeTab, setActiveTab] = useState('users');
   const [currentUser, setCurrentUser] = useState(user);
+  const [darkMode, setDarkMode] = useState(!!(user?.dark_mode === 1 || user?.dark_mode === true));
   const [saving, setSaving] = useState(false);
   const [userStats, setUserStats] = useState({
     total: 0,
@@ -19,19 +21,44 @@ function AdminDashboard({ user, onLogout }) {
 
   useEffect(() => {
     setCurrentUser(user);
+    setDarkMode(!!(user?.dark_mode === 1 || user?.dark_mode === true));
   }, [user]);
 
-  const loadStats = async () => {
+  useEffect(() => {
+    // Apply dark mode to document
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+      document.body.className = 'dark:bg-gray-900 bg-gray-50';
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.body.className = 'bg-gray-50';
+    }
+  }, [darkMode]);
+
+  const handleDarkModeToggle = async (checked) => {
+    setDarkMode(checked);
+    setSaving(true);
+
     try {
-      const response = await adminAPI.getAllUsers();
-      const users = response.data;
-      setUserStats({
-        total: users.length,
-        admins: users.filter(u => u.is_admin === 1 || u.is_admin === true).length,
-        regular: users.filter(u => !u.is_admin || u.is_admin === 0).length
-      });
+      const response = await userAPI.updateProfile({ dark_mode: checked });
+      const updatedUser = { ...currentUser, dark_mode: checked ? 1 : 0 };
+      setCurrentUser(updatedUser);
+      
+      // Update localStorage
+      const userDataForStorage = { ...updatedUser };
+      delete userDataForStorage.background_image;
+      localStorage.setItem('user', JSON.stringify(userDataForStorage));
+      
+      // Notify parent component
+      if (onUserUpdate) {
+        onUserUpdate(response.data);
+      }
     } catch (error) {
-      console.error('Error loading stats:', error);
+      console.error('Error updating dark mode:', error);
+      // Revert on error
+      setDarkMode(!checked);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -49,6 +76,35 @@ function AdminDashboard({ user, onLogout }) {
               <span className="hidden sm:inline text-sm md:text-base text-gray-600 dark:text-gray-300">
                 Welcome, {currentUser?.username}
               </span>
+              
+              {/* Dark Mode Toggle */}
+              <div className="flex items-center space-x-2">
+                <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={darkMode}
+                    onChange={(e) => handleDarkModeToggle(e.target.checked)}
+                    className="sr-only peer"
+                    disabled={saving}
+                  />
+                  <div className={`w-11 h-6 rounded-full peer peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 transition-colors ${
+                    darkMode 
+                      ? 'bg-blue-600 dark:bg-blue-500' 
+                      : 'bg-gray-200 dark:bg-gray-600'
+                  }`}>
+                    <div className={`absolute top-[2px] left-[2px] bg-white border border-gray-300 dark:border-gray-600 rounded-full h-5 w-5 transition-transform ${
+                      darkMode ? 'translate-x-full' : 'translate-x-0'
+                    }`}></div>
+                  </div>
+                </label>
+                <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                </svg>
+              </div>
+              
               <button
                 onClick={() => {
                   setSaving(true);

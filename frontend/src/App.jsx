@@ -239,7 +239,7 @@ function App() {
         element={
           user ? (
             user.is_admin === 1 || user.is_admin === true ? (
-              <AdminDashboard user={user} onLogout={handleLogout} />
+              <AdminDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
             ) : (
               <Navigate to="/" replace />
             )
