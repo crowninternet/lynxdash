@@ -121,6 +121,7 @@ router.get('/profile', async (req, res) => {
       background_image: user.background_image || null,
       background_opacity: user.background_opacity || 10,
       zip_code: user.zip_code || '85142',
+      is_admin: user.is_admin || 0,
       created_at: user.created_at
     });
   } catch (error) {
@@ -205,6 +206,7 @@ router.put('/profile', [
         background_image: updatedUser.background_image || null,
         background_opacity: updatedUser.background_opacity || 10,
         zip_code: updatedUser.zip_code || '85142',
+        is_admin: updatedUser.is_admin || 0,
         created_at: updatedUser.created_at
       });
     } catch (error) {

@@ -15,6 +15,20 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
     regular: 0
   });
 
+  const loadStats = async () => {
+    try {
+      const response = await adminAPI.getAllUsers();
+      const users = response.data;
+      setUserStats({
+        total: users.length,
+        admins: users.filter(u => u.is_admin === 1 || u.is_admin === true).length,
+        regular: users.filter(u => !u.is_admin || u.is_admin === 0).length
+      });
+    } catch (error) {
+      console.error('Error loading stats:', error);
+    }
+  };
+
   useEffect(() => {
     loadStats();
   }, []);
@@ -41,7 +55,12 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
 
     try {
       const response = await userAPI.updateProfile({ dark_mode: checked });
-      const updatedUser = { ...currentUser, dark_mode: checked ? 1 : 0 };
+      // Preserve is_admin from current user to prevent redirect
+      const updatedUser = { 
+        ...response.data, 
+        is_admin: currentUser?.is_admin || user?.is_admin || 0,
+        dark_mode: checked ? 1 : 0 
+      };
       setCurrentUser(updatedUser);
       
       // Update localStorage
@@ -49,9 +68,9 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
       delete userDataForStorage.background_image;
       localStorage.setItem('user', JSON.stringify(userDataForStorage));
       
-      // Notify parent component
+      // Notify parent component with preserved is_admin
       if (onUserUpdate) {
-        onUserUpdate(response.data);
+        onUserUpdate(updatedUser);
       }
     } catch (error) {
       console.error('Error updating dark mode:', error);
