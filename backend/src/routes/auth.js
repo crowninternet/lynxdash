@@ -54,22 +54,26 @@ router.post('/register', [
         return res.status(400).json({ message: 'Email already exists' });
       }
 
-      // Create user
-      const user = User.create(username, email, password);
-      const accessToken = generateToken(user);
-      const refreshToken = generateRefreshToken(user);
+      // Create unverified user with sample data
+      const user = User.create(username, email, password, false, false);
+      
+      // Send verification email
+      try {
+        await emailService.sendVerificationEmail(user.email, user.username, user.verification_code);
+      } catch (emailError) {
+        console.error('Error sending verification email:', emailError);
+        // Delete the user if email fails to send
+        User.delete(user.id);
+        return res.status(500).json({ 
+          message: 'Error sending verification email. Please try again later.' 
+        });
+      }
 
       res.status(201).json({
-        message: 'User created successfully',
-        accessToken,
-        refreshToken,
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          dark_mode: user.dark_mode || 0,
-          is_admin: user.is_admin || 0
-        }
+        message: 'Account created successfully. Please check your email for verification code.',
+        requiresVerification: true,
+        userId: user.id,
+        email: user.email
       });
     } catch (error) {
       console.error('Registration error:', error);
@@ -104,6 +108,26 @@ router.post('/login', [
         return res.status(401).json({ message: 'Invalid credentials' });
       }
 
+      // Check if user is verified (admins are exempt from verification requirement)
+      const isAdmin = user.is_admin === 1 || user.is_admin === true;
+      if (!isAdmin && (user.is_verified === 0 || user.is_verified === false)) {
+        // If user has no verification_code, they're a pre-existing account - auto-verify them
+        if (!user.verification_code || user.verification_code === '') {
+          // Auto-verify pre-existing users
+          db.prepare('UPDATE users SET is_verified = 1 WHERE id = ?').run(user.id);
+          // Refresh user object
+          user.is_verified = 1;
+        } else {
+          // User needs to verify their email
+          return res.status(403).json({ 
+            message: 'Email not verified. Please check your email for verification code.',
+            code: 'EMAIL_NOT_VERIFIED',
+            user_id: user.id,
+            email: user.email
+          });
+        }
+      }
+
       // Check if user is suspended
       if (user.is_suspended === 1 || user.is_suspended === true) {
         return res.status(403).json({ 
@@ -112,6 +136,9 @@ router.post('/login', [
           user_id: user.id
         });
       }
+
+      // Update last login time
+      User.updateLastLogin(user.id);
 
       const accessToken = generateToken(user);
       const refreshToken = generateRefreshToken(user);
@@ -343,6 +370,94 @@ router.post('/suspended-user-action', [
     } catch (error) {
       console.error('Suspended user action error:', error);
       res.status(500).json({ message: 'Error processing request' });
+    }
+  }
+]);
+
+// Verify email with code
+router.post('/verify-email', [
+  body('user_id').isInt().withMessage('User ID is required'),
+  body('code').isLength({ min: 6, max: 6 }).withMessage('Verification code must be 6 digits'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    try {
+      const { user_id, code } = req.body;
+      const result = User.verifyEmail(user_id, code);
+      
+      if (!result.success) {
+        return res.status(400).json({ message: result.message });
+      }
+
+      // Generate tokens for verified user
+      const user = User.findById(user_id);
+      
+      // Update last login time
+      User.updateLastLogin(user_id);
+      
+      const accessToken = generateToken(user);
+      const refreshToken = generateRefreshToken(user);
+
+      res.json({
+        message: result.message,
+        accessToken,
+        refreshToken,
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          dark_mode: user.dark_mode || 0,
+          is_admin: user.is_admin || 0
+        }
+      });
+    } catch (error) {
+      console.error('Email verification error:', error);
+      res.status(500).json({ message: 'Error verifying email' });
+    }
+  }
+]);
+
+// Resend verification code
+router.post('/resend-verification', [
+  body('user_id').isInt().withMessage('User ID is required'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    try {
+      const { user_id } = req.body;
+      const result = User.resendVerificationCode(user_id);
+      
+      if (!result.success) {
+        return res.status(400).json({ message: result.message });
+      }
+
+      // Get user for email
+      const user = User.findById(user_id);
+      
+      // Send verification email
+      try {
+        await emailService.sendVerificationEmail(user.email, user.username, result.code);
+        res.json({ 
+          message: 'Verification code resent. Please check your email.',
+          expiresAt: result.expiresAt
+        });
+      } catch (emailError) {
+        console.error('Error sending verification email:', emailError);
+        res.status(500).json({ 
+          message: 'Error sending verification email. Please try again later.' 
+        });
+      }
+    } catch (error) {
+      console.error('Resend verification error:', error);
+      res.status(500).json({ message: 'Error resending verification code' });
     }
   }
 ]);

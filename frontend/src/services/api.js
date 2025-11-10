@@ -251,6 +251,10 @@ export const authAPI = {
     authApi.post('/api/auth/refresh', { refreshToken }),
   suspendedUserAction: (userId, action, password) =>
     authApi.post('/api/auth/suspended-user-action', { user_id: userId, action, password }),
+  verifyEmail: (userId, code) =>
+    authApi.post('/api/auth/verify-email', { user_id: userId, code }),
+  resendVerification: (userId) =>
+    authApi.post('/api/auth/resend-verification', { user_id: userId }),
 };
 
 export const bookmarksAPI = {

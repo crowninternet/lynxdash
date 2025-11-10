@@ -11,6 +11,7 @@ dotenv.config();
 
 // Initialize database
 import './config/database.js';
+import User from './models/User.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -107,4 +108,16 @@ app.use((req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT} (HTTP - SSL handled by Cloudflare tunnel)`);
 });
+
+// Cleanup expired unverified accounts every 5 minutes
+setInterval(() => {
+  try {
+    const deletedCount = User.deleteExpiredUnverifiedAccounts();
+    if (deletedCount > 0) {
+      console.log(`Cleaned up ${deletedCount} expired unverified account(s)`);
+    }
+  } catch (error) {
+    console.error('Error cleaning up expired unverified accounts:', error);
+  }
+}, 5 * 60 * 1000); // 5 minutes
 

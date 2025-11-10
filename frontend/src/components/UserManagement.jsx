@@ -292,6 +292,19 @@ function UserManagement({ onUserChange, currentAdminId, onRefreshReady }) {
     }
   };
 
+  // Helper function to convert UTC datetime to Arizona time
+  const formatArizonaTime = (dateString) => {
+    if (!dateString) return 'Never';
+    // SQLite returns dates in format 'YYYY-MM-DD HH:MM:SS' (UTC)
+    // Parse as UTC and convert to Arizona time
+    const date = new Date(dateString + (dateString.includes('Z') ? '' : 'Z'));
+    return date.toLocaleString('en-US', { 
+      timeZone: 'America/Phoenix', 
+      dateStyle: 'short', 
+      timeStyle: 'short' 
+    });
+  };
+
   const filteredUsers = users.filter(user => {
     const query = searchQuery.toLowerCase();
     return (
@@ -585,6 +598,9 @@ function UserManagement({ onUserChange, currentAdminId, onRefreshReady }) {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Created
                   </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Last Login
+                  </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                     Actions
                   </th>
@@ -593,7 +609,7 @@ function UserManagement({ onUserChange, currentAdminId, onRefreshReady }) {
               <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                 {sortedUsers.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="px-6 py-4 text-center text-gray-500 dark:text-gray-400">
+                    <td colSpan="7" className="px-6 py-4 text-center text-gray-500 dark:text-gray-400">
                       {searchQuery ? 'No users found' : 'No users'}
                     </td>
                   </tr>
@@ -629,7 +645,10 @@ function UserManagement({ onUserChange, currentAdminId, onRefreshReady }) {
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                        {new Date(user.created_at).toLocaleDateString()}
+                        {formatArizonaTime(user.created_at)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                        {formatArizonaTime(user.last_login_at)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end space-x-2">

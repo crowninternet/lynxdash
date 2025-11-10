@@ -25,6 +25,7 @@ router.get('/users', async (req, res) => {
       zip_code: user.zip_code || '85142',
       is_admin: user.is_admin || 0,
       is_suspended: user.is_suspended || 0,
+      last_login_at: user.last_login_at || null,
       created_at: user.created_at
     }));
     res.json(sanitizedUsers);
@@ -55,6 +56,7 @@ router.get('/users/:id', async (req, res) => {
       zip_code: user.zip_code || '85142',
       is_admin: user.is_admin || 0,
       is_suspended: user.is_suspended || 0,
+      last_login_at: user.last_login_at || null,
       created_at: user.created_at
     });
   } catch (error) {
@@ -110,8 +112,8 @@ router.post('/users', [
         return res.status(400).json({ message: 'Email already exists' });
       }
 
-      // Create user
-      const user = User.create(username, email, password, is_admin || false);
+      // Create user - admins created by admin are automatically verified
+      const user = User.create(username, email, password, is_admin || false, true); // isVerified = true for admin-created users
       
       res.status(201).json({
         message: 'User created successfully',

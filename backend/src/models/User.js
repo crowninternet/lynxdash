@@ -1,20 +1,108 @@
 import db from '../config/database.js';
 import bcrypt from 'bcryptjs';
+import Category from './Category.js';
+import Bookmark from './Bookmark.js';
 
 // Strong password hashing with increased rounds (12 rounds = ~300ms, good balance)
 const BCRYPT_ROUNDS = 12;
 
 class User {
-  static create(username, email, password, isAdmin = false) {
+  static generateVerificationCode() {
+    // Generate 6-digit code
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  }
+
+  static create(username, email, password, isAdmin = false, isVerified = false) {
     // Use async hashing for better performance and security
     const passwordHash = bcrypt.hashSync(password, BCRYPT_ROUNDS);
-    const stmt = db.prepare('INSERT INTO users (username, email, password_hash, is_admin) VALUES (?, ?, ?, ?)');
-    const result = stmt.run(username, email, passwordHash, isAdmin ? 1 : 0);
-    return this.findById(result.lastInsertRowid);
+    
+    let verificationCode = null;
+    let verificationExpiresAt = null;
+    
+    // Admins are always verified, regular users need verification unless explicitly set
+    const shouldVerify = isAdmin ? false : !isVerified;
+    
+    if (shouldVerify) {
+      verificationCode = this.generateVerificationCode();
+      // Set expiration to 10 minutes from now
+      const expiresAt = new Date();
+      expiresAt.setMinutes(expiresAt.getMinutes() + 10);
+      verificationExpiresAt = expiresAt.toISOString();
+    }
+    
+    const stmt = db.prepare(`
+      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at) 
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    const result = stmt.run(
+      username, 
+      email, 
+      passwordHash, 
+      isAdmin ? 1 : 0,
+      isAdmin ? 1 : (isVerified ? 1 : 0), // Admins always verified
+      verificationCode,
+      verificationExpiresAt
+    );
+    
+    const user = this.findById(result.lastInsertRowid);
+    
+    // Create sample bookmarks and categories for new users (not admins)
+    if (!isAdmin && user) {
+      this.createSampleData(user.id);
+    }
+    
+    // Return user with verification code for email sending
+    return {
+      ...user,
+      verification_code: verificationCode
+    };
+  }
+
+  static createSampleData(userId) {
+    // Create sample categories
+    const generalCategory = Category.create(userId, 'General', '#3B82F6', 'FolderIcon');
+    const techCategory = Category.create(userId, 'Technology', '#10B981', 'ComputerDesktopIcon');
+    
+    // Create sample bookmarks
+    Bookmark.create(
+      userId,
+      generalCategory.id,
+      'Welcome to Dashy',
+      'https://github.com',
+      null,
+      'Your personal dashboard for organizing bookmarks'
+    );
+    
+    Bookmark.create(
+      userId,
+      techCategory.id,
+      'React Documentation',
+      'https://react.dev',
+      null,
+      'Official React documentation'
+    );
+    
+    Bookmark.create(
+      userId,
+      techCategory.id,
+      'Tailwind CSS',
+      'https://tailwindcss.com',
+      null,
+      'Utility-first CSS framework'
+    );
+    
+    Bookmark.create(
+      userId,
+      generalCategory.id,
+      'Example Bookmark',
+      'https://example.com',
+      null,
+      'This is a sample bookmark - feel free to edit or delete it'
+    );
   }
 
   static findById(id) {
-    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, created_at FROM users WHERE id = ?');
+    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, last_login_at, created_at FROM users WHERE id = ?');
     return stmt.get(id);
   }
 
@@ -70,14 +158,70 @@ class User {
   }
 
   static getAll() {
-    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, created_at FROM users ORDER BY created_at DESC');
+    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, last_login_at, created_at FROM users ORDER BY created_at DESC');
     return stmt.all();
   }
 
-  static delete(userId) {
-    const stmt = db.prepare('DELETE FROM users WHERE id = ?');
+  static updateLastLogin(userId) {
+    const stmt = db.prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?');
     stmt.run(userId);
-    return true;
+  }
+
+  static verifyEmail(userId, code) {
+    const user = this.findById(userId);
+    if (!user) {
+      return { success: false, message: 'User not found' };
+    }
+    
+    if (user.is_verified === 1 || user.is_verified === true) {
+      return { success: false, message: 'Email already verified' };
+    }
+    
+    if (!user.verification_code || user.verification_code !== code) {
+      return { success: false, message: 'Invalid verification code' };
+    }
+    
+    const expiresAt = new Date(user.verification_expires_at);
+    if (expiresAt < new Date()) {
+      return { success: false, message: 'Verification code has expired' };
+    }
+    
+    // Verify the user
+    const stmt = db.prepare('UPDATE users SET is_verified = 1, verification_code = NULL, verification_expires_at = NULL WHERE id = ?');
+    stmt.run(userId);
+    
+    return { success: true, message: 'Email verified successfully' };
+  }
+
+  static deleteExpiredUnverifiedAccounts() {
+    const stmt = db.prepare(`
+      DELETE FROM users 
+      WHERE is_verified = 0 
+      AND verification_expires_at IS NOT NULL 
+      AND datetime(verification_expires_at) < datetime('now')
+    `);
+    const result = stmt.run();
+    return result.changes;
+  }
+
+  static resendVerificationCode(userId) {
+    const user = this.findById(userId);
+    if (!user) {
+      return { success: false, message: 'User not found' };
+    }
+    
+    if (user.is_verified === 1 || user.is_verified === true) {
+      return { success: false, message: 'Email already verified' };
+    }
+    
+    const verificationCode = this.generateVerificationCode();
+    const expiresAt = new Date();
+    expiresAt.setMinutes(expiresAt.getMinutes() + 10);
+    
+    const stmt = db.prepare('UPDATE users SET verification_code = ?, verification_expires_at = ? WHERE id = ?');
+    stmt.run(verificationCode, expiresAt.toISOString(), userId);
+    
+    return { success: true, code: verificationCode, expiresAt: expiresAt.toISOString() };
   }
 
   static validatePasswordStrength(password) {

@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import SuspendedUserLogin from './SuspendedUserLogin';
+import EmailVerification from './EmailVerification';
 
 function Login({ onLogin }) {
   const navigate = useNavigate();
   const [isRegister, setIsRegister] = useState(false);
   const [suspendedUser, setSuspendedUser] = useState(null); // { userId, username }
+  const [verificationRequired, setVerificationRequired] = useState(null); // { userId, email }
+  const [unverifiedUser, setUnverifiedUser] = useState(null); // { userId, email }
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -20,6 +23,17 @@ function Login({ onLogin }) {
   // If suspended user is detected, show SuspendedUserLogin component
   if (suspendedUser) {
     return <SuspendedUserLogin userId={suspendedUser.userId} username={suspendedUser.username} />;
+  }
+
+  // If verification is required, show EmailVerification component
+  if (verificationRequired) {
+    return (
+      <EmailVerification 
+        userId={verificationRequired.userId} 
+        email={verificationRequired.email}
+        onVerified={onLogin}
+      />
+    );
   }
 
   const validatePassword = (password) => {
@@ -81,6 +95,16 @@ function Login({ onLogin }) {
           formData.email,
           formData.password
         );
+        
+        // Check if verification is required
+        if (response.data.requiresVerification) {
+          setVerificationRequired({
+            userId: response.data.userId,
+            email: response.data.email
+          });
+          return;
+        }
+        
         onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
       } else {
         const response = await authAPI.login(
@@ -114,6 +138,19 @@ function Login({ onLogin }) {
         setSuspendedUser({
           userId: err.response.data.user_id,
           username: formData.username
+        });
+        return;
+      }
+
+      // Handle unverified email
+      if (err.response?.status === 403 && err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+        setUnverifiedUser({
+          userId: err.response.data.user_id,
+          email: err.response.data.email
+        });
+        setVerificationRequired({
+          userId: err.response.data.user_id,
+          email: err.response.data.email
         });
         return;
       }

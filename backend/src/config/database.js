@@ -101,6 +101,44 @@ try {
   }
 }
 
+// Run email verification migration if columns don't exist
+try {
+  const emailVerificationMigrationPath = join(__dirname, '../../migrations/add_email_verification.sql');
+  const emailVerificationMigrationSQL = readFileSync(emailVerificationMigrationPath, 'utf8');
+  db.exec(emailVerificationMigrationSQL);
+} catch (error) {
+  // Columns might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Email verification migration warning:', error.message);
+  }
+}
+
+// Run last login migration if column doesn't exist
+try {
+  const lastLoginMigrationPath = join(__dirname, '../../migrations/add_last_login.sql');
+  const lastLoginMigrationSQL = readFileSync(lastLoginMigrationPath, 'utf8');
+  db.exec(lastLoginMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Last login migration warning:', error.message);
+  }
+}
+
+// Verify all existing users who were created before email verification was implemented
+// Users without a verification_code are considered pre-existing and should be auto-verified
+try {
+  const verifyExistingUsersPath = join(__dirname, '../../migrations/verify_existing_users.sql');
+  const verifyExistingUsersSQL = readFileSync(verifyExistingUsersPath, 'utf8');
+  db.exec(verifyExistingUsersSQL);
+  console.log('Existing users verified successfully');
+} catch (error) {
+  // Migration might have already run, ignore error
+  if (!error.message.includes('no such file')) {
+    console.warn('Verify existing users migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

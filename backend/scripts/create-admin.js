@@ -63,8 +63,8 @@ const BCRYPT_ROUNDS = 12;
 const passwordHash = bcrypt.hashSync(password, BCRYPT_ROUNDS);
 
 // Create admin user
-const stmt = db.prepare('INSERT INTO users (username, email, password_hash, is_admin) VALUES (?, ?, ?, ?)');
-const result = stmt.run(username, email, passwordHash, 1);
+const stmt = db.prepare('INSERT INTO users (username, email, password_hash, is_admin, is_verified) VALUES (?, ?, ?, ?, ?)');
+const result = stmt.run(username, email, passwordHash, 1, 1);
 
 console.log('✅ Admin user created successfully!');
 console.log('');

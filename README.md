@@ -271,6 +271,7 @@ dashy/
 3. Admin Dashboard Features:
    - **User Management**: View, create, edit, suspend, unsuspend, and delete users
    - **User Sorting**: Sort users by username, role, or status (alphabetical by default)
+   - **Last Login Tracking**: View last login timestamp for each user in Arizona time (UTC-7)
    - **Unsuspend Requests**: View and manage pending unsuspend requests from suspended users
    - **Email Settings**: Configure SendGrid API key and sender email for system-wide email notifications
    - **Dark Mode Toggle**: Switch between light and dark themes
@@ -329,6 +330,19 @@ dashy/
 - **Icon-Based Actions**: Modern icon-based action buttons for better UX
 - **Dark Mode**: Toggle between light and dark themes
 - **Self-Protection**: Admins cannot suspend or delete themselves
+
+### Email Verification
+- **New User Registration**: Requires email verification with 6-digit code
+- **10-Minute Expiration**: Unverified accounts are automatically deleted after 10 minutes
+- **Pre-existing Users**: Users created before email verification are automatically verified
+- **Admin Exemption**: Admin accounts are automatically verified and exempt from verification requirement
+- **Auto-Verification**: Pre-existing users (without verification_code) are auto-verified on login
+
+### Last Login Tracking
+- **Last Login Column**: Admin datatable displays last login timestamp for all users
+- **Arizona Timezone**: All timestamps displayed in Arizona time (UTC-7, America/Phoenix)
+- **Automatic Updates**: Last login time is updated on successful login and email verification
+- **Never Logged In**: Displays "Never" for users who have never logged in
 
 ### User Suspension System
 - **Suspension Workflow**: Admins can suspend users with a single click

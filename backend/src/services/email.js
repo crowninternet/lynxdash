@@ -322,6 +322,87 @@ class EmailService {
   }
 
   /**
+   * Send email verification code
+   */
+  async sendVerificationEmail(toEmail, username, verificationCode) {
+    await this.initialize();
+
+    if (!this.initialized) {
+      throw new Error('SendGrid not initialized. Please configure API key.');
+    }
+
+    const senderEmail = await this.getSendGridSenderEmail();
+    if (!senderEmail) {
+      throw new Error('SendGrid sender email not configured. Please configure a verified sender email address.');
+    }
+
+    const msg = {
+      to: toEmail,
+      from: senderEmail,
+      subject: 'Verify Your Dashy Account',
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+            .code-box { background-color: #f3f4f6; border: 2px solid #3b82f6; border-radius: 8px; padding: 20px; text-align: center; margin: 20px 0; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #1e40af; }
+            .warning-box { background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0; }
+            .footer { margin-top: 30px; font-size: 12px; color: #666; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h2>Verify Your Email Address</h2>
+            <p>Hello ${username},</p>
+            <p>Thank you for creating an account with Dashy! Please use the verification code below to activate your account:</p>
+            <div class="code-box">${verificationCode}</div>
+            <div class="warning-box">
+              <strong>IMPORTANT:</strong> This code will expire in 10 minutes. If you don't verify your account within this time, your account will be automatically deleted. Please check your spam folder if you don't see this email.
+            </div>
+            <p>Enter this code in the verification screen to complete your registration.</p>
+            <p>If you didn't create an account with Dashy, please ignore this email.</p>
+            <div class="footer">
+              <p>This is an automated message from Dashy.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `,
+      text: `
+        Verify Your Email Address
+        
+        Hello ${username},
+        
+        Thank you for creating an account with Dashy! Please use the verification code below to activate your account:
+        
+        ${verificationCode}
+        
+        IMPORTANT: This code will expire in 10 minutes. If you don't verify your account within this time, your account will be automatically deleted. Please check your spam folder if you don't see this email.
+        
+        Enter this code in the verification screen to complete your registration.
+        
+        If you didn't create an account with Dashy, please ignore this email.
+        
+        This is an automated message from Dashy.
+      `
+    };
+
+    try {
+      await sgMail.send(msg);
+      return true;
+    } catch (error) {
+      console.error('Error sending verification email:', error);
+      if (error.response) {
+        console.error('SendGrid error details:', error.response.body);
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Send unsuspend notification email
    */
   async sendUnsuspendNotification(toEmail, username) {
