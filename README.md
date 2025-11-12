@@ -13,7 +13,11 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Note Categories**: Separate category system for organizing notes independently from bookmarks
 - **Encryption at Rest**: All note content encrypted with user master cipher keys
 - **Categories**: Organize bookmarks into custom categories with colors and icons
-- **Search**: Real-time search across all bookmarks and notes
+- **Search**: Comprehensive search functionality for notes
+  - Search across note titles, descriptions, and content
+  - Case-insensitive search with instant results
+  - Search results display in category-style grid layout
+  - Clear search button to return to category view
 - **Drag & Drop**: Reorder bookmarks/notes and move them between categories
 - **Favicon Fetching**: Automatic icon retrieval from URLs with HTML parsing support
 - **Heroicons Library**: Full Heroicons icon library integration with categorized icon picker
