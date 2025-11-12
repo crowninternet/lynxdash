@@ -61,14 +61,54 @@ class Note {
   }
 
   static search(userId, searchTerm) {
+    // First, search title and description (fast)
     const stmt = db.prepare(`
       SELECT id, user_id, category_id, title, encrypted_content, description, icon_url, order_index, created_at, updated_at FROM notes 
       WHERE user_id = ? 
-      AND (title LIKE ? OR description LIKE ?)
+      AND (title LIKE ? COLLATE NOCASE OR description LIKE ? COLLATE NOCASE)
       ORDER BY CASE WHEN order_index IS NULL OR order_index = 0 THEN 1 ELSE 0 END, order_index ASC, UPPER(title) ASC
     `);
     const searchPattern = `%${searchTerm}%`;
-    return stmt.all(userId, searchPattern, searchPattern);
+    const titleDescResults = stmt.all(userId, searchPattern, searchPattern);
+    
+    // Also search within decrypted content (slower but more comprehensive)
+    const masterKey = this.getUserMasterKey(userId);
+    if (!masterKey) {
+      // If no cipher key, return title/description results only
+      return titleDescResults;
+    }
+    
+    // Get all user's notes to search content
+    const allNotesStmt = db.prepare(`
+      SELECT id, user_id, category_id, title, encrypted_content, description, icon_url, order_index, created_at, updated_at FROM notes 
+      WHERE user_id = ?
+      ORDER BY CASE WHEN order_index IS NULL OR order_index = 0 THEN 1 ELSE 0 END, order_index ASC, UPPER(title) ASC
+    `);
+    const allNotes = allNotesStmt.all(userId);
+    
+    const searchLower = searchTerm.toLowerCase();
+    const contentResults = [];
+    const titleDescIds = new Set(titleDescResults.map(n => n.id));
+    
+    // Search decrypted content for notes not already found
+    for (const note of allNotes) {
+      if (titleDescIds.has(note.id)) {
+        continue; // Already found via title/description
+      }
+      
+      try {
+        const decryptedContent = decryptNote(note.encrypted_content, masterKey);
+        if (decryptedContent && decryptedContent.toLowerCase().includes(searchLower)) {
+          contentResults.push(note);
+        }
+      } catch (error) {
+        // Skip notes that can't be decrypted
+        console.error(`[Note.search] Error decrypting note ${note.id}:`, error.message);
+      }
+    }
+    
+    // Combine results: title/description matches first, then content matches
+    return [...titleDescResults, ...contentResults];
   }
 
   static create(userId, categoryId, title, content, description = null, iconUrl = null) {

@@ -7,18 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Notes Search Feature**: Comprehensive search functionality for notes
+  - Search input field in Notes Dashboard header (desktop and mobile)
+  - Searches across note titles, descriptions, and decrypted content
+  - Case-insensitive search with instant results
+  - Search results display like category view with same grid layout
+  - Clear search button to return to category view
+- **Disk Space Optimization**: Server optimization and cleanup
+  - Automatic npm cache cleanup (freed ~274MB)
+  - Optimized build script to remove dist artifacts after deployment
+  - TypeScript cache cleanup (freed ~12MB)
+  - PM2 log rotation configuration (max 10MB, retain 10 files, compressed)
+  - Automatic cleanup of old log files (>30 days)
+
 ### Changed
 - **WYSIWYG Editor Migration**: Replaced React Quill with Tiptap editor for better performance and no license requirements
 - **Editor Features Enhanced**: Added HTML source editing, code blocks, link management, and copy-to-clipboard functionality
-
-### Added
-- **Tiptap Editor Integration**: Modern, headless rich text editor with extensible architecture
-- **HTML Source Editing**: Toggle between visual WYSIWYG and raw HTML editing modes
-- **Code Block Support**: Formatted code blocks with syntax highlighting appearance
-- **Link Management**: Add, edit, and remove hyperlinks with visual feedback
-- **Copy to Clipboard**: One-click copy button for code blocks in read-only view
-- **Enhanced Code Block Styling**: Professional code snippet appearance with dark theme and proper formatting
-- **Keyboard Shortcuts**: Shift+Enter for line breaks, Enter for paragraphs
+- **Notes Search Implementation**: Enhanced backend search to include decrypted content search
+  - Fast SQL-based search for titles and descriptions
+  - Comprehensive content search after decryption
+  - Results combined and deduplicated for optimal performance
+- **Build Process**: Optimized frontend build script to automatically clean dist directory
+- **Log Management**: Configured PM2 for automatic log rotation and compression
 
 ### Removed
 - **React Quill**: Removed Quill editor due to API key/license requirements and replaced with Tiptap
@@ -30,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Copy Functionality**: Uses Clipboard API with visual feedback (checkmark icon for 2 seconds)
 - **Production Build**: Vite configured for production builds with cache busting (hashed filenames)
 - **Nginx Configuration**: Static file serving with proper cache headers for assets
+- **Search Implementation**: 
+  - Backend: SQL LIKE queries with COLLATE NOCASE for case-insensitive matching
+  - Content search: Decrypts notes and searches within content for comprehensive results
+  - Frontend: API-based search with client-side fallback for error handling
+- **PM2 Log Rotation**: Configured with max_size: 10M, retain: 10, compress: true
 
 ### Dependencies
 - Removed: `react-quill`, `quill`, `@ckeditor/ckeditor5-react`, `@ckeditor/ckeditor5-build-classic`, `ckeditor5`

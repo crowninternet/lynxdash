@@ -2,3 +2,5 @@
 ALTER TABLE notes ADD COLUMN icon_url TEXT;
 
 
+
+

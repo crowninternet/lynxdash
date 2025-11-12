@@ -24,7 +24,7 @@
     "vite": "^5.0.8"
   },
   "scripts": {
-    "build": "vite build && cp -r dist/* /var/www/dashy/ && chown -R www-data:www-data /var/www/dashy && chmod -R 755 /var/www/dashy"
+    "build": "rm -rf dist && vite build && cp -r dist/* /var/www/dashy/ && chown -R www-data:www-data /var/www/dashy && chmod -R 755 /var/www/dashy && rm -rf dist"
   },
   "eslintConfig": {
     "extends": [

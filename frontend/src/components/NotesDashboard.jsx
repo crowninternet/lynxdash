@@ -11,6 +11,7 @@ import { notesAPI, noteCategoriesAPI, userAPI } from '../services/api';
 
 function NotesDashboard({ user, onLogout, onUserUpdate }) {
   const [notes, setNotes] = useState([]);
+  const [allNotes, setAllNotes] = useState([]); // Store all notes for search
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,9 +107,10 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
       });
       
       setNotes(notesRes.data);
+      setAllNotes(notesRes.data); // Store all notes for search
       setCategories(sortedCategories);
       
-      if (selectedCategory === null && sortedCategories.length > 0) {
+      if (selectedCategory === null && sortedCategories.length > 0 && !searchQuery) {
         setSelectedCategory(sortedCategories[0].id);
       }
     } catch (error) {
@@ -126,6 +128,10 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
     setSelectedCategory(categoryId);
     setSearchQuery('');
     setMobileMenuOpen(false);
+    // Reload data to get all notes for the selected category
+    if (!categoryId) {
+      loadData();
+    }
   };
 
   const handleTouchStart = (e) => {
@@ -172,20 +178,40 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   const handleSearch = async (query) => {
     setSearchQuery(query);
     if (query.trim()) {
-      if (notes.length < 50) {
-        return;
-      }
+      // Clear selected category when searching
+      setSelectedCategory(null);
+      // Always search all notes - use API search for better performance
       setCategoryLoading(true);
       try {
         const response = await notesAPI.search(query);
-        setNotes(response.data);
+        // Axios wraps the response, so response.data is the array from backend
+        const searchResults = response.data || [];
+        setNotes(searchResults);
       } catch (error) {
         console.error('Error searching:', error);
+        // Fallback to client-side search if API fails
+        const searchLower = query.toLowerCase();
+        // Use allNotes if available, otherwise use current notes array
+        const notesToSearch = allNotes.length > 0 ? allNotes : notes;
+        const filtered = notesToSearch.filter(n => 
+          (n.title && n.title.toLowerCase().includes(searchLower)) ||
+          (n.description && n.description.toLowerCase().includes(searchLower))
+        );
+        setNotes(filtered);
       } finally {
         setCategoryLoading(false);
       }
     } else {
-      handleCategorySelect(selectedCategory);
+      // Clear search and restore category view
+      setSearchQuery('');
+      // Restore all notes from stored copy
+      setNotes(allNotes);
+      // Reload data to ensure we have latest notes
+      await loadData();
+      // Restore category selection if none is selected
+      if (categories.length > 0 && selectedCategory === null) {
+        setSelectedCategory(categories[0].id);
+      }
     }
   };
 
@@ -231,11 +257,10 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
 
   const [draggedNote, setDraggedNote] = useState(null);
 
+  // When searching, notes array already contains filtered results from API
+  // When not searching, filter by selected category
   const filteredNotes = (searchQuery
-    ? notes.filter(n => 
-        n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (n.description && n.description.toLowerCase().includes(searchQuery.toLowerCase()))
-      )
+    ? notes // Notes are already filtered by search API
     : notes.filter(n => !selectedCategory || n.category_id === selectedCategory)
   ).sort((a, b) => {
     const aOrder = a.order_index && a.order_index > 0 ? a.order_index : null;
@@ -380,8 +405,36 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                 <WeatherWidget zipCode={currentUser?.zip_code} />
               </div>
             </div>
-            <div className="flex items-center space-x-2 md:space-x-4">
-              <span className="hidden sm:inline text-sm md:text-base text-gray-600 dark:text-gray-300">
+            <div className="flex items-center space-x-2 md:space-x-4 flex-1 justify-end">
+              {/* Search input - Desktop */}
+              <div className="hidden md:block mx-4" style={{ minWidth: '200px', maxWidth: '400px', flex: '1 1 auto' }}>
+                <div className="relative w-full">
+                  <input
+                    type="text"
+                    placeholder="Search notes..."
+                    value={searchQuery}
+                    onChange={(e) => handleSearch(e.target.value)}
+                    className="w-full px-4 py-2 pl-10 pr-10 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </div>
+                  {searchQuery && (
+                    <button
+                      onClick={() => handleSearch('')}
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      aria-label="Clear search"
+                    >
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              </div>
+              <span className="hidden sm:inline text-sm md:text-base text-gray-600 dark:text-gray-300 whitespace-nowrap">
                 Welcome, {currentUser.username}
               </span>
               <button
@@ -402,8 +455,34 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
               </button>
             </div>
           </div>
-          <div className="sm:hidden px-4 pb-2">
+          <div className="md:hidden px-4 pb-2 space-y-2">
             <WeatherWidget zipCode={currentUser?.zip_code} />
+            {/* Mobile search input */}
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Search notes..."
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.target.value)}
+                className="w-full px-4 py-2 pl-10 pr-10 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+              {searchQuery && (
+                <button
+                  onClick={() => handleSearch('')}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  aria-label="Clear search"
+                >
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
