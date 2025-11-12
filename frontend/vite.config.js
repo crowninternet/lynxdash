@@ -31,6 +31,14 @@ export default defineConfig(({ mode }) => {
       assetsDir: 'assets',
       sourcemap: false,
       minify: 'esbuild', // Use esbuild instead of terser (faster, no extra dependency)
+      rollupOptions: {
+        output: {
+          // Ensure hashed filenames for cache busting
+          entryFileNames: 'assets/[name]-[hash].js',
+          chunkFileNames: 'assets/[name]-[hash].js',
+          assetFileNames: 'assets/[name]-[hash].[ext]',
+        },
+      },
     },
     // Use envPrefix to ensure VITE_ prefixed vars are available
     envPrefix: 'VITE_',

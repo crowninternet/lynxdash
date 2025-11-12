@@ -9,7 +9,7 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **User Suspension System**: Suspend/unsuspend users with request workflow and email notifications
 - **Bookmark Management**: Add, edit, delete, and organize bookmarks
 - **Notes System**: Rich text notes with encryption at rest using user-specific cipher keys
-- **WYSIWYG Editor**: React Quill integration for rich text note editing
+- **WYSIWYG Editor**: Tiptap editor integration with rich text editing, HTML source editing, code blocks, and copy-to-clipboard functionality
 - **Note Categories**: Separate category system for organizing notes independently from bookmarks
 - **Encryption at Rest**: All note content encrypted with user master cipher keys
 - **Categories**: Organize bookmarks into custom categories with colors and icons
@@ -363,14 +363,23 @@ dashy/
 - **Auto-Verification**: Pre-existing users (without verification_code) are auto-verified on login
 
 ### Notes System
-- **Rich Text Editing**: Full WYSIWYG editor powered by React Quill
+- **Rich Text Editing**: Full WYSIWYG editor powered by Tiptap (replaced Quill)
+- **Editor Features**:
+  - **Formatting**: Bold, italic, underline, strikethrough
+  - **Lists**: Bullet lists and numbered lists
+  - **Headings**: H1, H2, H3 heading support
+  - **Links**: Add and edit hyperlinks with visual feedback
+  - **Code Blocks**: Formatted code blocks with syntax highlighting appearance
+  - **HTML Source Editing**: Toggle between visual and HTML source editing modes
+  - **Copy to Clipboard**: One-click copy button for code blocks in read-only view
+  - **Keyboard Shortcuts**: Shift+Enter for line breaks, Enter for paragraphs
 - **Encryption at Rest**: All note content encrypted using AES-256-GCM with user-specific master keys
 - **Master Cipher Key**: Each user has their own encryption key stored securely in their profile
 - **Key Management**: Set and update cipher keys in User Settings → Notes Cipher Key tab
 - **Automatic Re-encryption**: Updating cipher key automatically re-encrypts all existing notes
 - **Note Categories**: Separate category system independent from bookmarks
 - **Icon Support**: Choose icons from Heroicons library for notes
-- **Read-Only View**: Click note cards to view formatted HTML content in read-only modal
+- **Read-Only View**: Click note cards to view formatted HTML content in read-only modal with styled code blocks
 - **Search**: Full-text search across note titles, descriptions, and content
 - **Drag & Drop**: Reorder notes and move between categories
 

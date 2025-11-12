@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { notesAPI } from '../services/api';
 import { formatPhoenixDateSimple } from '../utils/dateFormat';
 
@@ -6,6 +6,7 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
   const [fullNote, setFullNote] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [copiedCodeId, setCopiedCodeId] = useState(null);
 
   useEffect(() => {
     if (note) {
@@ -35,6 +36,62 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
       onClose();
     }
   };
+
+  // Handle copy to clipboard for code blocks
+  useEffect(() => {
+    const handleCopyClick = (e) => {
+      const copyButton = e.target.closest('.copy-code-button');
+      if (copyButton) {
+        const codeBlock = copyButton.closest('pre');
+        if (codeBlock) {
+          const codeElement = codeBlock.querySelector('code');
+          const textToCopy = codeElement ? codeElement.textContent : codeBlock.textContent;
+          
+          navigator.clipboard.writeText(textToCopy).then(() => {
+            const codeId = copyButton.dataset.codeId;
+            setCopiedCodeId(codeId);
+            setTimeout(() => setCopiedCodeId(null), 2000);
+          }).catch(err => {
+            console.error('Failed to copy:', err);
+          });
+        }
+      }
+    };
+
+    document.addEventListener('click', handleCopyClick);
+    return () => document.removeEventListener('click', handleCopyClick);
+  }, []);
+
+  // Add copy buttons to code blocks after content is rendered
+  useEffect(() => {
+    if (fullNote && !loading) {
+      const contentDiv = document.querySelector('.note-content-view');
+      if (contentDiv) {
+        const codeBlocks = contentDiv.querySelectorAll('pre');
+        codeBlocks.forEach((pre, index) => {
+          // Check if copy button already exists
+          if (!pre.querySelector('.copy-code-button')) {
+            const copyButton = document.createElement('button');
+            copyButton.className = 'copy-code-button';
+            copyButton.dataset.codeId = `code-${index}`;
+            copyButton.innerHTML = copiedCodeId === `code-${index}` 
+              ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>'
+              : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>';
+            copyButton.title = copiedCodeId === `code-${index}` ? 'Copied!' : 'Copy code';
+            pre.style.position = 'relative';
+            pre.appendChild(copyButton);
+          } else {
+            // Update existing button
+            const existingButton = pre.querySelector('.copy-code-button');
+            existingButton.innerHTML = copiedCodeId === `code-${index}` 
+              ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>'
+              : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>';
+            existingButton.title = copiedCodeId === `code-${index}` ? 'Copied!' : 'Copy code';
+          }
+        });
+      }
+    }
+  }, [fullNote, loading, copiedCodeId]);
 
   if (loading) {
     return (
@@ -170,6 +227,89 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
             }
             .note-content-view s {
               text-decoration: line-through;
+            }
+            /* Code block styling - formatted like code snippets */
+            .note-content-view pre {
+              background-color: #1e293b;
+              border: 1px solid #334155;
+              border-radius: 8px;
+              padding: 1.25em;
+              margin: 1em 0;
+              overflow-x: auto;
+              font-family: 'Courier New', 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+              font-size: 0.875em;
+              line-height: 1.6;
+              color: #e2e8f0;
+              box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+              position: relative;
+            }
+            .note-content-view pre:hover .copy-code-button {
+              opacity: 1;
+            }
+            .note-content-view .copy-code-button {
+              position: absolute;
+              top: 0.75em;
+              right: 0.75em;
+              background-color: rgba(30, 41, 59, 0.8);
+              border: 1px solid #475569;
+              border-radius: 6px;
+              padding: 0.5em;
+              cursor: pointer;
+              opacity: 0;
+              transition: opacity 0.2s, background-color 0.2s;
+              color: #e2e8f0;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              z-index: 10;
+            }
+            .note-content-view .copy-code-button:hover {
+              background-color: rgba(51, 65, 85, 0.9);
+              border-color: #64748b;
+            }
+            .note-content-view .copy-code-button:active {
+              background-color: rgba(71, 85, 105, 0.9);
+            }
+            .dark .note-content-view .copy-code-button {
+              background-color: rgba(15, 23, 42, 0.8);
+              border-color: #1e293b;
+            }
+            .dark .note-content-view .copy-code-button:hover {
+              background-color: rgba(30, 41, 59, 0.9);
+              border-color: #334155;
+            }
+            .note-content-view pre code {
+              background: transparent;
+              padding: 0;
+              border-radius: 0;
+              font-size: inherit;
+              color: inherit;
+              font-family: inherit;
+              display: block;
+              white-space: pre;
+              word-wrap: normal;
+              overflow-wrap: normal;
+            }
+            /* Inline code styling */
+            .note-content-view code:not(pre code) {
+              background-color: #f1f5f9;
+              padding: 0.2em 0.4em;
+              border-radius: 4px;
+              font-family: 'Courier New', 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+              font-size: 0.9em;
+              color: #0f172a;
+              border: 1px solid #cbd5e1;
+            }
+            .dark .note-content-view pre {
+              background-color: #0f172a;
+              border-color: #1e293b;
+              color: #e2e8f0;
+              box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            }
+            .dark .note-content-view code:not(pre code) {
+              background-color: #1e293b;
+              color: #fbbf24;
+              border-color: #334155;
             }
           `}</style>
         </div>

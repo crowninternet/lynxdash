@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **WYSIWYG Editor Migration**: Replaced React Quill with Tiptap editor for better performance and no license requirements
+- **Editor Features Enhanced**: Added HTML source editing, code blocks, link management, and copy-to-clipboard functionality
+
+### Added
+- **Tiptap Editor Integration**: Modern, headless rich text editor with extensible architecture
+- **HTML Source Editing**: Toggle between visual WYSIWYG and raw HTML editing modes
+- **Code Block Support**: Formatted code blocks with syntax highlighting appearance
+- **Link Management**: Add, edit, and remove hyperlinks with visual feedback
+- **Copy to Clipboard**: One-click copy button for code blocks in read-only view
+- **Enhanced Code Block Styling**: Professional code snippet appearance with dark theme and proper formatting
+- **Keyboard Shortcuts**: Shift+Enter for line breaks, Enter for paragraphs
+
+### Removed
+- **React Quill**: Removed Quill editor due to API key/license requirements and replaced with Tiptap
+- **CKEditor**: Removed CKEditor after brief migration attempt due to license key requirements
+
+### Technical Details
+- **Editor**: Tiptap (@tiptap/react) with StarterKit, Placeholder, Underline, and Link extensions
+- **Code Block Styling**: Dark theme (#1e293b background) with monospace fonts and proper spacing
+- **Copy Functionality**: Uses Clipboard API with visual feedback (checkmark icon for 2 seconds)
+- **Production Build**: Vite configured for production builds with cache busting (hashed filenames)
+- **Nginx Configuration**: Static file serving with proper cache headers for assets
+
+### Dependencies
+- Removed: `react-quill`, `quill`, `@ckeditor/ckeditor5-react`, `@ckeditor/ckeditor5-build-classic`, `ckeditor5`
+- Added: `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/extension-placeholder`, `@tiptap/extension-underline`, `@tiptap/extension-link`
+
 ## [2.0.0] - 2025-11-12
 
 ### Major Features Added
@@ -127,4 +155,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Heroicons integration
 - Email verification
 - SendGrid integration
+
 
