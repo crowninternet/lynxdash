@@ -1,0 +1,251 @@
+import React, { useState, useEffect } from 'react';
+import { notesAPI } from '../services/api';
+import WysiwygEditor from './WysiwygEditor';
+import IconPicker from './IconPicker';
+
+function NoteForm({ note, categories, onClose, onSave }) {
+  const [formData, setFormData] = useState({
+    title: '',
+    content: '',
+    description: '',
+    category_id: null,
+    icon_url: null
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [loadingNote, setLoadingNote] = useState(false);
+
+  useEffect(() => {
+    if (note) {
+      setLoadingNote(true);
+      // Fetch full note with decrypted content
+      notesAPI.getOne(note.id)
+        .then(response => {
+          setFormData({
+            title: response.data.title || '',
+            content: response.data.content || '',
+            description: response.data.description || '',
+            category_id: response.data.category_id || null,
+            icon_url: response.data.icon_url || null
+          });
+          setLoadingNote(false);
+        })
+        .catch(err => {
+          console.error('Error loading note:', err);
+          setError(err.response?.data?.message || 'Failed to load note');
+          setLoadingNote(false);
+        });
+    }
+  }, [note]);
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+    setError('');
+  };
+
+  const handleContentChange = (content) => {
+    setFormData({
+      ...formData,
+      content: content
+    });
+    setError('');
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      const accessToken = localStorage.getItem('accessToken');
+      const refreshTokenValue = localStorage.getItem('refreshToken');
+      
+      if (!accessToken || !refreshTokenValue) {
+        setError('Your session has expired. Please log in again.');
+        setTimeout(() => {
+          window.location.href = '/login';
+        }, 2000);
+        return;
+      }
+
+      const submitData = {
+        title: formData.title.trim(),
+        content: formData.content || '',
+        description: formData.description?.trim() || null,
+        category_id: formData.category_id || null,
+        icon_url: formData.icon_url || null
+      };
+      
+      if (submitData.category_id === '' || submitData.category_id === 'null') {
+        submitData.category_id = null;
+      } else if (submitData.category_id) {
+        submitData.category_id = parseInt(submitData.category_id);
+      }
+      
+      if (note) {
+        await notesAPI.update(note.id, submitData);
+      } else {
+        await notesAPI.create(submitData);
+      }
+      onSave();
+    } catch (err) {
+      console.error('Note save error:', err);
+      
+      if (err.response?.status === 400) {
+        const errorData = err.response.data;
+        if (errorData.errors && Array.isArray(errorData.errors)) {
+          const errorMessages = errorData.errors.map(e => {
+            const msg = e.msg || e.message || JSON.stringify(e);
+            const field = e.path || e.param || '';
+            return field ? `${field}: ${msg}` : msg;
+          }).join(', ');
+          setError(`Validation error: ${errorMessages}`);
+        } else {
+          setError(errorData.message || 'Invalid data. Please check your inputs.');
+        }
+      } else if (err.response?.status === 401 || err.message?.includes('Session expired')) {
+        setError('Your session has expired. Redirecting to login...');
+        setTimeout(() => {
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('user');
+          window.location.href = '/login';
+        }, 2000);
+      } else {
+        setError(err.response?.data?.message || err.message || 'An error occurred');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loadingNote) {
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50">
+        <div className="bg-white dark:bg-gray-800 rounded-lg p-6">
+          <div className="text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
+            <p className="text-gray-600 dark:text-gray-400">Loading note...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50">
+      <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
+            {note ? 'Edit Note' : 'New Note'}
+          </h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 rounded">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="title" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Title *
+            </label>
+            <input
+              type="text"
+              id="title"
+              name="title"
+              value={formData.title}
+              onChange={handleChange}
+              required
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Content *
+            </label>
+            <WysiwygEditor
+              value={formData.content}
+              onChange={handleContentChange}
+              placeholder="Enter your note content..."
+            />
+          </div>
+
+          <div>
+            <label htmlFor="category_id" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Category
+            </label>
+            <select
+              id="category_id"
+              name="category_id"
+              value={formData.category_id || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            >
+              <option value="">No Category</option>
+              {categories.map(cat => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <IconPicker
+            selectedIcon={formData.icon_url}
+            onSelectIcon={(icon) => setFormData({ ...formData, icon_url: icon })}
+          />
+
+          <div>
+            <label htmlFor="description" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Description
+            </label>
+            <textarea
+              id="description"
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              rows="2"
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            />
+          </div>
+
+          <div className="flex justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-700 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+              disabled={loading}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors disabled:opacity-50"
+              disabled={loading || !formData.title.trim() || !formData.content.trim()}
+            >
+              {loading ? 'Saving...' : note ? 'Update Note' : 'Create Note'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default NoteForm;
+

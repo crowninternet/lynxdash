@@ -8,16 +8,21 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Admin Dashboard**: Super user account system with comprehensive user management
 - **User Suspension System**: Suspend/unsuspend users with request workflow and email notifications
 - **Bookmark Management**: Add, edit, delete, and organize bookmarks
+- **Notes System**: Rich text notes with encryption at rest using user-specific cipher keys
+- **WYSIWYG Editor**: React Quill integration for rich text note editing
+- **Note Categories**: Separate category system for organizing notes independently from bookmarks
+- **Encryption at Rest**: All note content encrypted with user master cipher keys
 - **Categories**: Organize bookmarks into custom categories with colors and icons
-- **Search**: Real-time search across all bookmarks
-- **Drag & Drop**: Reorder bookmarks and move them between categories
+- **Search**: Real-time search across all bookmarks and notes
+- **Drag & Drop**: Reorder bookmarks/notes and move them between categories
 - **Favicon Fetching**: Automatic icon retrieval from URLs with HTML parsing support
 - **Heroicons Library**: Full Heroicons icon library integration with categorized icon picker
-- **Category-Colored Icons**: Bookmark icons automatically match their category colors
+- **Category-Colored Icons**: Bookmark and note icons automatically match their category colors
 - **Custom Background Images**: Upload custom background images for the bookmarks pane with opacity control
 - **Weather Widget**: Real-time weather display using Open-Meteo API with user-defined zip code preference
 - **Location Name Display**: Real-time location lookup and display in profile settings when entering zip code
-- **Hover Effects**: Interactive bookmark cards with 2% scale transform and theme-aware background colors
+- **Phoenix Timezone**: All timestamps displayed in America/Phoenix timezone (UTC-7, no DST)
+- **Hover Effects**: Interactive bookmark/note cards with 2% scale transform and theme-aware background colors
 - **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS with swipeable category drawer
 - **Performance Optimized**: Client-side filtering, progressive loading, and optimized API calls
 
@@ -179,11 +184,30 @@ pm2 startup
 - `DELETE /api/categories/:id` - Delete category
 - `POST /api/categories/reorder` - Reorder categories
 
+### Notes
+- `GET /api/notes` - Get all notes (optional query: `category_id`)
+- `GET /api/notes/search?q=query` - Search notes
+- `GET /api/notes/:id` - Get single note (decrypted)
+- `POST /api/notes` - Create note (content is encrypted)
+- `PUT /api/notes/:id` - Update note (content is re-encrypted)
+- `DELETE /api/notes/:id` - Delete note
+- `POST /api/notes/reorder` - Reorder notes
+
+### Note Categories
+- `GET /api/note-categories` - Get all note categories
+- `GET /api/note-categories/:id` - Get single note category
+- `POST /api/note-categories` - Create note category
+- `PUT /api/note-categories/:id` - Update note category
+- `DELETE /api/note-categories/:id` - Delete note category
+- `POST /api/note-categories/reorder` - Reorder note categories
+
 ### User Profile
 - `GET /api/user/profile` - Get user profile (includes zip_code)
 - `PUT /api/user/profile` - Update user profile (supports zip_code field)
 - `POST /api/user/upload-background-image` - Upload background image (multipart/form-data, max 20MB)
 - `DELETE /api/user/remove-background-image` - Remove background image
+- `GET /api/user/notes-cipher-key` - Get cipher key status (does not return the key)
+- `PUT /api/user/notes-cipher-key` - Set or update notes cipher key (requires old key if updating)
 
 ### Weather
 - `GET /api/weather/weather?zip_code=12345` - Get current weather and forecast for specified zip code (cached for 10 minutes per zip code)
@@ -337,6 +361,24 @@ dashy/
 - **Pre-existing Users**: Users created before email verification are automatically verified
 - **Admin Exemption**: Admin accounts are automatically verified and exempt from verification requirement
 - **Auto-Verification**: Pre-existing users (without verification_code) are auto-verified on login
+
+### Notes System
+- **Rich Text Editing**: Full WYSIWYG editor powered by React Quill
+- **Encryption at Rest**: All note content encrypted using AES-256-GCM with user-specific master keys
+- **Master Cipher Key**: Each user has their own encryption key stored securely in their profile
+- **Key Management**: Set and update cipher keys in User Settings → Notes Cipher Key tab
+- **Automatic Re-encryption**: Updating cipher key automatically re-encrypts all existing notes
+- **Note Categories**: Separate category system independent from bookmarks
+- **Icon Support**: Choose icons from Heroicons library for notes
+- **Read-Only View**: Click note cards to view formatted HTML content in read-only modal
+- **Search**: Full-text search across note titles, descriptions, and content
+- **Drag & Drop**: Reorder notes and move between categories
+
+### Timestamp Formatting
+- **Phoenix Timezone**: All timestamps displayed in America/Phoenix timezone (UTC-7, no DST)
+- **UTC Conversion**: SQLite stores timestamps in UTC; frontend converts to Phoenix time
+- **Consistent Format**: Unified date/time format (MM/DD/YY, H:MM:SS AM/PM) across all components
+- **Components**: NoteViewModal, NoteCard, UnsuspendRequests, UserManagement all use Phoenix timezone
 
 ### Last Login Tracking
 - **Last Login Column**: Admin datatable displays last login timestamp for all users

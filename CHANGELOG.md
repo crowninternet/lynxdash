@@ -1,0 +1,130 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [2.0.0] - 2025-11-12
+
+### Major Features Added
+
+#### Notes System with Encryption at Rest
+- **Complete Notes Dashboard**: New `/notes` route with full-featured notes management interface
+- **WYSIWYG Editor**: Integrated React Quill for rich text editing of note content
+- **Note Categories**: Separate category system for notes, independent from bookmark categories
+- **Encryption at Rest**: All note content is encrypted using user-specific master cipher keys
+- **User Master Cipher Key**: Each user has their own master encryption key stored securely in their profile
+- **Key Management**: Users can set and update their cipher key in User Settings
+- **Automatic Re-encryption**: When a user updates their cipher key, all existing notes are automatically re-encrypted
+- **Icon Support**: Notes support icon selection from Heroicons library, similar to bookmarks
+- **Read-Only View Modal**: Clicking a note card opens a read-only modal displaying formatted HTML content
+- **Navigation Toggle**: Sidebar buttons to switch between Bookmarks and Notes dashboards
+
+#### Timestamp Formatting System
+- **Phoenix Timezone Display**: All timestamps throughout the application now display in America/Phoenix timezone
+- **UTC to Phoenix Conversion**: Properly handles SQLite's UTC timestamps and converts them to Phoenix time
+- **Consistent Formatting**: Unified date/time format (short date style, medium time style) across all components
+- **Date Formatting Utility**: New `dateFormat.js` utility module for consistent timestamp handling
+
+### Added
+
+#### Backend
+- `backend/src/models/Note.js` - Note model with encryption/decryption support
+- `backend/src/models/NoteCategory.js` - Note category model
+- `backend/src/routes/notes.js` - Notes API endpoints (CRUD operations, search)
+- `backend/src/routes/note-categories.js` - Note categories API endpoints
+- `backend/migrations/add_notes.sql` - Database migration for notes and note_categories tables
+- `backend/migrations/add_notes_cipher_key.sql` - Migration to add notes_cipher_key column to users table
+- `backend/migrations/add_notes_icon.sql` - Migration to add icon_url column to notes table
+- `encryptNote()` and `decryptNote()` functions in `backend/src/utils/encryption.js` for user-specific encryption
+- `User.setNotesCipherKey()` and `User.getNotesCipherKey()` methods for cipher key management
+- `Note.reencryptAllNotes()` method for bulk re-encryption when cipher key changes
+- `/api/user/notes-cipher-key` GET endpoint to check cipher key status
+- `/api/user/notes-cipher-key` PUT endpoint to set/update cipher key with automatic re-encryption
+
+#### Frontend
+- `frontend/src/components/NotesDashboard.jsx` - Main notes dashboard component
+- `frontend/src/components/NoteCard.jsx` - Individual note card component with drag & drop support
+- `frontend/src/components/NoteForm.jsx` - Create/edit note form with WYSIWYG editor
+- `frontend/src/components/NoteViewModal.jsx` - Read-only note view modal with HTML content display
+- `frontend/src/components/NoteCategorySidebar.jsx` - Notes category sidebar with drag & drop reordering
+- `frontend/src/components/WysiwygEditor.jsx` - React Quill WYSIWYG editor component with dark mode support
+- `frontend/src/utils/dateFormat.js` - Date formatting utility for Phoenix timezone conversion
+- `notesAPI` and `noteCategoriesAPI` in `frontend/src/services/api.js`
+- Notes Cipher Key management tab in User Settings
+- Cipher key status indicator in User Settings
+- "Switch to Notes" button in Bookmarks category sidebar
+- "Switch to Bookmarks" button in Notes category sidebar
+
+### Changed
+
+#### Backend
+- Updated `backend/src/config/database.js` to run notes-related migrations
+- Updated `backend/src/server.js` to register notes and note-categories routes
+- Enhanced `backend/src/routes/user.js` with cipher key management endpoints
+- Updated `backend/src/models/User.js` to include notes_cipher_key field and management methods
+
+#### Frontend
+- Updated `frontend/src/App.jsx` to include `/notes` route
+- Updated `frontend/src/components/CategorySidebar.jsx` to include "Switch to Notes" button
+- Updated `frontend/src/components/BookmarkForm.jsx` to add close "X" button
+- Updated `frontend/src/components/UserSettings.jsx` with Notes Cipher Key tab
+- Updated `frontend/src/components/UnsuspendRequests.jsx` to use Phoenix timezone formatting
+- All timestamp displays now use `formatPhoenixDateSimple()` utility function
+- Removed icon input field from category edit forms (both bookmarks and notes)
+
+### Technical Details
+
+#### Encryption Implementation
+- Notes are encrypted using AES-256-GCM with user-specific master keys
+- Master cipher keys are encrypted using system encryption before storage
+- Each note uses a unique IV, salt, and authentication tag for security
+- Key derivation uses PBKDF2 with 100,000 iterations
+
+#### Database Schema
+- New `notes` table with encrypted_content column
+- New `note_categories` table mirroring bookmark categories structure
+- New `notes_cipher_key` column in `users` table (encrypted)
+- New `icon_url` column in `notes` table
+
+#### Timestamp Handling
+- SQLite's `CURRENT_TIMESTAMP` returns UTC time
+- Frontend date formatting utility parses UTC timestamps and converts to Phoenix timezone
+- All timestamps display in format: "MM/DD/YY, H:MM:SS AM/PM" (Phoenix time)
+- Components updated: NoteViewModal, NoteCard, UnsuspendRequests, UserManagement
+
+### Security
+- User master cipher keys are encrypted at rest using system encryption
+- Notes cannot be decrypted without the user's master cipher key
+- Cipher key changes trigger automatic re-encryption of all user notes
+- Old cipher key verification required when updating existing cipher key
+
+### UI/UX Improvements
+- Consistent modal design with close "X" buttons
+- Read-only note view displays HTML content directly (not in editor)
+- Scrollable content areas in modals
+- Dark mode support for WYSIWYG editor
+- Icon picker integration for notes
+- Category management consistency between bookmarks and notes
+
+### Dependencies
+- Added `react-quill` package for WYSIWYG editing
+- Added `quill` CSS imports for editor styling
+
+## [1.0.0] - Previous Release
+
+### Features
+- User authentication with JWT
+- Bookmark management
+- Category organization
+- Admin dashboard
+- User suspension system
+- Weather widget
+- Custom background images
+- Heroicons integration
+- Email verification
+- SendGrid integration
+

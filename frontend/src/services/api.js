@@ -299,6 +299,9 @@ export const userAPI = {
   removeBackgroundImage: () => api.put('/api/user/profile', { remove_background_image: true }),
   updatePassword: (currentPassword, newPassword) =>
     api.put('/api/user/password', { currentPassword, newPassword }),
+  getNotesCipherKeyStatus: () => api.get('/api/user/notes-cipher-key'),
+  setNotesCipherKey: (cipherKey, oldCipherKey = null) =>
+    api.put('/api/user/notes-cipher-key', { cipherKey, oldCipherKey }),
 };
 
 export const passwordResetAPI = {
@@ -340,6 +343,26 @@ export const adminAPI = {
     return api.post('/api/admin/configure-sendgrid', payload);
   },
   testSendGrid: (email) => api.post('/api/admin/test-sendgrid', { email }),
+};
+
+export const notesAPI = {
+  getAll: (categoryId = null) =>
+    api.get('/api/notes', { params: { category_id: categoryId } }),
+  getOne: (id) => api.get(`/api/notes/${id}`),
+  search: (query) => api.get('/api/notes/search', { params: { q: query } }),
+  create: (data) => api.post('/api/notes', data),
+  update: (id, data) => api.put(`/api/notes/${id}`, data),
+  delete: (id) => api.delete(`/api/notes/${id}`),
+  reorder: (notes) => api.post('/api/notes/reorder', { notes }),
+};
+
+export const noteCategoriesAPI = {
+  getAll: () => api.get('/api/note-categories'),
+  getOne: (id) => api.get(`/api/note-categories/${id}`),
+  create: (data) => api.post('/api/note-categories', data),
+  update: (id, data) => api.put(`/api/note-categories/${id}`, data),
+  delete: (id) => api.delete(`/api/note-categories/${id}`),
+  reorder: (categories) => api.post('/api/note-categories/reorder', { categories }),
 };
 
 export default api;

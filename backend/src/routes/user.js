@@ -6,6 +6,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import User from '../models/User.js';
+import Note from '../models/Note.js';
 import { authenticateToken } from '../middleware/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -255,6 +256,105 @@ router.put('/password', [
     }
   }
 ]);
+
+// Set or update notes cipher key
+router.put('/notes-cipher-key', [
+  body('cipherKey')
+    .notEmpty()
+    .withMessage('Cipher key is required')
+    .custom((value) => {
+      if (typeof value !== 'string') {
+        throw new Error('Cipher key must be a string');
+      }
+      const trimmed = value.trim();
+      if (trimmed.length === 0) {
+        throw new Error('Cipher key cannot be empty');
+      }
+      return true;
+    }),
+  body('oldCipherKey')
+    .optional()
+    .custom((value) => {
+      if (value !== null && value !== undefined) {
+        if (typeof value !== 'string') {
+          throw new Error('Old cipher key must be a string');
+        }
+        const trimmed = value.trim();
+        if (trimmed.length === 0) {
+          throw new Error('Old cipher key cannot be empty');
+        }
+      }
+      return true;
+    }),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ 
+        message: 'Validation failed',
+        errors: errors.array() 
+      });
+    }
+
+    try {
+      const user = User.findById(req.user.id);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const newCipherKey = String(req.body.cipherKey).trim();
+      const oldCipherKey = req.body.oldCipherKey ? String(req.body.oldCipherKey).trim() : null;
+      
+      if (!newCipherKey || newCipherKey.length === 0) {
+        return res.status(400).json({ message: 'Cipher key cannot be empty' });
+      }
+
+      // If old cipher key is provided, re-encrypt all notes
+      if (oldCipherKey) {
+        const oldKey = User.getNotesCipherKey(req.user.id);
+        if (!oldKey) {
+          return res.status(400).json({ message: 'No existing cipher key found' });
+        }
+        
+        // Verify old key matches
+        if (oldKey !== oldCipherKey) {
+          return res.status(401).json({ message: 'Old cipher key is incorrect' });
+        }
+
+        // Re-encrypt all notes with new key
+        const reencryptedCount = Note.reencryptAllNotes(req.user.id, oldCipherKey, newCipherKey);
+        console.log(`Re-encrypted ${reencryptedCount} notes for user ${req.user.id}`);
+      }
+
+      // Set new cipher key
+      User.setNotesCipherKey(req.user.id, newCipherKey);
+      res.json({ message: 'Cipher key updated successfully' });
+    } catch (error) {
+      console.error('Error updating cipher key:', error);
+      console.error('Error stack:', error.stack);
+      res.status(500).json({ 
+        message: 'Error updating cipher key',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
+    }
+  }
+]);
+
+// Get notes cipher key status (doesn't return the key itself)
+router.get('/notes-cipher-key', async (req, res) => {
+  try {
+    const user = User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const hasKey = !!user.notes_cipher_key;
+    res.json({ hasKey });
+  } catch (error) {
+    console.error('Error checking cipher key:', error);
+    res.status(500).json({ message: 'Error checking cipher key' });
+  }
+});
 
 export default router;
 

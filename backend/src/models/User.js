@@ -2,6 +2,7 @@ import db from '../config/database.js';
 import bcrypt from 'bcryptjs';
 import Category from './Category.js';
 import Bookmark from './Bookmark.js';
+import { encrypt, decrypt } from '../utils/encryption.js';
 
 // Strong password hashing with increased rounds (12 rounds = ~300ms, good balance)
 const BCRYPT_ROUNDS = 12;
@@ -102,7 +103,7 @@ class User {
   }
 
   static findById(id) {
-    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, last_login_at, created_at FROM users WHERE id = ?');
+    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, last_login_at, notes_cipher_key, created_at FROM users WHERE id = ?');
     return stmt.get(id);
   }
 
@@ -299,6 +300,36 @@ class User {
     const stmt = db.prepare('UPDATE unsuspend_requests SET status = ? WHERE id = ?');
     stmt.run('rejected', requestId);
     return true;
+  }
+
+  // Notes cipher key methods
+  static setNotesCipherKey(userId, cipherKey) {
+    if (!cipherKey || typeof cipherKey !== 'string') {
+      throw new Error('Cipher key must be a non-empty string');
+    }
+    
+    // Encrypt the cipher key using system encryption before storing
+    const encryptedKey = encrypt(cipherKey);
+    if (!encryptedKey) {
+      throw new Error('Failed to encrypt cipher key');
+    }
+    
+    const stmt = db.prepare('UPDATE users SET notes_cipher_key = ? WHERE id = ?');
+    stmt.run(encryptedKey, userId);
+    return this.findById(userId);
+  }
+
+  static getNotesCipherKey(userId) {
+    const user = this.findById(userId);
+    if (!user || !user.notes_cipher_key) {
+      return null;
+    }
+    // Decrypt the stored cipher key
+    const decrypted = decrypt(user.notes_cipher_key);
+    if (!decrypted) {
+      throw new Error('Failed to decrypt cipher key');
+    }
+    return decrypted;
   }
 }
 

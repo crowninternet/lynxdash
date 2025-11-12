@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { adminAPI } from '../services/api';
+import { formatPhoenixDateSimple } from '../utils/dateFormat';
 
 function UnsuspendRequests({ onRequestProcessed }) {
   const [requests, setRequests] = useState([]);
@@ -98,7 +99,7 @@ function UnsuspendRequests({ onRequestProcessed }) {
                       {request.username} ({request.email})
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Requested: {new Date(request.requested_at).toLocaleString()}
+                      Requested: {formatPhoenixDateSimple(request.requested_at)}
                     </p>
                   </div>
                   <div className="flex space-x-2">

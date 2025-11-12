@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
+import NotesDashboard from './components/NotesDashboard';
 import AdminDashboard from './components/AdminDashboard';
 import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
@@ -242,6 +243,20 @@ function App() {
               <AdminDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
             ) : (
               <Navigate to="/" replace />
+            )
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/notes"
+        element={
+          user ? (
+            user.is_admin === 1 || user.is_admin === true ? (
+              <Navigate to="/admin" replace />
+            ) : (
+              <NotesDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
             )
           ) : (
             <Navigate to="/login" replace />

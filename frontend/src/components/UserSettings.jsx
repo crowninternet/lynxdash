@@ -26,6 +26,13 @@ function UserSettings({ user, onClose, onUpdate }) {
   const [passwordErrors, setPasswordErrors] = useState([]);
   const [zipCodeLocation, setZipCodeLocation] = useState('');
   const [loadingLocation, setLoadingLocation] = useState(false);
+  const [cipherKeyData, setCipherKeyData] = useState({
+    newCipherKey: '',
+    oldCipherKey: '',
+    confirmCipherKey: ''
+  });
+  const [hasCipherKey, setHasCipherKey] = useState(false);
+  const [loadingCipherKeyStatus, setLoadingCipherKeyStatus] = useState(false);
 
   const loadProfile = async () => {
     try {
@@ -50,7 +57,21 @@ function UserSettings({ user, onClose, onUpdate }) {
 
   useEffect(() => {
     loadProfile();
+    loadCipherKeyStatus();
   }, []);
+
+  const loadCipherKeyStatus = async () => {
+    try {
+      setLoadingCipherKeyStatus(true);
+      const response = await userAPI.getNotesCipherKeyStatus();
+      setHasCipherKey(response.data.hasKey);
+    } catch (error) {
+      console.error('Error loading cipher key status:', error);
+      setHasCipherKey(false);
+    } finally {
+      setLoadingCipherKeyStatus(false);
+    }
+  };
 
   // Fetch location name when zip code changes
   useEffect(() => {
@@ -369,6 +390,52 @@ function UserSettings({ user, onClose, onUpdate }) {
     }
   };
 
+  const handleCipherKeyChange = (e) => {
+    setCipherKeyData({
+      ...cipherKeyData,
+      [e.target.name]: e.target.value
+    });
+    setError('');
+    setSuccess('');
+  };
+
+  const handleCipherKeySubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!cipherKeyData.newCipherKey.trim()) {
+      setError('Cipher key is required');
+      return;
+    }
+
+    if (cipherKeyData.newCipherKey !== cipherKeyData.confirmCipherKey) {
+      setError('Cipher keys do not match');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const oldKey = hasCipherKey ? cipherKeyData.oldCipherKey : null;
+      await userAPI.setNotesCipherKey(cipherKeyData.newCipherKey, oldKey);
+      setSuccess(hasCipherKey ? 'Cipher key updated successfully. All notes have been re-encrypted.' : 'Cipher key set successfully');
+      setCipherKeyData({
+        newCipherKey: '',
+        oldCipherKey: '',
+        confirmCipherKey: ''
+      });
+      setHasCipherKey(true);
+      // Reload status to ensure it's up to date
+      await loadCipherKeyStatus();
+    } catch (err) {
+      console.error('Cipher key update error:', err);
+      const errorMessage = err.response?.data?.message || 'An error occurred';
+      setError(errorMessage);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <>
@@ -417,6 +484,21 @@ function UserSettings({ user, onClose, onUpdate }) {
             }`}
           >
             Password
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('cipher-key');
+              setError('');
+              setSuccess('');
+              loadCipherKeyStatus();
+            }}
+            className={`flex-1 px-6 py-3 text-sm font-medium transition-colors ${
+              activeTab === 'cipher-key'
+                ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+            }`}
+          >
+            Notes Cipher Key
           </button>
         </div>
 
@@ -735,6 +817,112 @@ function UserSettings({ user, onClose, onUpdate }) {
                   className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   {loading ? 'Updating...' : 'Update Password'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {activeTab === 'cipher-key' && (
+            <form onSubmit={handleCipherKeySubmit} className="space-y-4">
+              <div className={`mb-4 p-4 border rounded-lg ${
+                hasCipherKey 
+                  ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' 
+                  : 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
+              }`}>
+                <div className="flex items-start space-x-2">
+                  {hasCipherKey && (
+                    <svg className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  )}
+                  <div className="flex-1">
+                    <p className={`text-sm font-medium ${
+                      hasCipherKey 
+                        ? 'text-green-800 dark:text-green-200' 
+                        : 'text-blue-800 dark:text-blue-200'
+                    }`}>
+                      <strong>Notes Cipher Key:</strong> {hasCipherKey ? 'Cipher key is set and active' : 'No cipher key set'}
+                    </p>
+                    <p className={`text-xs mt-1 ${
+                      hasCipherKey 
+                        ? 'text-green-700 dark:text-green-300' 
+                        : 'text-blue-700 dark:text-blue-300'
+                    }`}>
+                      {hasCipherKey 
+                        ? 'Your notes are encrypted. You can change the cipher key at any time, which will re-encrypt all your notes with the new key.'
+                        : 'Set a cipher key to start creating encrypted notes. This key will be used to encrypt and decrypt all your notes.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {hasCipherKey && (
+                <div>
+                  <label htmlFor="oldCipherKey" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Current Cipher Key
+                  </label>
+                  <input
+                    type="password"
+                    id="oldCipherKey"
+                    name="oldCipherKey"
+                    value={cipherKeyData.oldCipherKey}
+                    onChange={handleCipherKeyChange}
+                    required={hasCipherKey}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    placeholder="Enter current cipher key"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="newCipherKey" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {hasCipherKey ? 'New Cipher Key' : 'Cipher Key'}
+                </label>
+                <input
+                  type="password"
+                  id="newCipherKey"
+                  name="newCipherKey"
+                  value={cipherKeyData.newCipherKey}
+                  onChange={handleCipherKeyChange}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                  placeholder="Enter cipher key"
+                />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Choose a strong cipher key. This will be used to encrypt all your notes.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="confirmCipherKey" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Confirm {hasCipherKey ? 'New ' : ''}Cipher Key
+                </label>
+                <input
+                  type="password"
+                  id="confirmCipherKey"
+                  name="confirmCipherKey"
+                  value={cipherKeyData.confirmCipherKey}
+                  onChange={handleCipherKeyChange}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                  placeholder="Confirm cipher key"
+                />
+              </div>
+
+              <div className="flex space-x-2 pt-4">
+                <button
+                  type="submit"
+                  disabled={loading || loadingCipherKeyStatus}
+                  className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {loading ? (hasCipherKey ? 'Updating...' : 'Setting...') : (hasCipherKey ? 'Update Cipher Key' : 'Set Cipher Key')}
                 </button>
                 <button
                   type="button"

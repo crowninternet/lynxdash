@@ -66,6 +66,8 @@ import categoryRoutes from './routes/categories.js';
 import userRoutes from './routes/user.js';
 import weatherRoutes from './routes/weather.js';
 import adminRoutes from './routes/admin.js';
+import noteRoutes from './routes/notes.js';
+import noteCategoryRoutes from './routes/note-categories.js';
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -74,6 +76,8 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/weather', weatherRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notes', noteRoutes);
+app.use('/api/note-categories', noteCategoryRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

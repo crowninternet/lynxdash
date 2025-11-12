@@ -139,6 +139,42 @@ try {
   }
 }
 
+// Run notes cipher key migration if column doesn't exist
+try {
+  const notesCipherKeyMigrationPath = join(__dirname, '../../migrations/add_notes_cipher_key.sql');
+  const notesCipherKeyMigrationSQL = readFileSync(notesCipherKeyMigrationPath, 'utf8');
+  db.exec(notesCipherKeyMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Notes cipher key migration warning:', error.message);
+  }
+}
+
+// Run notes migration if tables don't exist
+try {
+  const notesMigrationPath = join(__dirname, '../../migrations/add_notes.sql');
+  const notesMigrationSQL = readFileSync(notesMigrationPath, 'utf8');
+  db.exec(notesMigrationSQL);
+} catch (error) {
+  // Tables might already exist, ignore error
+  if (!error.message.includes('already exists')) {
+    console.warn('Notes migration warning:', error.message);
+  }
+}
+
+// Run notes icon migration if column doesn't exist
+try {
+  const notesIconMigrationPath = join(__dirname, '../../migrations/add_notes_icon.sql');
+  const notesIconMigrationSQL = readFileSync(notesIconMigrationPath, 'utf8');
+  db.exec(notesIconMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Notes icon migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

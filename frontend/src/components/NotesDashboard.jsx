@@ -1,0 +1,595 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useDrop } from 'react-dnd';
+import NoteCategorySidebar from './NoteCategorySidebar';
+import WeatherWidget from './WeatherWidget';
+import NoteCard from './NoteCard';
+import NoteForm from './NoteForm';
+import NoteViewModal from './NoteViewModal';
+import UserSettings from './UserSettings';
+import LoadingOverlay from './LoadingOverlay';
+import { notesAPI, noteCategoriesAPI, userAPI } from '../services/api';
+
+function NotesDashboard({ user, onLogout, onUserUpdate }) {
+  const [notes, setNotes] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [editingNote, setEditingNote] = useState(null);
+  const [viewingNote, setViewingNote] = useState(null);
+  const [currentUser, setCurrentUser] = useState(user);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [categoryLoading, setCategoryLoading] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const drawerRef = useRef(null);
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
+  const overlayRef = useRef(null);
+  const contentRef = useRef(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadData();
+    }, 0);
+    
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    setCurrentUser(user);
+    
+    if (user && !user.background_image) {
+      loadUserProfile();
+    }
+  }, [user]);
+
+  useEffect(() => {
+    const updateOverlayHeight = () => {
+      if (overlayRef.current && contentRef.current) {
+        overlayRef.current.style.height = `${contentRef.current.scrollHeight}px`;
+      }
+    };
+
+    updateOverlayHeight();
+    
+    window.addEventListener('resize', updateOverlayHeight);
+    
+    if (contentRef.current) {
+      const observer = new MutationObserver(updateOverlayHeight);
+      observer.observe(contentRef.current, { 
+        childList: true, 
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class']
+      });
+      
+      return () => {
+        window.removeEventListener('resize', updateOverlayHeight);
+        observer.disconnect();
+      };
+    }
+  }, [notes, categories, searchQuery, selectedCategory]);
+
+  const loadUserProfile = async () => {
+    try {
+      const response = await userAPI.getProfile();
+      setCurrentUser(response.data);
+    } catch (error) {
+      console.error('Error loading user profile:', error);
+    }
+  };
+
+  const handleUserUpdate = (updatedUser) => {
+    setCurrentUser(updatedUser);
+    if (onUserUpdate) {
+      onUserUpdate(updatedUser);
+    }
+  };
+
+  const loadData = async () => {
+    try {
+      const [notesRes, categoriesRes] = await Promise.all([
+        notesAPI.getAll(),
+        noteCategoriesAPI.getAll()
+      ]);
+      
+      const sortedCategories = [...categoriesRes.data].sort((a, b) => {
+        const aOrder = a.order_index != null ? a.order_index : Infinity;
+        const bOrder = b.order_index != null ? b.order_index : Infinity;
+        if (aOrder !== bOrder) {
+          return aOrder - bOrder;
+        }
+        return (a.name || '').localeCompare(b.name || '');
+      });
+      
+      setNotes(notesRes.data);
+      setCategories(sortedCategories);
+      
+      if (selectedCategory === null && sortedCategories.length > 0) {
+        setSelectedCategory(sortedCategories[0].id);
+      }
+    } catch (error) {
+      console.error('[NotesDashboard] Error loading data:', error);
+      if (error.response?.status === 401 || error.response?.status === 403) {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+        window.location.href = '/login';
+      }
+    }
+  };
+
+  const handleCategorySelect = (categoryId) => {
+    setSelectedCategory(categoryId);
+    setSearchQuery('');
+    setMobileMenuOpen(false);
+  };
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchMove = (e) => {
+    if (!drawerRef.current) return;
+    
+    const touchX = e.touches[0].clientX;
+    const touchY = e.touches[0].clientY;
+    const deltaX = touchX - touchStartX.current;
+    const deltaY = touchY - touchStartY.current;
+    
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 10) {
+      const drawer = drawerRef.current;
+      
+      if (deltaX > 0 && !mobileMenuOpen && touchStartX.current < 20) {
+        drawer.style.transform = `translateX(${Math.min(deltaX, 280)}px)`;
+      } else if (deltaX < 0 && mobileMenuOpen) {
+        const currentTranslate = mobileMenuOpen ? 0 : -280;
+        drawer.style.transform = `translateX(${Math.max(currentTranslate + deltaX, -280)}px)`;
+      }
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    if (!drawerRef.current) return;
+    
+    const touchX = e.changedTouches[0].clientX;
+    const deltaX = touchX - touchStartX.current;
+    const drawer = drawerRef.current;
+    
+    drawer.style.transform = '';
+    
+    if (deltaX > 100 && !mobileMenuOpen && touchStartX.current < 20) {
+      setMobileMenuOpen(true);
+    } else if (deltaX < -100 && mobileMenuOpen) {
+      setMobileMenuOpen(false);
+    }
+  };
+
+  const handleSearch = async (query) => {
+    setSearchQuery(query);
+    if (query.trim()) {
+      if (notes.length < 50) {
+        return;
+      }
+      setCategoryLoading(true);
+      try {
+        const response = await notesAPI.search(query);
+        setNotes(response.data);
+      } catch (error) {
+        console.error('Error searching:', error);
+      } finally {
+        setCategoryLoading(false);
+      }
+    } else {
+      handleCategorySelect(selectedCategory);
+    }
+  };
+
+  const handleNoteCreated = async () => {
+    setShowForm(false);
+    setSaving(true);
+    try {
+      await loadData();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleNoteUpdated = async () => {
+    setEditingNote(null);
+    setShowForm(false);
+    setSaving(true);
+    try {
+      await loadData();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleNoteDeleted = async (id) => {
+    try {
+      await notesAPI.delete(id);
+      loadData();
+    } catch (error) {
+      console.error('Error deleting note:', error);
+    }
+  };
+
+  const handleViewNote = (note) => {
+    setViewingNote(note);
+    setShowViewModal(true);
+  };
+
+  const handleEditNote = (note) => {
+    setEditingNote(note);
+    setShowForm(true);
+  };
+
+  const [draggedNote, setDraggedNote] = useState(null);
+
+  const filteredNotes = (searchQuery
+    ? notes.filter(n => 
+        n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (n.description && n.description.toLowerCase().includes(searchQuery.toLowerCase()))
+      )
+    : notes.filter(n => !selectedCategory || n.category_id === selectedCategory)
+  ).sort((a, b) => {
+    const aOrder = a.order_index && a.order_index > 0 ? a.order_index : null;
+    const bOrder = b.order_index && b.order_index > 0 ? b.order_index : null;
+    
+    if (aOrder != null && bOrder != null) {
+      return aOrder - bOrder;
+    }
+    if (aOrder != null) return -1;
+    if (bOrder != null) return 1;
+    const titleA = (a.title || '').toLowerCase();
+    const titleB = (b.title || '').toLowerCase();
+    return titleA.localeCompare(titleB);
+  });
+
+  const [{ isOver }, drop] = useDrop({
+    accept: 'note',
+    drop: async (item, monitor) => {
+      const didDrop = monitor.didDrop();
+      if (didDrop) {
+        return;
+      }
+
+      if (item.category_id !== selectedCategory) {
+        try {
+          await notesAPI.update(item.id, { category_id: selectedCategory });
+          loadData();
+        } catch (error) {
+          console.error('Error moving note:', error);
+        }
+      } else if (draggedNote && draggedNote.originalIndex !== draggedNote.currentIndex) {
+        await handleNoteReorder(draggedNote.originalIndex, draggedNote.currentIndex);
+        setDraggedNote(null);
+      }
+    },
+    collect: (monitor) => ({
+      isOver: monitor.isOver()
+    })
+  });
+
+  const handleNoteReorder = async (dragIndex, hoverIndex) => {
+    if (dragIndex === hoverIndex) return;
+
+    const newNotes = [...filteredNotes];
+    const draggedNote = newNotes[dragIndex];
+    
+    newNotes.splice(dragIndex, 1);
+    newNotes.splice(hoverIndex, 0, draggedNote);
+
+    const reorderedNotes = newNotes.map((note, index) => ({
+      id: note.id,
+      order_index: index + 1,
+      user_id: currentUser.id
+    }));
+
+    try {
+      await notesAPI.reorder(reorderedNotes);
+      await loadData();
+    } catch (error) {
+      console.error('Error reordering notes:', error);
+      loadData();
+    }
+  };
+
+  const handleNoteDragStart = (originalIndex) => {
+    setDraggedNote({ originalIndex, currentIndex: originalIndex });
+  };
+
+  const handleNoteHover = (hoverIndex) => {
+    if (draggedNote && draggedNote.currentIndex !== hoverIndex) {
+      setDraggedNote({ ...draggedNote, currentIndex: hoverIndex });
+    }
+  };
+
+  return (
+    <>
+      {saving && <LoadingOverlay message="Saving changes..." />}
+      <div 
+        className="flex h-screen bg-gray-50 dark:bg-gray-900"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+      {/* Desktop Sidebar - hidden on mobile */}
+      <div className="hidden md:block">
+        <NoteCategorySidebar
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={handleCategorySelect}
+          onCategoryCreated={loadData}
+          onCategoryUpdated={loadData}
+          onCategoryDeleted={loadData}
+          onCategoryReordered={loadData}
+        />
+      </div>
+
+      {/* Mobile Drawer - slides in from left */}
+      <div
+        ref={drawerRef}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transform transition-transform duration-300 ease-in-out md:hidden ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <NoteCategorySidebar
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={handleCategorySelect}
+          onCategoryCreated={loadData}
+          onCategoryUpdated={loadData}
+          onCategoryDeleted={loadData}
+          onCategoryReordered={loadData}
+        />
+      </div>
+
+      {/* Mobile overlay backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
+          <div className="px-4 md:px-6 py-4 flex items-center justify-between">
+            <div className="flex items-center space-x-2 md:space-x-4">
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="md:hidden p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                aria-label="Toggle menu"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  {mobileMenuOpen ? (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  ) : (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  )}
+                </svg>
+              </button>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-800 dark:text-gray-100">Dashy - Notes</h1>
+              <div className="hidden sm:block">
+                <WeatherWidget zipCode={currentUser?.zip_code} />
+              </div>
+            </div>
+            <div className="flex items-center space-x-2 md:space-x-4">
+              <span className="hidden sm:inline text-sm md:text-base text-gray-600 dark:text-gray-300">
+                Welcome, {currentUser.username}
+              </span>
+              <button
+                onClick={() => {
+                  setSaving(true);
+                  onLogout();
+                  setTimeout(() => {
+                    localStorage.removeItem('user');
+                    localStorage.removeItem('accessToken');
+                    localStorage.removeItem('refreshToken');
+                    setSaving(false);
+                  }, 100);
+                }}
+                className="px-3 md:px-4 py-2 text-xs md:text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
+                disabled={saving}
+              >
+                {saving ? 'Logging out...' : 'Logout'}
+              </button>
+            </div>
+          </div>
+          <div className="sm:hidden px-4 pb-2">
+            <WeatherWidget zipCode={currentUser?.zip_code} />
+          </div>
+        </header>
+
+        <main 
+          className="flex-1 overflow-y-auto p-6 relative"
+          style={{
+            backgroundImage: currentUser?.background_image 
+              ? (() => {
+                  const bgImg = currentUser.background_image;
+                  if (bgImg.startsWith('data:image/')) {
+                    return undefined;
+                  }
+                  if (bgImg.startsWith('http://') || bgImg.startsWith('https://')) {
+                    return `url(${bgImg})`;
+                  }
+                  const getApiBaseUrl = () => {
+                    if (typeof window !== 'undefined') {
+                      const hostname = window.location.hostname;
+                      if (hostname !== 'localhost' && 
+                          hostname !== '127.0.0.1' && 
+                          !hostname.startsWith('192.168.') &&
+                          !hostname.startsWith('10.') &&
+                          !hostname.startsWith('172.')) {
+                        return '';
+                      }
+                    }
+                    return import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
+                  };
+                  const API_BASE_URL = getApiBaseUrl();
+                  if (!bgImg || bgImg.trim() === '') {
+                    return undefined;
+                  }
+                  const cleanPath = bgImg.trim();
+                  if (cleanPath.length < 3) {
+                    return undefined;
+                  }
+                  const path = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
+                  if (path.includes(' ') || path.includes('\n') || path.includes('\r')) {
+                    return undefined;
+                  }
+                  const fullUrl = API_BASE_URL ? `${API_BASE_URL}${path}` : path;
+                  return `url(${fullUrl})`;
+                })()
+              : undefined,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center center',
+            backgroundRepeat: 'no-repeat',
+            backgroundAttachment: 'fixed',
+            backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
+            backgroundBlendMode: 'normal'
+          }}
+        >
+          <div className="relative -m-6">
+            <div
+              ref={overlayRef}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                width: '100%',
+                backgroundColor: currentUser?.background_image && !currentUser.background_image.startsWith('data:image/')
+                  ? (currentUser.dark_mode 
+                      ? `rgba(17, 24, 39, ${1 - (currentUser.background_opacity || 10) / 100})` 
+                      : `rgba(249, 250, 251, ${1 - (currentUser.background_opacity || 10) / 100})`)
+                  : 'transparent',
+                pointerEvents: 'none',
+                zIndex: 0
+              }}
+            />
+            <div
+              ref={contentRef}
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                padding: '1.5rem',
+                minHeight: 'calc(100vh - 4rem)'
+              }}
+            >
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <h2 className="text-lg md:text-xl font-semibold text-gray-700 dark:text-gray-200 truncate">
+              {searchQuery
+                ? `Search Results: "${searchQuery}"`
+                : selectedCategory
+                ? categories.find(c => c.id === selectedCategory)?.name || 'Notes'
+                : 'All Notes'}
+            </h2>
+            <button
+              onClick={() => {
+                setEditingNote(null);
+                setShowForm(true);
+              }}
+              className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm md:text-base whitespace-nowrap"
+            >
+              Add Note
+            </button>
+          </div>
+
+          <div
+            ref={drop}
+            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 ${
+              isOver ? 'bg-blue-50 dark:bg-blue-900/20' : ''
+            }`}
+          >
+            {notes.length === 0 && (loading || categoryLoading) ? (
+              <div className="col-span-full text-center py-12">
+                <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
+                <p className="text-gray-500 dark:text-gray-400">Loading notes...</p>
+              </div>
+            ) : filteredNotes.length === 0 ? (
+              <div className="col-span-full text-center py-12 text-gray-500 dark:text-gray-400">
+                {searchQuery ? 'No notes found' : 'No notes yet. Add one to get started!'}
+              </div>
+            ) : (
+              filteredNotes.map((note, index) => {
+                const category = categories.find(c => c.id === note.category_id);
+                const categoryColor = category?.color || '#3B82F6';
+                
+                return (
+                  <NoteCard
+                    key={note.id}
+                    note={note}
+                    index={index}
+                    categoryColor={categoryColor}
+                    onView={handleViewNote}
+                    onEdit={handleEditNote}
+                    onDelete={handleNoteDeleted}
+                    onDragStart={handleNoteDragStart}
+                    onHover={handleNoteHover}
+                  />
+                );
+              })
+            )}
+          </div>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      {showViewModal && viewingNote && (
+        <NoteViewModal
+          note={viewingNote}
+          categories={categories}
+          onClose={() => {
+            setShowViewModal(false);
+            setViewingNote(null);
+          }}
+          onEdit={handleEditNote}
+          onDelete={handleNoteDeleted}
+        />
+      )}
+
+      {showForm && (
+        <NoteForm
+          note={editingNote}
+          categories={categories}
+          onClose={() => {
+            setShowForm(false);
+            setEditingNote(null);
+          }}
+          onSave={editingNote ? handleNoteUpdated : handleNoteCreated}
+        />
+      )}
+
+      {showSettings && (
+        <UserSettings
+          user={currentUser}
+          onClose={() => setShowSettings(false)}
+          onUpdate={handleUserUpdate}
+        />
+      )}
+
+      <button
+        onClick={() => setShowSettings(true)}
+        className="fixed bottom-6 left-6 w-12 h-12 bg-blue-600 dark:bg-blue-700 text-white rounded-full shadow-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors flex items-center justify-center z-40"
+        title="User Settings"
+      >
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+      </div>
+    </>
+  );
+}
+
+export default NotesDashboard;
+

@@ -110,3 +110,71 @@ export function decrypt(encryptedText) {
   }
 }
 
+/**
+ * Encrypts note content using a user's master cipher key
+ * @param {string} text - Text to encrypt
+ * @param {string} userMasterKey - User's master cipher key
+ * @returns {string|null} - Encrypted string (format: iv:salt:tag:encrypted) or null if encryption fails
+ */
+export function encryptNote(text, userMasterKey) {
+  if (!text || !userMasterKey) return null;
+  
+  try {
+    const iv = crypto.randomBytes(IV_LENGTH);
+    const salt = crypto.randomBytes(SALT_LENGTH);
+    
+    // Derive key from user's master key and salt
+    const key = crypto.pbkdf2Sync(userMasterKey, salt, 100000, 32, 'sha256');
+    
+    const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+    
+    let encrypted = cipher.update(text, 'utf8', 'hex');
+    encrypted += cipher.final('hex');
+    
+    const tag = cipher.getAuthTag();
+    
+    // Return format: iv:salt:tag:encrypted
+    return `${iv.toString('hex')}:${salt.toString('hex')}:${tag.toString('hex')}:${encrypted}`;
+  } catch (error) {
+    console.error('Note encryption error:', error);
+    return null;
+  }
+}
+
+/**
+ * Decrypts note content using a user's master cipher key
+ * @param {string} encryptedText - Encrypted string (format: iv:salt:tag:encrypted)
+ * @param {string} userMasterKey - User's master cipher key
+ * @returns {string|null} - Decrypted text or null if decryption fails
+ */
+export function decryptNote(encryptedText, userMasterKey) {
+  if (!encryptedText || !userMasterKey) return null;
+  
+  try {
+    const parts = encryptedText.split(':');
+    if (parts.length !== 4) {
+      throw new Error('Invalid encrypted format');
+    }
+    
+    const [ivHex, saltHex, tagHex, encrypted] = parts;
+    
+    const iv = Buffer.from(ivHex, 'hex');
+    const salt = Buffer.from(saltHex, 'hex');
+    const tag = Buffer.from(tagHex, 'hex');
+    
+    // Derive key from user's master key and salt
+    const key = crypto.pbkdf2Sync(userMasterKey, salt, 100000, 32, 'sha256');
+    
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+    decipher.setAuthTag(tag);
+    
+    let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+    decrypted += decipher.final('utf8');
+    
+    return decrypted;
+  } catch (error) {
+    console.error('Note decryption error:', error);
+    return null;
+  }
+}
+
