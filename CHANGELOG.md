@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Background images now anchor to the top-left of the dashboard content pane instead of the browser window
   - Images scroll with dashboard content rather than remaining fixed to viewport
   - Maintains `cover` size for full area coverage
+- **Background Image Performance**: Optimized background image rendering to prevent reload on category switch
+  - Memoized background image style using `useMemo` to prevent recalculation on every render
+  - Uses stable timestamp ref instead of `Date.now()` on each render
+  - Background image URL only changes when image actually updates, not on category switch
+  - Prevents unnecessary image reloads when switching between categories in Bookmarks and Notes dashboards
+  - Improves performance and provides smoother category navigation experience
 - **Login Network Error Handling**: Improved error handling and API URL detection for login
   - Enhanced API URL detection logic for localhost vs production domains
   - Increased auth API timeout from 10s to 30s for better reliability
