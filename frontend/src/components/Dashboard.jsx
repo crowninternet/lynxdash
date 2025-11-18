@@ -7,6 +7,8 @@ import BookmarkForm from './BookmarkForm';
 import UserSettings from './UserSettings';
 import LoadingOverlay from './LoadingOverlay';
 import { bookmarksAPI, categoriesAPI, userAPI } from '../services/api';
+import lynxLogoWhite from '../lynx-white.svg';
+import lynxLogo from '../lynx.svg';
 
 function Dashboard({ user, onLogout, onUserUpdate }) {
   const [bookmarks, setBookmarks] = useState([]);
@@ -93,9 +95,16 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   };
 
   const handleUserUpdate = (updatedUser) => {
-    setCurrentUser(updatedUser);
+    // Merge with existing user state to preserve all fields
+    // Add timestamp to force image refresh when background_image changes
+    const updatedUserWithTimestamp = {
+      ...currentUser,
+      ...updatedUser,
+      background_image_updated_at: Date.now()
+    };
+    setCurrentUser(updatedUserWithTimestamp);
     if (onUserUpdate) {
-      onUserUpdate(updatedUser);
+      onUserUpdate(updatedUserWithTimestamp);
     }
   };
 
@@ -380,7 +389,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         onTouchEnd={handleTouchEnd}
       >
       {/* Desktop Sidebar - hidden on mobile */}
-      <div className="hidden md:block">
+      <div className="hidden md:block h-full">
         <CategorySidebar
           categories={categories}
           selectedCategory={selectedCategory}
@@ -436,15 +445,24 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </svg>
               </button>
-              <h1 className="text-xl md:text-2xl font-bold text-gray-800 dark:text-gray-100">Dashy</h1>
+              <img src={lynxLogo} alt="Lynx" className="h-[50px] w-auto dark:hidden" />
+              <img src={lynxLogoWhite} alt="Lynx" className="h-[50px] w-auto hidden dark:block" />
               <div className="hidden sm:block">
                 <WeatherWidget zipCode={currentUser?.zip_code} />
               </div>
             </div>
             <div className="flex items-center space-x-2 md:space-x-4">
-              <span className="hidden sm:inline text-sm md:text-base text-gray-600 dark:text-gray-300">
-                Welcome, {currentUser.username}
-              </span>
+              <button
+                onClick={() => setShowSettings(true)}
+                className="hidden sm:flex items-center space-x-1.5 text-sm md:text-base text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer font-medium"
+                title="User Settings"
+              >
+                <span>Welcome, {currentUser.username}</span>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
               <button
                 onClick={() => {
                   // Optimistic logout - clear UI immediately for instant feedback
@@ -488,25 +506,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   if (bgImg.startsWith('http://') || bgImg.startsWith('https://')) {
                     return `url(${bgImg})`;
                   }
-                  // It's a relative path - construct full URL using API base URL
-                  // First, check if we're accessing via Cloudflare tunnel or production domain
-                  // This takes precedence over VITE_API_URL to ensure tunnel works correctly
-                  const getApiBaseUrl = () => {
-                    if (typeof window !== 'undefined') {
-                      const hostname = window.location.hostname;
-                      // Use relative URLs for production domains (not localhost or local IP)
-                      if (hostname !== 'localhost' && 
-                          hostname !== '127.0.0.1' && 
-                          !hostname.startsWith('192.168.') &&
-                          !hostname.startsWith('10.') &&
-                          !hostname.startsWith('172.')) {
-                        return ''; // Empty string = relative URLs (same domain)
-                      }
-                    }
-                    // For local development, use VITE_API_URL if set, otherwise fallback to local IP
-                    return import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
-                  };
-                  const API_BASE_URL = getApiBaseUrl();
+                  // Use relative path - images are served from /uploads/images/ on the same domain
+                  // The backend serves images via express.static, and nginx should proxy /uploads/ to backend
+                  // or serve them directly if configured
                   // Ensure path is valid and starts with /
                   if (!bgImg || bgImg.trim() === '') {
                     return undefined;
@@ -521,16 +523,18 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   if (path.includes(' ') || path.includes('\n') || path.includes('\r')) {
                     return undefined;
                   }
-                  // If API_BASE_URL is empty (relative URLs), just use the path
-                  // Otherwise, construct full URL
-                  const fullUrl = API_BASE_URL ? `${API_BASE_URL}${path}` : path;
-                  return `url(${fullUrl})`;
+                  // Use relative path with cache-busting timestamp
+                  // Images are served from the same domain via /uploads/images/
+                  const timestamp = currentUser?.background_image_updated_at || Date.now();
+                  const separator = path.includes('?') ? '&' : '?';
+                  const imageUrl = `${path}${separator}_t=${timestamp}`;
+                  return `url(${imageUrl})`;
                 })()
               : undefined,
             backgroundSize: 'cover',
-            backgroundPosition: 'center center',
+            backgroundPosition: 'top left',
             backgroundRepeat: 'no-repeat',
-            backgroundAttachment: 'fixed',
+            backgroundAttachment: 'scroll',
             backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
             backgroundBlendMode: 'normal'
           }}
@@ -644,18 +648,6 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           onUpdate={handleUserUpdate}
         />
       )}
-
-      {/* Settings gear icon in bottom left */}
-      <button
-        onClick={() => setShowSettings(true)}
-        className="fixed bottom-6 left-6 w-12 h-12 bg-blue-600 dark:bg-blue-700 text-white rounded-full shadow-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors flex items-center justify-center z-40"
-        title="User Settings"
-      >
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-      </button>
       </div>
     </>
   );

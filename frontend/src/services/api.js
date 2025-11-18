@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Detect API base URL based on current hostname
 // When accessing via Cloudflare tunnel or production domain, use relative URLs
-// When accessing locally, use direct IP connection
+// When accessing locally, use direct connection
 const getApiBaseUrl = () => {
   // First, check if we're accessing via Cloudflare tunnel or production domain
   // This takes precedence over VITE_API_URL to ensure tunnel works correctly
@@ -18,8 +18,21 @@ const getApiBaseUrl = () => {
     }
   }
   
-  // For local development, use VITE_API_URL if set, otherwise fallback to local IP
-  return import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
+  // For local development, use VITE_API_URL if set
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  
+  // Fallback: use localhost for local development (works with both localhost and 127.0.0.1)
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return 'http://localhost:3001';
+    }
+  }
+  
+  // Last resort: use hardcoded IP (for remote access scenarios)
+  return 'http://192.168.1.22:3001';
 };
 
 const API_BASE_URL = getApiBaseUrl();
@@ -237,10 +250,54 @@ const authApi = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000, // Increased timeout to 10s for network issues
+  timeout: 30000, // Increased timeout to 30s for network issues
   // Ensure CORS is handled properly
   withCredentials: false,
 });
+
+// Add request interceptor for better error logging
+authApi.interceptors.request.use(
+  (config) => {
+    const fullUrl = config.baseURL 
+      ? `${config.baseURL}${config.url}` 
+      : `${window.location.origin}${config.url}`;
+    console.log('[AuthAPI] Request:', config.method?.toUpperCase(), fullUrl);
+    return config;
+  },
+  (error) => {
+    console.error('[AuthAPI] Request error:', error);
+    return Promise.reject(error);
+  }
+);
+
+// Add response interceptor for better error logging
+authApi.interceptors.response.use(
+  (response) => {
+    console.log('[AuthAPI] Response:', response.status, response.config.url);
+    return response;
+  },
+  (error) => {
+    if (error.code === 'ECONNABORTED') {
+      console.error('[AuthAPI] Request timeout:', error.config?.url);
+    } else if (error.message === 'Network Error') {
+      console.error('[AuthAPI] Network error:', {
+        url: error.config?.url,
+        baseURL: error.config?.baseURL,
+        fullUrl: error.config?.baseURL 
+          ? `${error.config.baseURL}${error.config.url}` 
+          : `${window.location.origin}${error.config.url}`,
+        message: error.message
+      });
+    } else {
+      console.error('[AuthAPI] Response error:', {
+        status: error.response?.status,
+        url: error.config?.url,
+        message: error.message
+      });
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const authAPI = {
   register: (username, email, password) =>
@@ -302,6 +359,8 @@ export const userAPI = {
   getNotesCipherKeyStatus: () => api.get('/api/user/notes-cipher-key'),
   setNotesCipherKey: (cipherKey, oldCipherKey = null) =>
     api.put('/api/user/notes-cipher-key', { cipherKey, oldCipherKey }),
+  exportData: () => api.get('/api/user/export', { responseType: 'blob' }),
+  deleteAccount: (confirmUsername) => api.delete('/api/user/account', { data: { confirmUsername } }),
 };
 
 export const passwordResetAPI = {
@@ -363,6 +422,16 @@ export const noteCategoriesAPI = {
   update: (id, data) => api.put(`/api/note-categories/${id}`, data),
   delete: (id) => api.delete(`/api/note-categories/${id}`),
   reorder: (categories) => api.post('/api/note-categories/reorder', { categories }),
+};
+
+export const sharedNotesAPI = {
+  share: (noteId, data) => api.post('/api/shared-notes/share', { note_id: noteId, ...data }),
+  getSharedNote: (token) => {
+    // Use authApi for public endpoint (no auth required)
+    return authApi.get(`/api/shared-notes/${token}`);
+  },
+  getAll: () => api.get('/api/shared-notes'),
+  delete: (token) => api.delete(`/api/shared-notes/${token}`),
 };
 
 export default api;

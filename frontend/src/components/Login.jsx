@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import SuspendedUserLogin from './SuspendedUserLogin';
 import EmailVerification from './EmailVerification';
+import Footer from './Footer';
+import lynxLogo from '../lynx.svg';
 
 function Login({ onLogin }) {
   const navigate = useNavigate();
@@ -18,6 +20,15 @@ function Login({ onLogin }) {
   });
   const [error, setError] = useState('');
   const [passwordErrors, setPasswordErrors] = useState([]);
+  const [passwordRequirements, setPasswordRequirements] = useState({
+    length: false,
+    uppercase: false,
+    lowercase: false,
+    number: false,
+    special: false
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // If suspended user is detected, show SuspendedUserLogin component
@@ -37,23 +48,32 @@ function Login({ onLogin }) {
   }
 
   const validatePassword = (password) => {
+    const requirements = {
+      length: password.length >= 12,
+      uppercase: /[A-Z]/.test(password),
+      lowercase: /[a-z]/.test(password),
+      number: /[0-9]/.test(password),
+      special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
+    };
+    
     const errors = [];
-    if (password.length < 8) {
-      errors.push('At least 8 characters');
+    if (!requirements.length) {
+      errors.push('At least 12 characters');
     }
-    if (!/[A-Z]/.test(password)) {
+    if (!requirements.uppercase) {
       errors.push('One uppercase letter');
     }
-    if (!/[a-z]/.test(password)) {
+    if (!requirements.lowercase) {
       errors.push('One lowercase letter');
     }
-    if (!/[0-9]/.test(password)) {
+    if (!requirements.number) {
       errors.push('One number');
     }
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+    if (!requirements.special) {
       errors.push('One special character');
     }
-    return errors;
+    
+    return { errors, requirements };
   };
 
   const handleChange = (e) => {
@@ -66,9 +86,18 @@ function Login({ onLogin }) {
     
     // Validate password strength in real-time for registration
     if (isRegister && name === 'password') {
-      setPasswordErrors(validatePassword(value));
+      const validation = validatePassword(value);
+      setPasswordErrors(validation.errors);
+      setPasswordRequirements(validation.requirements);
     } else if (name !== 'password') {
       setPasswordErrors([]);
+      setPasswordRequirements({
+        length: false,
+        uppercase: false,
+        lowercase: false,
+        number: false,
+        special: false
+      });
     }
   };
 
@@ -85,7 +114,7 @@ function Login({ onLogin }) {
           return;
         }
         const passwordValidation = validatePassword(formData.password);
-        if (passwordValidation.length > 0) {
+        if (passwordValidation.errors.length > 0) {
           setError('Password does not meet requirements');
           setLoading(false);
           return;
@@ -128,7 +157,13 @@ function Login({ onLogin }) {
       
       // Handle network errors
       if (!err.response) {
-        setError('Network error: Unable to connect to server. Please check your connection.');
+        let errorMessage = 'Network error: Unable to connect to server.';
+        if (err.code === 'ECONNABORTED') {
+          errorMessage = 'Request timeout: The server took too long to respond. Please try again.';
+        } else if (err.message === 'Network Error') {
+          errorMessage = 'Network error: Cannot reach the server. Please check your connection and ensure the backend is running.';
+        }
+        setError(errorMessage);
         setLoading(false);
         return;
       }
@@ -160,14 +195,14 @@ function Login({ onLogin }) {
       const errorDetails = err.response?.data?.errors;
       
       if (errorDetails && Array.isArray(errorDetails)) {
-        // Handle express-validator format errors
-        const detailsText = errorDetails.map(e => {
+        // Handle multiple errors (e.g., both username and email taken)
+        const errorMessages = errorDetails.map(e => {
           if (typeof e === 'string') return e;
-          if (e.msg) return e.msg;
           if (e.message) return e.message;
+          if (e.msg) return e.msg;
           return JSON.stringify(e);
-        }).join(', ');
-        setError(detailsText || errorMessage);
+        });
+        setError(errorMessages.join('. '));
       } else if (errorDetails) {
         setError(`${errorMessage}: ${JSON.stringify(errorDetails)}`);
       } else {
@@ -181,9 +216,9 @@ function Login({ onLogin }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="bg-white p-8 rounded-lg shadow-xl w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center mb-6 text-gray-800">
-          Dashy
-        </h1>
+        <div className="flex justify-center mb-6">
+          <img src={lynxLogo} alt="Lynx" className="w-[200px] h-auto" />
+        </div>
         <h2 className="text-xl font-semibold text-center mb-6 text-gray-600">
           {isRegister ? 'Create Account' : 'Sign In'}
         </h2>
@@ -234,23 +269,89 @@ function Login({ onLogin }) {
             <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
               Password
             </label>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              minLength={isRegister ? 8 : undefined}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-            {isRegister && passwordErrors.length > 0 && (
-              <div className="mt-2 text-xs text-gray-600">
-                <p className="font-medium mb-1">Password must contain:</p>
-                <ul className="list-disc list-inside space-y-1">
-                  {passwordErrors.map((err, idx) => (
-                    <li key={idx} className="text-red-600">{err}</li>
-                  ))}
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                id="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                required
+                minLength={isRegister ? 12 : undefined}
+                className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.906 5.236m-3.59-3.59L3 3m16.59 16.59L21 21" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                )}
+              </button>
+            </div>
+            {isRegister && (
+              <div className="mt-2 text-xs">
+                <p className="font-medium mb-2 text-gray-700 dark:text-gray-300">Password Requirements:</p>
+                <ul className="space-y-1">
+                  <li className={`flex items-center ${passwordRequirements.length ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.length ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.length ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    At least 12 characters
+                  </li>
+                  <li className={`flex items-center ${passwordRequirements.uppercase ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.uppercase ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.uppercase ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    One uppercase letter (A-Z)
+                  </li>
+                  <li className={`flex items-center ${passwordRequirements.lowercase ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.lowercase ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.lowercase ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    One lowercase letter (a-z)
+                  </li>
+                  <li className={`flex items-center ${passwordRequirements.number ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.number ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.number ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    One number (0-9)
+                  </li>
+                  <li className={`flex items-center ${passwordRequirements.special ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.special ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.special ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    One special character (!@#$%^&*...)
+                  </li>
                 </ul>
               </div>
             )}
@@ -261,21 +362,59 @@ function Login({ onLogin }) {
               <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
                 Confirm Password
               </label>
-              <input
-                type="password"
-                id="confirmPassword"
-                name="confirmPassword"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  value={formData.confirmPassword}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                >
+                  {showConfirmPassword ? (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.906 5.236m-3.59-3.59L3 3m16.59 16.59L21 21" />
+                    </svg>
+                  ) : (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+              {formData.confirmPassword && (
+                <div className="mt-2 flex items-center text-xs">
+                  {formData.password === formData.confirmPassword ? (
+                    <div className="flex items-center text-green-600 dark:text-green-400">
+                      <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      Passwords match
+                    </div>
+                  ) : (
+                    <div className="flex items-center text-red-600 dark:text-red-400">
+                      <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                      Passwords do not match
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
           <button
             type="submit"
-            disabled={loading || (isRegister && passwordErrors.length > 0)}
+            disabled={loading || (isRegister && (passwordErrors.length > 0 || formData.password !== formData.confirmPassword))}
             className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {loading ? 'Processing...' : isRegister ? 'Register' : 'Sign In'}
@@ -289,6 +428,15 @@ function Login({ onLogin }) {
               setIsRegister(!isRegister);
               setError('');
               setPasswordErrors([]);
+              setPasswordRequirements({
+                length: false,
+                uppercase: false,
+                lowercase: false,
+                number: false,
+                special: false
+              });
+              setShowPassword(false);
+              setShowConfirmPassword(false);
               setFormData({
                 username: '',
                 email: '',
@@ -315,6 +463,8 @@ function Login({ onLogin }) {
             </button>
           </div>
         )}
+
+        <Footer />
       </div>
     </div>
   );
