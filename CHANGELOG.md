@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Background Image Positioning**: Changed background image position from `center center` to `top left` and attachment from `fixed` to `scroll`
+  - Background images now anchor to the top-left of the dashboard content pane instead of the browser window
+  - Images scroll with dashboard content rather than remaining fixed to viewport
+  - Maintains `cover` size for full area coverage
+- **Login Network Error Handling**: Improved error handling and API URL detection for login
+  - Enhanced API URL detection logic for localhost vs production domains
+  - Increased auth API timeout from 10s to 30s for better reliability
+  - Added detailed request/response logging for debugging network issues
+  - Improved error messages distinguishing timeout vs connection errors
+  - Better fallback handling for localhost connections
+
 ### Added
 - **Notes Search Feature**: Comprehensive search functionality for notes
   - Search input field in Notes Dashboard header (desktop and mobile)
