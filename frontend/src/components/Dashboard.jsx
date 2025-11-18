@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDrop } from 'react-dnd';
 import CategorySidebar from './CategorySidebar';
 import WeatherWidget from './WeatherWidget';
@@ -29,6 +29,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const touchStartY = useRef(0);
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
+  const backgroundImageTimestampRef = useRef(null);
 
   useEffect(() => {
     // Load data on mount - but don't block rendering
@@ -50,6 +51,22 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       loadUserProfile();
     }
   }, [user]); // Run when user prop changes
+
+  // Store stable timestamp for background image to prevent reload on re-render
+  useEffect(() => {
+    if (currentUser?.background_image && !currentUser?.background_image_updated_at) {
+      // Only set timestamp ref once if background_image_updated_at is not available
+      if (!backgroundImageTimestampRef.current) {
+        backgroundImageTimestampRef.current = Date.now();
+      }
+    } else if (currentUser?.background_image_updated_at) {
+      // Use the provided timestamp
+      backgroundImageTimestampRef.current = currentUser.background_image_updated_at;
+    } else {
+      // Reset ref when no background image
+      backgroundImageTimestampRef.current = null;
+    }
+  }, [currentUser?.background_image, currentUser?.background_image_updated_at]);
 
   // Update overlay height to match content height
   useEffect(() => {
@@ -493,51 +510,53 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
 
         <main 
           className="flex-1 overflow-y-auto p-6 relative"
-          style={{
-            backgroundImage: currentUser?.background_image 
-              ? (() => {
-                  const bgImg = currentUser.background_image;
-                  // Skip if it's base64 (shouldn't happen, but safety check)
-                  if (bgImg.startsWith('data:image/')) {
-                    return undefined;
-                  }
-                  // Always use URL reference - never base64
-                  // If it's already a full URL, use it directly
-                  if (bgImg.startsWith('http://') || bgImg.startsWith('https://')) {
-                    return `url(${bgImg})`;
-                  }
-                  // Use relative path - images are served from /uploads/images/ on the same domain
-                  // The backend serves images via express.static, and nginx should proxy /uploads/ to backend
-                  // or serve them directly if configured
-                  // Ensure path is valid and starts with /
-                  if (!bgImg || bgImg.trim() === '') {
-                    return undefined;
-                  }
-                  // Clean and validate the path
-                  const cleanPath = bgImg.trim();
-                  if (cleanPath.length < 3) {
-                    return undefined;
-                  }
-                  const path = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
-                  // Ensure path doesn't contain invalid characters
-                  if (path.includes(' ') || path.includes('\n') || path.includes('\r')) {
-                    return undefined;
-                  }
-                  // Use relative path with cache-busting timestamp
-                  // Images are served from the same domain via /uploads/images/
-                  const timestamp = currentUser?.background_image_updated_at || Date.now();
-                  const separator = path.includes('?') ? '&' : '?';
-                  const imageUrl = `${path}${separator}_t=${timestamp}`;
-                  return `url(${imageUrl})`;
-                })()
-              : undefined,
-            backgroundSize: 'cover',
-            backgroundPosition: 'top left',
-            backgroundRepeat: 'no-repeat',
-            backgroundAttachment: 'scroll',
-            backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
-            backgroundBlendMode: 'normal'
-          }}
+          style={useMemo(() => {
+            const getBackgroundImageUrl = () => {
+              if (!currentUser?.background_image) return undefined;
+              
+              const bgImg = currentUser.background_image;
+              // Skip if it's base64 (shouldn't happen, but safety check)
+              if (bgImg.startsWith('data:image/')) {
+                return undefined;
+              }
+              // Always use URL reference - never base64
+              // If it's already a full URL, use it directly
+              if (bgImg.startsWith('http://') || bgImg.startsWith('https://')) {
+                return `url(${bgImg})`;
+              }
+              // Use relative path - images are served from /uploads/images/ on the same domain
+              // Ensure path is valid and starts with /
+              if (!bgImg || bgImg.trim() === '') {
+                return undefined;
+              }
+              // Clean and validate the path
+              const cleanPath = bgImg.trim();
+              if (cleanPath.length < 3) {
+                return undefined;
+              }
+              const path = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
+              // Ensure path doesn't contain invalid characters
+              if (path.includes(' ') || path.includes('\n') || path.includes('\r')) {
+                return undefined;
+              }
+              // Use relative path with cache-busting timestamp
+              // Use stable timestamp from ref to prevent reload on category switch/re-render
+              const timestamp = currentUser?.background_image_updated_at || backgroundImageTimestampRef.current || Date.now();
+              const separator = path.includes('?') ? '&' : '?';
+              const imageUrl = `${path}${separator}_t=${timestamp}`;
+              return `url(${imageUrl})`;
+            };
+
+            return {
+              backgroundImage: getBackgroundImageUrl(),
+              backgroundSize: 'cover',
+              backgroundPosition: 'top left',
+              backgroundRepeat: 'no-repeat',
+              backgroundAttachment: 'scroll',
+              backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
+              backgroundBlendMode: 'normal'
+            };
+          }, [currentUser?.background_image, currentUser?.background_image_updated_at, currentUser?.dark_mode])}
         >
           {/* Wrapper to ensure overlay matches full scrollable content height */}
           <div className="relative -m-6">
