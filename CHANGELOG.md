@@ -18,13 +18,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed date/time display from note cards for cleaner UI
 
 ### Changed
+- **Background Image Caching**: Fixed background image reloading when switching between Bookmarks and Notes dashboards
+  - Use sessionStorage to cache image path and timestamp across dashboard switches
+  - Only append cache-busting timestamp to URL when image was recently updated
+  - Use plain path (without timestamp) when switching dashboards with same cached image
+  - Browser cache works correctly since URL stays identical, preventing unnecessary reloads
+  - Cache automatically clears when user uploads a new background image
+  - Improved performance and smoother transitions when switching between dashboards
 - **Background Image Positioning**: Changed background image position from `center center` to `top left` and attachment from `fixed` to `scroll`
   - Background images now anchor to the top-left of the dashboard content pane instead of the browser window
   - Images scroll with dashboard content rather than remaining fixed to viewport
   - Maintains `cover` size for full area coverage
 - **Background Image Performance**: Optimized background image rendering to prevent reload on category switch
   - Memoized background image style using `useMemo` to prevent recalculation on every render
-  - Uses stable timestamp ref instead of `Date.now()` on each render
+  - Uses stable timestamp state instead of `Date.now()` on each render
   - Background image URL only changes when image actually updates, not on category switch
   - Prevents unnecessary image reloads when switching between categories in Bookmarks and Notes dashboards
   - Improves performance and provides smoother category navigation experience
