@@ -1,9 +1,10 @@
 import express from 'express';
 import { body, validationResult } from 'express-validator';
+import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import PasswordResetToken from '../models/PasswordResetToken.js';
 import emailService from '../services/email.js';
-import { generateToken, generateRefreshToken, verifyRefreshToken } from '../middleware/auth.js';
+import { generateToken, generateRefreshToken, verifyRefreshToken, JWT_SECRET } from '../middleware/auth.js';
 import db from '../config/database.js';
 import { isUsernameBlocked } from '../utils/blockedUsernames.js';
 
@@ -153,6 +154,23 @@ router.post('/login', [
           message: 'Account is suspended',
           code: 'ACCOUNT_SUSPENDED',
           user_id: user.id
+        });
+      }
+
+      // Check if MFA is enabled (handle NULL/undefined cases)
+      const mfaEnabled = user.mfa_enabled === 1 || user.mfa_enabled === true;
+      if (mfaEnabled) {
+        // Generate temporary token for MFA verification
+        const mfaToken = jwt.sign(
+          { id: user.id, username: user.username, mfaPending: true },
+          JWT_SECRET,
+          { expiresIn: '5m' }
+        );
+        
+        return res.json({
+          message: 'MFA verification required',
+          requiresMFA: true,
+          mfaToken: mfaToken
         });
       }
 
@@ -436,6 +454,83 @@ router.post('/verify-email', [
     } catch (error) {
       console.error('Email verification error:', error);
       res.status(500).json({ message: 'Error verifying email' });
+    }
+  }
+]);
+
+// Verify MFA code during login
+router.post('/verify-mfa', [
+  body('mfaToken').notEmpty().withMessage('MFA token is required'),
+  body('code').notEmpty().withMessage('MFA code is required'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    try {
+      const { mfaToken, code } = req.body;
+      
+      // Verify MFA token
+      let decoded;
+      try {
+        decoded = jwt.verify(mfaToken, JWT_SECRET);
+      } catch (err) {
+        return res.status(401).json({ message: 'Invalid or expired MFA token' });
+      }
+      
+      if (!decoded.mfaPending || !decoded.id) {
+        return res.status(401).json({ message: 'Invalid MFA token' });
+      }
+      
+      const user = User.findById(decoded.id);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      // Verify MFA code (TOTP or backup code)
+      let verified = false;
+      
+      // Try TOTP code first
+      const totpResult = User.verifyMFACode(user.id, code);
+      if (totpResult.valid) {
+        verified = true;
+      } else {
+        // Try backup code
+        const backupResult = User.verifyBackupCode(user.id, code);
+        if (backupResult.valid) {
+          verified = true;
+        }
+      }
+      
+      if (!verified) {
+        return res.status(401).json({ message: 'Invalid MFA code' });
+      }
+      
+      // Update last login time
+      User.updateLastLogin(user.id);
+      
+      const accessToken = generateToken(user);
+      const refreshToken = generateRefreshToken(user);
+      
+      res.json({
+        message: 'Login successful',
+        accessToken,
+        refreshToken,
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          dark_mode: user.dark_mode || 0,
+          background_image: user.background_image || null,
+          background_opacity: user.background_opacity || 10,
+          is_admin: user.is_admin || 0
+        }
+      });
+    } catch (error) {
+      console.error('MFA verification error:', error);
+      res.status(500).json({ message: 'Error verifying MFA code' });
     }
   }
 ]);

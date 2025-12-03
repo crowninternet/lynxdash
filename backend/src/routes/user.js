@@ -12,7 +12,7 @@ import Bookmark from '../models/Bookmark.js';
 import Category from '../models/Category.js';
 import NoteCategory from '../models/NoteCategory.js';
 import SharedNote from '../models/SharedNote.js';
-import { decryptNote } from '../utils/encryption.js';
+import { decryptNote, decrypt } from '../utils/encryption.js';
 import { authenticateToken } from '../middleware/auth.js';
 import emailService from '../services/email.js';
 
@@ -571,6 +571,224 @@ router.delete('/account', [
     } catch (error) {
       console.error('Error deleting account:', error);
       res.status(500).json({ message: 'Error deleting account', error: error.message });
+    }
+  }
+]);
+
+// MFA Routes
+
+// Get MFA status
+router.get('/mfa/status', async (req, res) => {
+  try {
+    const status = User.getMFAStatus(req.user.id);
+    if (!status) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    res.json(status);
+  } catch (error) {
+    console.error('Error getting MFA status:', error);
+    res.status(500).json({ message: 'Error getting MFA status' });
+  }
+});
+
+// Setup MFA - Generate secret and QR code
+router.post('/mfa/setup', async (req, res) => {
+  try {
+    const user = User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
+    if (user.mfa_enabled === 1 || user.mfa_enabled === true) {
+      return res.status(400).json({ message: 'MFA is already enabled' });
+    }
+    
+    const result = User.generateMFASecret(req.user.id, user.username);
+    
+    res.json({
+      secret: result.secret,
+      qrCodeUrl: result.qrCodeUrl
+    });
+  } catch (error) {
+    console.error('Error setting up MFA:', error);
+    res.status(500).json({ message: 'Error setting up MFA' });
+  }
+});
+
+// Verify MFA setup code
+router.post('/mfa/verify-setup', [
+  body('code')
+    .notEmpty()
+    .withMessage('MFA code is required')
+    .isLength({ min: 6, max: 6 })
+    .withMessage('MFA code must be 6 digits'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    
+    try {
+      const { code } = req.body;
+      const result = User.verifyMFASetup(req.user.id, code);
+      
+      if (!result.valid) {
+        return res.status(400).json({ message: result.message });
+      }
+      
+      res.json({ message: 'MFA setup verified successfully' });
+    } catch (error) {
+      console.error('Error verifying MFA setup:', error);
+      res.status(500).json({ message: 'Error verifying MFA setup' });
+    }
+  }
+]);
+
+// Enable MFA after verification
+router.post('/mfa/enable', [
+  body('code')
+    .notEmpty()
+    .withMessage('MFA code is required')
+    .isLength({ min: 6, max: 6 })
+    .withMessage('MFA code must be 6 digits'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    
+    try {
+      const user = User.findById(req.user.id);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      if (!user.mfa_secret) {
+        return res.status(400).json({ message: 'MFA secret not found. Please run setup first.' });
+      }
+      
+      // Verify the code one more time
+      const verifyResult = User.verifyMFASetup(req.user.id, req.body.code);
+      if (!verifyResult.valid) {
+        return res.status(400).json({ message: verifyResult.message });
+      }
+      
+      // Decrypt secret to enable MFA
+      const decryptedSecret = decrypt(user.mfa_secret);
+      if (!decryptedSecret) {
+        return res.status(500).json({ message: 'Failed to decrypt MFA secret' });
+      }
+      
+      // Enable MFA and generate backup codes
+      const backupCodes = User.enableMFA(req.user.id, decryptedSecret);
+      
+      // Also return the status
+      const status = User.getBackupCodes(req.user.id);
+      res.json({
+        message: 'MFA enabled successfully',
+        backupCodes: backupCodes,
+        status: status
+      });
+    } catch (error) {
+      console.error('Error enabling MFA:', error);
+      res.status(500).json({ message: 'Error enabling MFA' });
+    }
+  }
+]);
+
+// Disable MFA
+router.post('/mfa/disable', [
+  body('password')
+    .notEmpty()
+    .withMessage('Password is required'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    
+    try {
+      // Need to get user with password_hash for verification
+      const userStmt = db.prepare('SELECT id, username, email, password_hash, mfa_enabled FROM users WHERE id = ?');
+      const user = userStmt.get(req.user.id);
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      // Verify password
+      if (!User.verifyPassword(user, req.body.password)) {
+        return res.status(401).json({ message: 'Invalid password' });
+      }
+      
+      User.disableMFA(req.user.id);
+      res.json({ message: 'MFA disabled successfully' });
+    } catch (error) {
+      console.error('Error disabling MFA:', error);
+      res.status(500).json({ message: 'Error disabling MFA' });
+    }
+  }
+]);
+
+// Get backup codes status
+router.get('/mfa/backup-codes', async (req, res) => {
+  try {
+    const status = User.getBackupCodes(req.user.id);
+    if (!status) {
+      return res.status(404).json({ message: 'User not found or MFA not enabled' });
+    }
+    res.json(status);
+  } catch (error) {
+    console.error('Error getting backup codes status:', error);
+    res.status(500).json({ message: 'Error getting backup codes status' });
+  }
+});
+
+// Regenerate backup codes
+router.post('/mfa/regenerate-backup-codes', [
+  body('password')
+    .notEmpty()
+    .withMessage('Password is required'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    
+    try {
+      // Need to get user with password_hash for verification
+      const userStmt = db.prepare('SELECT id, username, email, password_hash, mfa_enabled FROM users WHERE id = ?');
+      const user = userStmt.get(req.user.id);
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      
+      if (user.mfa_enabled !== 1 && user.mfa_enabled !== true) {
+        return res.status(400).json({ message: 'MFA is not enabled' });
+      }
+      
+      // Verify password
+      if (!User.verifyPassword(user, req.body.password)) {
+        return res.status(401).json({ message: 'Invalid password' });
+      }
+      
+      const backupCodes = User.generateBackupCodes(req.user.id);
+      
+      // Also return the status
+      const status = User.getBackupCodes(req.user.id);
+      res.json({
+        message: 'Backup codes regenerated successfully',
+        backupCodes: backupCodes,
+        status: status
+      });
+    } catch (error) {
+      console.error('Error regenerating backup codes:', error);
+      res.status(500).json({ message: 'Error regenerating backup codes' });
     }
   }
 ]);

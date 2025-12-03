@@ -304,6 +304,8 @@ export const authAPI = {
     authApi.post('/api/auth/register', { username, email, password }),
   login: (username, password) =>
     authApi.post('/api/auth/login', { username, password }),
+  verifyMFALogin: (mfaToken, code) =>
+    authApi.post('/api/auth/verify-mfa', { mfaToken, code }),
   refresh: (refreshToken) =>
     authApi.post('/api/auth/refresh', { refreshToken }),
   suspendedUserAction: (userId, action, password) =>
@@ -362,6 +364,13 @@ export const userAPI = {
     api.put('/api/user/notes-cipher-key', { cipherKey, oldCipherKey }),
   exportData: () => api.get('/api/user/export', { responseType: 'blob' }),
   deleteAccount: (confirmUsername) => api.delete('/api/user/account', { data: { confirmUsername } }),
+  getMFAStatus: () => api.get('/api/user/mfa/status'),
+  setupMFA: () => api.post('/api/user/mfa/setup'),
+  verifyMFASetup: (code) => api.post('/api/user/mfa/verify-setup', { code }),
+  enableMFA: (code) => api.post('/api/user/mfa/enable', { code }),
+  disableMFA: (password) => api.post('/api/user/mfa/disable', { password }),
+  getBackupCodesStatus: () => api.get('/api/user/mfa/backup-codes'),
+  regenerateBackupCodes: (password) => api.post('/api/user/mfa/regenerate-backup-codes', { password }),
 };
 
 export const passwordResetAPI = {

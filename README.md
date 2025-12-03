@@ -5,6 +5,7 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 ## Features
 
 - **User Authentication**: Secure JWT-based authentication system with refresh tokens
+- **Multi-Factor Authentication (MFA)**: TOTP-based authenticator app support with QR code setup and backup codes
 - **Admin Dashboard**: Super user account system with comprehensive user management
 - **User Suspension System**: Suspend/unsuspend users with request workflow and email notifications
 - **Bookmark Management**: Add, edit, delete, and organize bookmarks
@@ -36,6 +37,7 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Frontend**: React with Vite
 - **Database**: SQLite with better-sqlite3
 - **Authentication**: JWT (jsonwebtoken) with refresh tokens
+- **MFA**: TOTP (speakeasy) with QR code generation (qrcode)
 - **Process Manager**: PM2
 - **Web Server**: Nginx (reverse proxy and static file serving)
 - **Styling**: Tailwind CSS

@@ -8,6 +8,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Multi-Factor Authentication (MFA)**: TOTP-based authenticator app support for enhanced account security
+  - Enable/disable MFA in User Settings → Security tab
+  - QR code generation for easy setup with authenticator apps (Google Authenticator, Authy, etc.)
+  - Manual secret key entry option for QR code scanning issues
+  - 6-digit verification code entry with individual input boxes
+  - Auto-submit when all 6 digits are entered
+  - Paste support for 6-digit codes (auto-populates all fields)
+  - Backup codes system (10 codes, 6 digits each) for account recovery
+  - Backup codes displayed once after MFA setup or regeneration
+  - Download backup codes as text file
+  - Backup codes status display showing remaining count
+  - MFA required during login when enabled
+  - Password required to disable MFA or regenerate backup codes
+  - Encrypted MFA secret storage in database
+  - Hashed backup codes storage (one-time use)
+  - Database migration adds `mfa_enabled`, `mfa_secret`, and `mfa_backup_codes` columns
+  - Backend endpoints for MFA setup, verification, enable/disable, and backup code management
+  - Frontend Security tab in User Settings with complete MFA management UI
+  - Updated login flow to handle MFA verification step
+  - Modern 6-box input design matching authenticator app UX patterns
 - **Favorites Feature**: Star-based favoriting system for bookmarks and notes
   - Add star icon to bookmark and note cards for favoriting/unfavoriting
   - Star icon stays illuminated (filled yellow) when favorited

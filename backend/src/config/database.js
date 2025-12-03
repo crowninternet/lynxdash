@@ -235,6 +235,18 @@ try {
   }
 }
 
+// Run MFA migration if columns don't exist
+try {
+  const mfaMigrationPath = join(__dirname, '../../migrations/add_mfa.sql');
+  const mfaMigrationSQL = readFileSync(mfaMigrationPath, 'utf8');
+  db.exec(mfaMigrationSQL);
+} catch (error) {
+  // Columns might already exist, ignore error
+  if (!error.message.includes('duplicate column') && !error.message.includes('already exists')) {
+    console.warn('MFA migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

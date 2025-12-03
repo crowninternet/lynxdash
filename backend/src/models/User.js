@@ -1,5 +1,6 @@
 import db from '../config/database.js';
 import bcrypt from 'bcryptjs';
+import speakeasy from 'speakeasy';
 import Category from './Category.js';
 import Bookmark from './Bookmark.js';
 import { encrypt, decrypt } from '../utils/encryption.js';
@@ -103,17 +104,17 @@ class User {
   }
 
   static findById(id) {
-    const stmt = db.prepare('SELECT id, username, email, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, created_at FROM users WHERE id = ?');
+    const stmt = db.prepare('SELECT id, username, email, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, created_at FROM users WHERE id = ?');
     return stmt.get(id);
   }
 
   static findByUsername(username) {
-    const stmt = db.prepare('SELECT * FROM users WHERE username = ?');
+    const stmt = db.prepare('SELECT id, username, email, password_hash, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, created_at FROM users WHERE username = ?');
     return stmt.get(username);
   }
 
   static findByEmail(email) {
-    const stmt = db.prepare('SELECT * FROM users WHERE email = ?');
+    const stmt = db.prepare('SELECT id, username, email, password_hash, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, created_at FROM users WHERE email = ?');
     return stmt.get(email);
   }
 
@@ -347,6 +348,181 @@ class User {
       throw new Error('Failed to decrypt cipher key');
     }
     return decrypted;
+  }
+
+  // MFA Methods
+  static getMFAStatus(userId) {
+    const user = this.findById(userId);
+    if (!user) {
+      return null;
+    }
+    return {
+      enabled: user.mfa_enabled === 1 || user.mfa_enabled === true,
+      hasSecret: !!user.mfa_secret
+    };
+  }
+
+  static generateMFASecret(userId, username) {
+    const secret = speakeasy.generateSecret({
+      name: `Dashy (${username})`,
+      issuer: 'Dashy'
+    });
+    
+    // Store the secret temporarily (encrypted) - will be enabled after verification
+    const encryptedSecret = encrypt(secret.base32);
+    const stmt = db.prepare('UPDATE users SET mfa_secret = ? WHERE id = ?');
+    stmt.run(encryptedSecret, userId);
+    
+    return {
+      secret: secret.base32,
+      qrCodeUrl: secret.otpauth_url
+    };
+  }
+
+  static verifyMFASetup(userId, code) {
+    const user = this.findById(userId);
+    if (!user || !user.mfa_secret) {
+      return { valid: false, message: 'MFA secret not found' };
+    }
+    
+    const decryptedSecret = decrypt(user.mfa_secret);
+    if (!decryptedSecret) {
+      return { valid: false, message: 'Failed to decrypt MFA secret' };
+    }
+    
+    const verified = speakeasy.totp.verify({
+      secret: decryptedSecret,
+      encoding: 'base32',
+      token: code,
+      window: 2 // Allow 2 time steps (60 seconds) of tolerance
+    });
+    
+    return {
+      valid: verified,
+      message: verified ? 'MFA code verified' : 'Invalid MFA code'
+    };
+  }
+
+  static enableMFA(userId, secret) {
+    // Generate backup codes
+    const backupCodes = this.generateBackupCodes(userId);
+    
+    // Encrypt and store the secret
+    const encryptedSecret = encrypt(secret);
+    const stmt = db.prepare('UPDATE users SET mfa_enabled = 1, mfa_secret = ? WHERE id = ?');
+    stmt.run(encryptedSecret, userId);
+    
+    return backupCodes;
+  }
+
+  static disableMFA(userId) {
+    const stmt = db.prepare('UPDATE users SET mfa_enabled = 0, mfa_secret = NULL, mfa_backup_codes = NULL WHERE id = ?');
+    stmt.run(userId);
+    return true;
+  }
+
+  static verifyMFACode(userId, code) {
+    const user = this.findById(userId);
+    if (!user || !user.mfa_enabled || user.mfa_enabled === 0) {
+      return { valid: false, message: 'MFA is not enabled' };
+    }
+    
+    if (!user.mfa_secret) {
+      return { valid: false, message: 'MFA secret not found' };
+    }
+    
+    const decryptedSecret = decrypt(user.mfa_secret);
+    if (!decryptedSecret) {
+      return { valid: false, message: 'Failed to decrypt MFA secret' };
+    }
+    
+    const verified = speakeasy.totp.verify({
+      secret: decryptedSecret,
+      encoding: 'base32',
+      token: code,
+      window: 2 // Allow 2 time steps (60 seconds) of tolerance
+    });
+    
+    return {
+      valid: verified,
+      message: verified ? 'MFA code verified' : 'Invalid MFA code'
+    };
+  }
+
+  static generateBackupCodes(userId) {
+    const codes = [];
+    for (let i = 0; i < 10; i++) {
+      // Generate 6-digit backup codes
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      codes.push(code);
+    }
+    
+    // Hash each backup code using bcrypt
+    const hashedCodes = codes.map(code => bcrypt.hashSync(code, 10));
+    
+    // Store hashed codes as JSON array
+    const stmt = db.prepare('UPDATE users SET mfa_backup_codes = ? WHERE id = ?');
+    stmt.run(JSON.stringify(hashedCodes), userId);
+    
+    // Return plain codes (only shown once)
+    return codes;
+  }
+
+  static verifyBackupCode(userId, code) {
+    const user = this.findById(userId);
+    if (!user || !user.mfa_enabled || user.mfa_enabled === 0) {
+      return { valid: false, message: 'MFA is not enabled' };
+    }
+    
+    if (!user.mfa_backup_codes) {
+      return { valid: false, message: 'No backup codes found' };
+    }
+    
+    try {
+      const hashedCodes = JSON.parse(user.mfa_backup_codes);
+      
+      // Find and remove the matching code
+      let foundIndex = -1;
+      for (let i = 0; i < hashedCodes.length; i++) {
+        if (bcrypt.compareSync(code, hashedCodes[i])) {
+          foundIndex = i;
+          break;
+        }
+      }
+      
+      if (foundIndex === -1) {
+        return { valid: false, message: 'Invalid backup code' };
+      }
+      
+      // Remove the used code
+      hashedCodes.splice(foundIndex, 1);
+      
+      // Update database with remaining codes
+      const stmt = db.prepare('UPDATE users SET mfa_backup_codes = ? WHERE id = ?');
+      stmt.run(JSON.stringify(hashedCodes), userId);
+      
+      return { valid: true, message: 'Backup code verified and consumed' };
+    } catch (error) {
+      console.error('Error verifying backup code:', error);
+      return { valid: false, message: 'Error verifying backup code' };
+    }
+  }
+
+  static getBackupCodes(userId) {
+    const user = this.findById(userId);
+    if (!user || !user.mfa_backup_codes) {
+      return null;
+    }
+    
+    try {
+      const hashedCodes = JSON.parse(user.mfa_backup_codes);
+      return {
+        count: hashedCodes.length,
+        hasCodes: hashedCodes.length > 0
+      };
+    } catch (error) {
+      return null;
+    }
   }
 }
 
