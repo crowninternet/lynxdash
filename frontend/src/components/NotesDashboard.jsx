@@ -54,18 +54,35 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   }, [user]);
 
   // Store stable timestamp for background image to prevent reload on re-render
+  // Use sessionStorage to cache timestamp across Dashboard/NotesDashboard switches
   useEffect(() => {
-    if (currentUser?.background_image && !currentUser?.background_image_updated_at) {
-      // Only set timestamp ref once if background_image_updated_at is not available
-      if (!backgroundImageTimestampRef.current) {
-        backgroundImageTimestampRef.current = Date.now();
+    if (currentUser?.background_image) {
+      if (currentUser?.background_image_updated_at) {
+        // Use the provided timestamp and cache it for cross-component persistence
+        backgroundImageTimestampRef.current = currentUser.background_image_updated_at;
+        sessionStorage.setItem('bgImageTimestamp', currentUser.background_image_updated_at.toString());
+        sessionStorage.setItem('bgImagePath', currentUser.background_image);
+      } else {
+        // Check sessionStorage for cached timestamp (from previous component mount)
+        const cachedTimestamp = sessionStorage.getItem('bgImageTimestamp');
+        const cachedPath = sessionStorage.getItem('bgImagePath');
+        
+        // Only use cached timestamp if the image path matches
+        if (cachedTimestamp && cachedPath === currentUser.background_image) {
+          backgroundImageTimestampRef.current = parseInt(cachedTimestamp);
+        } else if (!backgroundImageTimestampRef.current) {
+          // Set new timestamp and cache it
+          const timestamp = Date.now();
+          backgroundImageTimestampRef.current = timestamp;
+          sessionStorage.setItem('bgImageTimestamp', timestamp.toString());
+          sessionStorage.setItem('bgImagePath', currentUser.background_image);
+        }
       }
-    } else if (currentUser?.background_image_updated_at) {
-      // Use the provided timestamp
-      backgroundImageTimestampRef.current = currentUser.background_image_updated_at;
     } else {
       // Reset ref when no background image
       backgroundImageTimestampRef.current = null;
+      sessionStorage.removeItem('bgImageTimestamp');
+      sessionStorage.removeItem('bgImagePath');
     }
   }, [currentUser?.background_image, currentUser?.background_image_updated_at]);
 
@@ -108,10 +125,21 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   const handleUserUpdate = (updatedUser) => {
     // Merge with existing user state to preserve all fields
     // Add timestamp to force image refresh when background_image changes
+    // Bust cache when background image changes
+    const newTimestamp = Date.now();
+    const imageChanged = updatedUser.background_image && 
+                         updatedUser.background_image !== currentUser?.background_image;
+    
+    if (imageChanged) {
+      // Clear cache when image changes to force reload
+      sessionStorage.removeItem('bgImageTimestamp');
+      sessionStorage.removeItem('bgImagePath');
+    }
+    
     const updatedUserWithTimestamp = {
       ...currentUser,
       ...updatedUser,
-      background_image_updated_at: Date.now()
+      background_image_updated_at: imageChanged ? newTimestamp : (updatedUser.background_image_updated_at || newTimestamp)
     };
     setCurrentUser(updatedUserWithTimestamp);
     if (onUserUpdate) {

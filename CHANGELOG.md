@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Favorites Feature**: Star-based favoriting system for bookmarks and notes
+  - Add star icon to bookmark and note cards for favoriting/unfavoriting
+  - Star icon stays illuminated (filled yellow) when favorited
+  - Favorites category appears only when favorited items exist
+  - Favorites category shows all favorited items across all categories
+  - Database migration adds `is_favorite` field to bookmarks and notes tables
+  - API endpoints support toggling favorite status
+  - Removed date/time display from note cards for cleaner UI
+
 ### Changed
 - **Background Image Positioning**: Changed background image position from `center center` to `top left` and attachment from `fixed` to `scroll`
   - Background images now anchor to the top-left of the dashboard content pane instead of the browser window
