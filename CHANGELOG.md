@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Better fallback handling for localhost connections
 
 ### Added
+- **Shared Note Read Notifications**: Email notifications when shared notes are read
+  - Automatic email notification sent to sender when recipient opens shared note for the first time
+  - Notification includes note title, recipient email address, and read timestamp
+  - Prevents duplicate notifications with read tracking system
+  - Read tracking fields (`read_at`, `read_notification_sent`) added to shared_notes table
+  - Comprehensive logging for debugging notification flow
+  - Asynchronous email sending to avoid blocking note access
 - **Notes Search Feature**: Comprehensive search functionality for notes
   - Search input field in Notes Dashboard header (desktop and mobile)
   - Searches across note titles, descriptions, and decrypted content
