@@ -30,12 +30,14 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
   // Use state instead of ref so it triggers re-renders and useMemo updates
+  // Track if we should use cache-busting timestamp (only when image was recently updated)
   const [backgroundImageTimestamp, setBackgroundImageTimestamp] = useState(() => {
     // Initialize from sessionStorage synchronously on mount
-    if (typeof window !== 'undefined') {
-      const cachedTimestamp = sessionStorage.getItem('bgImageTimestamp');
+    if (typeof window !== 'undefined' && user?.background_image) {
       const cachedPath = sessionStorage.getItem('bgImagePath');
-      if (cachedTimestamp && user?.background_image && cachedPath === user.background_image) {
+      const cachedTimestamp = sessionStorage.getItem('bgImageTimestamp');
+      // Only use cached timestamp if path matches and timestamp exists (image was recently updated)
+      if (cachedPath === user.background_image && cachedTimestamp) {
         return parseInt(cachedTimestamp);
       }
     }
@@ -63,29 +65,26 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     }
   }, [user]); // Run when user prop changes
 
-  // Store stable timestamp for background image to prevent reload on re-render
-  // Use sessionStorage to cache timestamp across Dashboard/NotesDashboard switches
+  // Store background image path in sessionStorage to track when image changes
+  // Only use timestamp for cache busting when image was recently updated
   useEffect(() => {
     if (currentUser?.background_image) {
+      const cachedPath = sessionStorage.getItem('bgImagePath');
+      
       if (currentUser?.background_image_updated_at) {
-        // Use the provided timestamp and cache it for cross-component persistence
+        // Image was recently updated - cache the timestamp and path
         setBackgroundImageTimestamp(currentUser.background_image_updated_at);
         sessionStorage.setItem('bgImageTimestamp', currentUser.background_image_updated_at.toString());
         sessionStorage.setItem('bgImagePath', currentUser.background_image);
       } else {
-        // Check sessionStorage for cached timestamp (from previous component mount)
-        const cachedTimestamp = sessionStorage.getItem('bgImageTimestamp');
-        const cachedPath = sessionStorage.getItem('bgImagePath');
-        
-        // Only use cached timestamp if the image path matches
-        if (cachedTimestamp && cachedPath === currentUser.background_image) {
-          setBackgroundImageTimestamp(parseInt(cachedTimestamp));
-        } else if (!backgroundImageTimestamp) {
-          // Set new timestamp and cache it
-          const timestamp = Date.now();
-          setBackgroundImageTimestamp(timestamp);
-          sessionStorage.setItem('bgImageTimestamp', timestamp.toString());
+        // No update timestamp - check if this is the same image from cache
+        if (cachedPath === currentUser.background_image) {
+          // Same image - clear timestamp state so we use path without timestamp
+          setBackgroundImageTimestamp(null);
+        } else {
+          // Different image or first load - cache the path but don't set timestamp
           sessionStorage.setItem('bgImagePath', currentUser.background_image);
+          setBackgroundImageTimestamp(null);
         }
       }
     } else {
@@ -94,7 +93,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       sessionStorage.removeItem('bgImageTimestamp');
       sessionStorage.removeItem('bgImagePath');
     }
-  }, [currentUser?.background_image, currentUser?.background_image_updated_at, backgroundImageTimestamp]);
+  }, [currentUser?.background_image, currentUser?.background_image_updated_at]);
 
   // Update overlay height to match content height
   useEffect(() => {
@@ -592,12 +591,22 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               if (path.includes(' ') || path.includes('\n') || path.includes('\r')) {
                 return undefined;
               }
-              // Use relative path with cache-busting timestamp
-              // Use stable timestamp from state (cached in sessionStorage) to prevent reload on dashboard switch
-              const timestamp = currentUser?.background_image_updated_at || backgroundImageTimestamp || Date.now();
-              const separator = path.includes('?') ? '&' : '?';
-              const imageUrl = `${path}${separator}_t=${timestamp}`;
-              return `url(${imageUrl})`;
+              // Use relative path - only append timestamp if image was recently updated
+              // For cached images (when switching dashboards), use path without timestamp to leverage browser cache
+              if (currentUser?.background_image_updated_at) {
+                // Image was recently updated, use timestamp for cache busting
+                const timestamp = currentUser.background_image_updated_at;
+                const separator = path.includes('?') ? '&' : '?';
+                const imageUrl = `${path}${separator}_t=${timestamp}`;
+                return `url(${imageUrl})`;
+              } else if (backgroundImageTimestamp) {
+                // Using cached timestamp - don't append to URL to allow browser cache
+                // The browser will use its cache since the URL is identical
+                return `url(${path})`;
+              } else {
+                // Fallback: use path without timestamp
+                return `url(${path})`;
+              }
             };
 
             return {
