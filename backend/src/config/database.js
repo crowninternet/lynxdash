@@ -175,6 +175,54 @@ try {
   }
 }
 
+// Run shared notes migration if table doesn't exist
+try {
+  const sharedNotesMigrationPath = join(__dirname, '../../migrations/add_shared_notes.sql');
+  const sharedNotesMigrationSQL = readFileSync(sharedNotesMigrationPath, 'utf8');
+  db.exec(sharedNotesMigrationSQL);
+} catch (error) {
+  // Table might already exist, ignore error
+  if (!error.message.includes('already exists')) {
+    console.warn('Shared notes migration warning:', error.message);
+  }
+}
+
+// Run user first/last name migration if columns don't exist
+try {
+  const userFirstLastMigrationPath = join(__dirname, '../../migrations/add_user_first_last_name.sql');
+  const userFirstLastMigrationSQL = readFileSync(userFirstLastMigrationPath, 'utf8');
+  db.exec(userFirstLastMigrationSQL);
+} catch (error) {
+  // Columns might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('User first/last name migration warning:', error.message);
+  }
+}
+
+// Run pending email migration if column doesn't exist
+try {
+  const pendingEmailMigrationPath = join(__dirname, '../../migrations/add_pending_email.sql');
+  const pendingEmailMigrationSQL = readFileSync(pendingEmailMigrationPath, 'utf8');
+  db.exec(pendingEmailMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Pending email migration warning:', error.message);
+  }
+}
+
+// Run shared note read tracking migration if columns don't exist
+try {
+  const sharedNoteReadTrackingPath = join(__dirname, '../../migrations/add_shared_note_read_tracking.sql');
+  const sharedNoteReadTrackingSQL = readFileSync(sharedNoteReadTrackingPath, 'utf8');
+  db.exec(sharedNoteReadTrackingSQL);
+} catch (error) {
+  // Columns might already exist, ignore error
+  if (!error.message.includes('duplicate column') && !error.message.includes('already exists')) {
+    console.warn('Shared note read tracking migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;
