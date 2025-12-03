@@ -1,11 +1,13 @@
 import db from '../config/database.js';
 
 class Bookmark {
-  static findAllByUserId(userId, categoryId = null) {
+  static findAllByUserId(userId, categoryId = null, favoritesOnly = false) {
     let query = 'SELECT * FROM bookmarks WHERE user_id = ?';
     const params = [userId];
 
-    if (categoryId !== null) {
+    if (favoritesOnly) {
+      query += ' AND is_favorite = 1';
+    } else if (categoryId !== null) {
       query += ' AND category_id = ?';
       params.push(categoryId);
     }
@@ -47,7 +49,7 @@ class Bookmark {
   }
 
   static update(id, userId, updates) {
-    const allowedFields = ['title', 'url', 'icon_url', 'description', 'category_id', 'order_index'];
+    const allowedFields = ['title', 'url', 'icon_url', 'description', 'category_id', 'order_index', 'is_favorite'];
     const fields = [];
     const values = [];
 

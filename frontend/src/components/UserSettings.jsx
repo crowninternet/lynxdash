@@ -5,6 +5,8 @@ import LoadingOverlay from './LoadingOverlay';
 function UserSettings({ user, onClose, onUpdate }) {
   const [activeTab, setActiveTab] = useState('profile');
   const [formData, setFormData] = useState({
+    first_name: user?.first_name || '',
+    last_name: user?.last_name || '',
     username: user?.username || '',
     email: user?.email || '',
     dark_mode: !!(user?.dark_mode === 1 || user?.dark_mode === true),
@@ -33,6 +35,9 @@ function UserSettings({ user, onClose, onUpdate }) {
   });
   const [hasCipherKey, setHasCipherKey] = useState(false);
   const [loadingCipherKeyStatus, setLoadingCipherKeyStatus] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteConfirmUsername, setDeleteConfirmUsername] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const loadProfile = async () => {
     try {
@@ -42,6 +47,8 @@ function UserSettings({ user, onClose, onUpdate }) {
       const darkModeValue = response.data.dark_mode === 1 || response.data.dark_mode === true;
       console.log('Converted dark_mode:', darkModeValue);
       setFormData({
+        first_name: response.data.first_name || '',
+        last_name: response.data.last_name || '',
         username: response.data.username,
         email: response.data.email,
         dark_mode: darkModeValue,
@@ -315,18 +322,29 @@ function UserSettings({ user, onClose, onUpdate }) {
         }
       }
       
-      // Update other profile fields (username, email, opacity, zip_code)
+      // Update other profile fields (first_name, last_name, email, opacity, zip_code)
+      // Username cannot be changed - remove it from updateData
       const updateData = {
-        username: formData.username,
-        email: formData.email,
+        first_name: formData.first_name || null,
+        last_name: formData.last_name || null,
+        email: formData.email, // This will trigger verification if changed
         background_opacity: formData.background_opacity,
         zip_code: formData.zip_code
       };
       
       const response = await userAPI.updateProfile(updateData);
-      setSuccess(selectedFile ? 'Profile and background image updated successfully' : 'Profile updated successfully');
       
-      if (onUpdate) {
+      // Check if email verification is required
+      if (response.data.requiresVerification) {
+        setSuccess('Email change requested. Please check your email for verification code.');
+        // Show verification modal or redirect to verification page
+        // For now, we'll just show the success message
+        // You may want to integrate with EmailVerification component
+      } else {
+        setSuccess(selectedFile ? 'Profile and background image updated successfully' : 'Profile updated successfully');
+      }
+      
+      if (onUpdate && !response.data.requiresVerification) {
         onUpdate(response.data);
       }
     } catch (err) {
@@ -437,6 +455,75 @@ function UserSettings({ user, onClose, onUpdate }) {
     }
   };
 
+  const handleExportData = async () => {
+    setError('');
+    setSuccess('');
+    setExporting(true);
+
+    try {
+      const response = await userAPI.exportData();
+      const blob = new Blob([response.data], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lynx-export-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setSuccess('Data exported successfully');
+    } catch (err) {
+      console.error('Export error:', err);
+      const errorMessage = err.response?.data?.message || 'Failed to export data';
+      setError(errorMessage);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!showDeleteConfirm) {
+      setShowDeleteConfirm(true);
+      return;
+    }
+
+    if (deleteConfirmUsername !== formData.username) {
+      setError('Username confirmation does not match');
+      return;
+    }
+
+    setError('');
+    setSaving(true);
+
+    try {
+      await userAPI.deleteAccount(deleteConfirmUsername);
+      setSuccess('Account deleted successfully. You will be logged out.');
+      // Close modal and trigger logout after a short delay
+      setTimeout(() => {
+        if (onClose) onClose();
+        // Trigger logout by clearing localStorage and redirecting
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+        window.location.href = '/login';
+      }, 2000);
+    } catch (err) {
+      console.error('Delete account error:', err);
+      const errorMessage = err.response?.data?.message || 'Failed to delete account';
+      const errorDetails = err.response?.data?.errors;
+      if (errorDetails && Array.isArray(errorDetails)) {
+        const detailsText = errorDetails.map(e => typeof e === 'string' ? e : e.msg || e.message || JSON.stringify(e)).join(', ');
+        setError(detailsText || errorMessage);
+      } else {
+        setError(errorMessage);
+      }
+      setShowDeleteConfirm(false);
+      setDeleteConfirmUsername('');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <>
       {saving && <LoadingOverlay message="Saving changes..." />}
@@ -500,6 +587,22 @@ function UserSettings({ user, onClose, onUpdate }) {
           >
             Notes Cipher Key
           </button>
+          <button
+            onClick={() => {
+              setActiveTab('account');
+              setError('');
+              setSuccess('');
+              setShowDeleteConfirm(false);
+              setDeleteConfirmUsername('');
+            }}
+            className={`flex-1 px-6 py-3 text-sm font-medium transition-colors ${
+              activeTab === 'account'
+                ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+            }`}
+          >
+            Account
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
@@ -517,6 +620,39 @@ function UserSettings({ user, onClose, onUpdate }) {
 
           {activeTab === 'profile' && (
             <form onSubmit={handleProfileSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="first_name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    First Name
+                  </label>
+                  <input
+                    type="text"
+                    id="first_name"
+                    name="first_name"
+                    value={formData.first_name}
+                    onChange={handleProfileChange}
+                    maxLength={100}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    placeholder="Optional"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="last_name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Last Name
+                  </label>
+                  <input
+                    type="text"
+                    id="last_name"
+                    name="last_name"
+                    value={formData.last_name}
+                    onChange={handleProfileChange}
+                    maxLength={100}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    placeholder="Optional"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label htmlFor="username" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   Username
@@ -526,12 +662,14 @@ function UserSettings({ user, onClose, onUpdate }) {
                   id="username"
                   name="username"
                   value={formData.username}
-                  onChange={handleProfileChange}
-                  required
-                  pattern="[a-zA-Z0-9_]+"
-                  title="Only letters, numbers, and underscores allowed"
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                  readOnly
+                  disabled
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+                  title="Username cannot be changed after account creation"
                 />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Username cannot be changed after account creation
+                </p>
               </div>
 
               <div>
@@ -933,6 +1071,96 @@ function UserSettings({ user, onClose, onUpdate }) {
                 </button>
               </div>
             </form>
+          )}
+
+          {activeTab === 'account' && (
+            <div className="space-y-6">
+              {/* Export Data Section */}
+              <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-700/50">
+                <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-2">
+                  Export Your Data
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                  Download all your data including bookmarks, notes, categories, and profile information in JSON format. 
+                  Encrypted notes will be decrypted if you have a cipher key set.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleExportData}
+                  disabled={exporting}
+                  className="px-4 py-2 bg-green-600 dark:bg-green-700 text-white rounded-lg hover:bg-green-700 dark:hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {exporting ? 'Exporting...' : 'Export My Data'}
+                </button>
+              </div>
+
+              {/* Delete Account Section */}
+              <div className="p-4 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-900/20">
+                <h3 className="text-lg font-semibold text-red-800 dark:text-red-200 mb-2">
+                  Delete Account
+                </h3>
+                <p className="text-sm text-red-700 dark:text-red-300 mb-4">
+                  Permanently delete your account and all associated data. This action cannot be undone. 
+                  All your bookmarks, notes, categories, and shared notes will be permanently deleted.
+                </p>
+                
+                {!showDeleteConfirm ? (
+                  <button
+                    type="button"
+                    onClick={handleDeleteAccount}
+                    className="px-4 py-2 bg-red-600 dark:bg-red-700 text-white rounded-lg hover:bg-red-700 dark:hover:bg-red-600 transition-colors"
+                  >
+                    Delete My Account
+                  </button>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="p-3 bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700 rounded">
+                      <p className="text-sm font-medium text-red-800 dark:text-red-200 mb-2">
+                        ⚠️ Warning: This action cannot be undone!
+                      </p>
+                      <p className="text-xs text-red-700 dark:text-red-300">
+                        Please type your username <strong>{formData.username}</strong> to confirm account deletion.
+                      </p>
+                    </div>
+                    <div>
+                      <label htmlFor="deleteConfirmUsername" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        Confirm Username
+                      </label>
+                      <input
+                        type="text"
+                        id="deleteConfirmUsername"
+                        value={deleteConfirmUsername}
+                        onChange={(e) => setDeleteConfirmUsername(e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                        placeholder="Enter your username"
+                      />
+                    </div>
+                    <div className="flex space-x-2">
+                      <button
+                        type="button"
+                        onClick={handleDeleteAccount}
+                        disabled={deleteConfirmUsername !== formData.username || saving}
+                        className="px-4 py-2 bg-red-600 dark:bg-red-700 text-white rounded-lg hover:bg-red-700 dark:hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        {saving ? 'Deleting...' : 'Confirm Deletion'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowDeleteConfirm(false);
+                          setDeleteConfirmUsername('');
+                          setError('');
+                        }}
+                        disabled={saving}
+                        className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
 
         </div>

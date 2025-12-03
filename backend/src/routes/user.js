@@ -5,9 +5,16 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import db from '../config/database.js';
 import User from '../models/User.js';
 import Note from '../models/Note.js';
+import Bookmark from '../models/Bookmark.js';
+import Category from '../models/Category.js';
+import NoteCategory from '../models/NoteCategory.js';
+import SharedNote from '../models/SharedNote.js';
+import { decryptNote } from '../utils/encryption.js';
 import { authenticateToken } from '../middleware/auth.js';
+import emailService from '../services/email.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -91,6 +98,8 @@ router.post('/upload-background-image', upload.single('background_image'), async
       id: updatedUser.id,
       username: updatedUser.username,
       email: updatedUser.email,
+      first_name: updatedUser.first_name || null,
+      last_name: updatedUser.last_name || null,
       dark_mode: updatedUser.dark_mode || 0,
       background_image: updatedUser.background_image || null,
       background_opacity: updatedUser.background_opacity || 10,
@@ -118,6 +127,8 @@ router.get('/profile', async (req, res) => {
       id: user.id,
       username: user.username,
       email: user.email,
+      first_name: user.first_name || null,
+      last_name: user.last_name || null,
       dark_mode: user.dark_mode || 0,
       background_image: user.background_image || null,
       background_opacity: user.background_opacity || 10,
@@ -133,18 +144,22 @@ router.get('/profile', async (req, res) => {
 
 // Update user profile
 router.put('/profile', [
-  body('username')
-    .optional()
-    .trim()
-    .isLength({ min: 3, max: 30 })
-    .withMessage('Username must be between 3 and 30 characters')
-    .matches(/^[a-zA-Z0-9_]+$/)
-    .withMessage('Username can only contain letters, numbers, and underscores'),
+  // Username cannot be changed - removed validation
   body('email')
     .optional()
     .isEmail()
     .normalizeEmail()
     .withMessage('Must be a valid email'),
+  body('first_name')
+    .optional()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('First name must be 100 characters or less'),
+  body('last_name')
+    .optional()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Last name must be 100 characters or less'),
   body('dark_mode')
     .optional()
     .isBoolean()
@@ -157,19 +172,69 @@ router.put('/profile', [
     }
 
     try {
+      const user = User.findById(req.user.id);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
       const updates = {};
-      if (req.body.username !== undefined) updates.username = req.body.username;
-      if (req.body.email !== undefined) updates.email = req.body.email;
+      // Username cannot be changed - removed from updates
+      
+      // Handle email change - requires verification
+      if (req.body.email !== undefined && req.body.email !== user.email) {
+        const newEmail = req.body.email;
+        
+        // Check if email already exists
+        const existingUser = User.findByEmail(newEmail);
+        if (existingUser && existingUser.id !== req.user.id) {
+          return res.status(400).json({ message: 'Email already exists' });
+        }
+        
+        // Generate verification code for email change
+        const verificationCode = User.generateVerificationCode();
+        const expiresAt = new Date();
+        expiresAt.setMinutes(expiresAt.getMinutes() + 10);
+        
+        // Store pending email and verification code
+        const stmt = db.prepare(`
+          UPDATE users 
+          SET pending_email = ?,
+              verification_code = ?, 
+              verification_expires_at = ?,
+              is_verified = 0
+          WHERE id = ?
+        `);
+        stmt.run(newEmail, verificationCode, expiresAt.toISOString(), req.user.id);
+        
+        // Send verification email to new address
+        try {
+          await emailService.sendVerificationEmail(newEmail, user.username, verificationCode);
+          
+          return res.status(200).json({ 
+            message: 'Email change requested. Please check your new email for verification code.',
+            requiresVerification: true,
+            email: newEmail
+          });
+        } catch (emailError) {
+          console.error('Error sending verification email:', emailError);
+          // Revert the pending email change
+          db.prepare('UPDATE users SET pending_email = NULL, verification_code = NULL, verification_expires_at = NULL, is_verified = ? WHERE id = ?').run(user.is_verified ? 1 : 0, req.user.id);
+          return res.status(500).json({ 
+            message: 'Error sending verification email. Please try again later.' 
+          });
+        }
+      }
+      
+      // If email is the same or not provided, proceed with other updates
+      if (req.body.first_name !== undefined) updates.first_name = req.body.first_name || null;
+      if (req.body.last_name !== undefined) updates.last_name = req.body.last_name || null;
       if (req.body.dark_mode !== undefined) updates.dark_mode = req.body.dark_mode ? 1 : 0;
-      // Don't allow background_image to be updated via this endpoint - use upload endpoint instead
-      // if (req.body.background_image !== undefined) updates.background_image = req.body.background_image || null;
       if (req.body.background_opacity !== undefined) updates.background_opacity = req.body.background_opacity;
       if (req.body.zip_code !== undefined) updates.zip_code = req.body.zip_code;
       
       // Handle background_image removal (set to null)
       if (req.body.remove_background_image === true) {
-        const user = User.findById(req.user.id);
-        if (user && user.background_image) {
+        if (user.background_image) {
           const oldImagePath = join(uploadsDir, path.basename(user.background_image));
           if (fs.existsSync(oldImagePath)) {
             try {
@@ -182,27 +247,13 @@ router.put('/profile', [
         updates.background_image = null;
       }
 
-      // Check if username already exists (if changing username)
-      if (updates.username) {
-        const existingUser = User.findByUsername(updates.username);
-        if (existingUser && existingUser.id !== req.user.id) {
-          return res.status(400).json({ message: 'Username already exists' });
-        }
-      }
-
-      // Check if email already exists (if changing email)
-      if (updates.email) {
-        const existingUser = User.findByEmail(updates.email);
-        if (existingUser && existingUser.id !== req.user.id) {
-          return res.status(400).json({ message: 'Email already exists' });
-        }
-      }
-
       const updatedUser = User.update(req.user.id, updates);
       res.json({
         id: updatedUser.id,
         username: updatedUser.username,
         email: updatedUser.email,
+        first_name: updatedUser.first_name || null,
+        last_name: updatedUser.last_name || null,
         dark_mode: updatedUser.dark_mode || 0,
         background_image: updatedUser.background_image || null,
         background_opacity: updatedUser.background_opacity || 10,
@@ -355,6 +406,174 @@ router.get('/notes-cipher-key', async (req, res) => {
     res.status(500).json({ message: 'Error checking cipher key' });
   }
 });
+
+// Export all user data
+router.get('/export', async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const user = User.findById(userId);
+    
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Fetch all user data
+    const bookmarks = Bookmark.findAllByUserId(userId);
+    const notes = Note.findAllByUserId(userId);
+    const categories = Category.findAllByUserId(userId);
+    const noteCategories = NoteCategory.findAllByUserId(userId);
+    const sharedNotes = SharedNote.findAllByUserId(userId);
+
+    // Get user's master cipher key for decrypting notes
+    const masterKey = Note.getUserMasterKey(userId);
+    
+    // Decrypt notes if cipher key exists
+    const decryptedNotes = notes.map(note => {
+      const noteData = {
+        id: note.id,
+        category_id: note.category_id,
+        title: note.title,
+        description: note.description,
+        icon_url: note.icon_url,
+        order_index: note.order_index,
+        created_at: note.created_at,
+        updated_at: note.updated_at,
+        content: null // Will be set if decryption succeeds
+      };
+
+      // Try to decrypt if master key exists
+      if (masterKey && note.encrypted_content) {
+        try {
+          const decryptedContent = decryptNote(note.encrypted_content, masterKey);
+          if (decryptedContent !== null) {
+            noteData.content = decryptedContent;
+          } else {
+            noteData.content = '[Decryption failed - content unavailable]';
+          }
+        } catch (error) {
+          console.error(`Error decrypting note ${note.id}:`, error);
+          noteData.content = '[Decryption error - content unavailable]';
+        }
+      } else if (note.encrypted_content) {
+        noteData.content = '[Encrypted - cipher key not set]';
+      }
+
+      return noteData;
+    });
+
+    // Compile export data (exclude sensitive information)
+    const exportData = {
+      export_date: new Date().toISOString(),
+      profile: {
+        username: user.username,
+        email: user.email,
+        first_name: user.first_name || null,
+        last_name: user.last_name || null,
+        created_at: user.created_at,
+        last_login: user.last_login || null,
+        dark_mode: user.dark_mode || 0,
+        zip_code: user.zip_code || null
+        // Exclude: password_hash, notes_cipher_key, is_admin, verification_code
+      },
+      bookmarks: bookmarks.map(b => ({
+        id: b.id,
+        category_id: b.category_id,
+        title: b.title,
+        url: b.url,
+        icon_url: b.icon_url,
+        description: b.description,
+        order_index: b.order_index,
+        created_at: b.created_at,
+        updated_at: b.updated_at
+      })),
+      notes: decryptedNotes,
+      categories: categories.map(c => ({
+        id: c.id,
+        name: c.name,
+        color: c.color,
+        icon: c.icon,
+        order_index: c.order_index,
+        created_at: c.created_at
+      })),
+      note_categories: noteCategories.map(nc => ({
+        id: nc.id,
+        name: nc.name,
+        color: nc.color,
+        icon: nc.icon,
+        order_index: nc.order_index,
+        created_at: nc.created_at
+      })),
+      shared_notes: sharedNotes.map(sn => ({
+        id: sn.id,
+        note_id: sn.note_id,
+        recipient_email: sn.recipient_email,
+        share_token: sn.share_token,
+        expires_after_visits: sn.expires_after_visits,
+        expires_at: sn.expires_at,
+        visit_count: sn.visit_count,
+        created_at: sn.created_at
+      }))
+    };
+
+    // Set headers for JSON download
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="lynx-export-${Date.now()}.json"`);
+    res.json(exportData);
+  } catch (error) {
+    console.error('Error exporting data:', error);
+    res.status(500).json({ message: 'Error exporting data', error: error.message });
+  }
+});
+
+// Delete user account
+router.delete('/account', [
+  body('confirmUsername')
+    .notEmpty()
+    .withMessage('Username confirmation is required'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    try {
+      const userId = req.user.id;
+      const user = User.findById(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      // Verify username matches
+      if (req.body.confirmUsername !== user.username) {
+        return res.status(400).json({ message: 'Username confirmation does not match' });
+      }
+
+      // Delete user's background image if it exists
+      if (user.background_image) {
+        const imagePath = join(uploadsDir, path.basename(user.background_image));
+        if (fs.existsSync(imagePath)) {
+          try {
+            fs.unlinkSync(imagePath);
+          } catch (err) {
+            console.error('Error deleting background image:', err);
+            // Continue with account deletion even if image deletion fails
+          }
+        }
+      }
+
+      // Delete user account (cascade deletes will handle related data)
+      const stmt = db.prepare('DELETE FROM users WHERE id = ?');
+      stmt.run(userId);
+
+      res.json({ message: 'Account deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting account:', error);
+      res.status(500).json({ message: 'Error deleting account', error: error.message });
+    }
+  }
+]);
 
 export default router;
 

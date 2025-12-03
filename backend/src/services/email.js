@@ -595,8 +595,13 @@ class EmailService {
 
   /**
    * Send notification email when a shared note has been read
+   * @param {string} toEmail - Sender's email address
+   * @param {string} noteTitle - Title of the shared note
+   * @param {string} recipientEmail - Recipient's email address
+   * @param {string} readAt - ISO timestamp when note was read
+   * @param {number} visitCount - Optional visit count (for tracking multiple reads)
    */
-  async sendSharedNoteReadNotification(toEmail, noteTitle, recipientEmail, readAt) {
+  async sendSharedNoteReadNotification(toEmail, noteTitle, recipientEmail, readAt, visitCount = null) {
     await this.initialize();
 
     if (!this.initialized) {
@@ -615,15 +620,17 @@ class EmailService {
       from: senderEmail,
       noteTitle,
       recipientEmail,
-      readAt
+      readAt,
+      visitCount
     });
 
     const readDate = new Date(readAt).toLocaleString();
+    const visitInfo = visitCount ? ` (Visit #${visitCount})` : '';
 
     const msg = {
       to: toEmail,
       from: senderEmail,
-      subject: `Your Shared Note "${noteTitle}" Has Been Read`,
+      subject: `Your Shared Note "${noteTitle}" Has Been Read${visitInfo}`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -646,6 +653,7 @@ class EmailService {
               <div class="note-title">${noteTitle}</div>
               <p><strong>Recipient:</strong> ${recipientEmail}</p>
               <p><strong>Read at:</strong> ${readDate}</p>
+              ${visitCount ? `<p><strong>Visit number:</strong> ${visitCount}</p>` : ''}
             </div>
             <p>You can view and manage all your shared notes from your Lynx dashboard.</p>
             <div class="footer">
@@ -663,6 +671,7 @@ class EmailService {
         Note: ${noteTitle}
         Recipient: ${recipientEmail}
         Read at: ${readDate}
+        ${visitCount ? `Visit number: ${visitCount}` : ''}
         
         You can view and manage all your shared notes from your Lynx dashboard.
         

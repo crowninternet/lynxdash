@@ -6,6 +6,9 @@ import NotesDashboard from './components/NotesDashboard';
 import AdminDashboard from './components/AdminDashboard';
 import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
+import PublicNoteView from './components/PublicNoteView';
+import PrivacyPolicy from './components/PrivacyPolicy';
+import TermsOfUse from './components/TermsOfUse';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -196,7 +199,7 @@ function App() {
               marginBottom: '16px'
             }}
           ></div>
-          <p style={{ fontSize: '18px', color: textColor }}>Loading Dashy...</p>
+          <p style={{ fontSize: '18px', color: textColor }}>Loading Lynx...</p>
         </div>
         <style>{`
           @keyframes spin {
@@ -234,6 +237,18 @@ function App() {
         element={
           user ? <Navigate to="/" replace /> : <ResetPassword />
         }
+      />
+      <Route
+        path="/shared-note/:token"
+        element={<PublicNoteView />}
+      />
+      <Route
+        path="/privacy-policy"
+        element={<PrivacyPolicy />}
+      />
+      <Route
+        path="/terms-of-use"
+        element={<TermsOfUse />}
       />
       <Route
         path="/admin"

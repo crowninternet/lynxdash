@@ -79,28 +79,29 @@ class SharedNote {
   }
 
   /**
-   * Increment visit count for a shared note and mark as read if first visit
+   * Increment visit count for a shared note and update read timestamp
+   * Returns current read time for notification purposes
    */
   static incrementVisitCount(shareToken) {
-    // First check if this is the first read
+    // Get current state
     const checkStmt = db.prepare(`
       SELECT read_at, visit_count FROM shared_notes WHERE share_token = ?
     `);
     const current = checkStmt.get(shareToken);
     
-    // Mark as read if read_at is null (first time being read)
+    // Always update read_at to current time on each access
+    const readAt = new Date().toISOString();
     const isFirstRead = !current.read_at;
-    const readAt = isFirstRead ? new Date().toISOString() : current.read_at;
     
     const stmt = db.prepare(`
       UPDATE shared_notes
       SET visit_count = visit_count + 1,
-          read_at = COALESCE(read_at, ?)
+          read_at = ?
       WHERE share_token = ?
     `);
     stmt.run(readAt, shareToken);
     
-    return { isFirstRead, readAt: readAt || current.read_at };
+    return { isFirstRead, readAt };
   }
 
   /**

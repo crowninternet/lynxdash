@@ -223,6 +223,18 @@ try {
   }
 }
 
+// Run favorites migration if columns don't exist
+try {
+  const favoritesMigrationPath = join(__dirname, '../../migrations/add_favorites.sql');
+  const favoritesMigrationSQL = readFileSync(favoritesMigrationPath, 'utf8');
+  db.exec(favoritesMigrationSQL);
+} catch (error) {
+  // Columns might already exist, ignore error
+  if (!error.message.includes('duplicate column') && !error.message.includes('already exists')) {
+    console.warn('Favorites migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

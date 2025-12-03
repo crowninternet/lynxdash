@@ -5,3 +5,5 @@ ALTER TABLE users ADD COLUMN notes_cipher_key TEXT;
 
 
 
+
+

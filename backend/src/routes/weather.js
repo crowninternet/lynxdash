@@ -79,7 +79,7 @@ async function geocodeZipCode(zipCode) {
         addressdetails: 1
       },
       headers: {
-        'User-Agent': 'Dashy Weather Widget' // Required by Nominatim
+        'User-Agent': 'Lynx Weather Widget' // Required by Nominatim
       },
       timeout: 5000
     });

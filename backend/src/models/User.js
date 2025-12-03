@@ -68,7 +68,7 @@ class User {
     Bookmark.create(
       userId,
       generalCategory.id,
-      'Welcome to Dashy',
+      'Welcome to Lynx',
       'https://github.com',
       null,
       'Your personal dashboard for organizing bookmarks'
@@ -103,7 +103,7 @@ class User {
   }
 
   static findById(id) {
-    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, last_login_at, notes_cipher_key, created_at FROM users WHERE id = ?');
+    const stmt = db.prepare('SELECT id, username, email, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, created_at FROM users WHERE id = ?');
     return stmt.get(id);
   }
 
@@ -132,7 +132,7 @@ class User {
   }
 
   static update(userId, updates) {
-    const allowedFields = ['username', 'email', 'dark_mode', 'background_image', 'background_opacity', 'zip_code', 'is_admin', 'is_suspended'];
+    const allowedFields = ['username', 'email', 'first_name', 'last_name', 'dark_mode', 'background_image', 'background_opacity', 'zip_code', 'is_admin', 'is_suspended'];
     const fields = [];
     const values = [];
 
@@ -159,7 +159,7 @@ class User {
   }
 
   static getAll() {
-    const stmt = db.prepare('SELECT id, username, email, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, last_login_at, created_at FROM users ORDER BY created_at DESC');
+    const stmt = db.prepare('SELECT id, username, email, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, last_login_at, created_at FROM users ORDER BY created_at DESC');
     return stmt.all();
   }
 
@@ -174,7 +174,10 @@ class User {
       return { success: false, message: 'User not found' };
     }
     
-    if (user.is_verified === 1 || user.is_verified === true) {
+    // Check if this is an email change verification (has pending_email)
+    const isEmailChange = user.pending_email && user.pending_email !== '';
+    
+    if (!isEmailChange && (user.is_verified === 1 || user.is_verified === true)) {
       return { success: false, message: 'Email already verified' };
     }
     
@@ -187,11 +190,25 @@ class User {
       return { success: false, message: 'Verification code has expired' };
     }
     
-    // Verify the user
-    const stmt = db.prepare('UPDATE users SET is_verified = 1, verification_code = NULL, verification_expires_at = NULL WHERE id = ?');
-    stmt.run(userId);
-    
-    return { success: true, message: 'Email verified successfully' };
+    // If this is an email change, update the email address
+    if (isEmailChange) {
+      const stmt = db.prepare(`
+        UPDATE users 
+        SET email = ?,
+            pending_email = NULL,
+            is_verified = 1, 
+            verification_code = NULL, 
+            verification_expires_at = NULL 
+        WHERE id = ?
+      `);
+      stmt.run(user.pending_email, userId);
+      return { success: true, message: 'Email address updated and verified successfully' };
+    } else {
+      // Regular email verification
+      const stmt = db.prepare('UPDATE users SET is_verified = 1, verification_code = NULL, verification_expires_at = NULL WHERE id = ?');
+      stmt.run(userId);
+      return { success: true, message: 'Email verified successfully' };
+    }
   }
 
   static deleteExpiredUnverifiedAccounts() {
@@ -228,8 +245,8 @@ class User {
   static validatePasswordStrength(password) {
     const errors = [];
     
-    if (password.length < 8) {
-      errors.push('Password must be at least 8 characters long');
+    if (password.length < 12) {
+      errors.push('Password must be at least 12 characters long');
     }
     if (!/[A-Z]/.test(password)) {
       errors.push('Password must contain at least one uppercase letter');

@@ -25,58 +25,51 @@ router.get('/:token', async (req, res) => {
       });
     }
 
-    // If this is the first read, send notification to the sender
-    if (result.sharedNote.is_first_read) {
-      console.log('[SharedNote] First read detected, preparing notification:', {
-        token: token.substring(0, 8) + '...',
-        noteTitle: result.note.title,
-        recipientEmail: result.sharedNote.recipient_email,
-        readAt: result.sharedNote.read_at,
-        userId: result.sharedNote.user_id
+    // Send notification to sender every time the note is viewed
+    console.log('[SharedNote] Note viewed, preparing notification:', {
+      token: token.substring(0, 8) + '...',
+      noteTitle: result.note.title,
+      recipientEmail: result.sharedNote.recipient_email,
+      readAt: result.sharedNote.read_at,
+      visitCount: result.sharedNote.visit_count,
+      userId: result.sharedNote.user_id,
+      isFirstRead: result.sharedNote.is_first_read
+    });
+    
+    try {
+      // Use user_id from the result (already fetched before incrementing visit count)
+      const sender = User.findById(result.sharedNote.user_id);
+      console.log('[SharedNote] Sender lookup:', {
+        userId: result.sharedNote.user_id,
+        senderFound: !!sender,
+        email: sender?.email,
+        hasEmail: !!sender?.email
       });
       
-      try {
-        // Use user_id from the result (already fetched before incrementing visit count)
-        const sender = User.findById(result.sharedNote.user_id);
-        console.log('[SharedNote] Sender lookup:', {
-          userId: result.sharedNote.user_id,
-          senderFound: !!sender,
-          email: sender?.email,
-          hasEmail: !!sender?.email
+      if (sender && sender.email) {
+        console.log('[SharedNote] Sending read notification email to:', sender.email, 'for visit #', result.sharedNote.visit_count);
+        // Send notification email asynchronously (don't wait for it)
+        emailService.sendSharedNoteReadNotification(
+          sender.email,
+          result.note.title,
+          result.sharedNote.recipient_email,
+          result.sharedNote.read_at,
+          result.sharedNote.visit_count
+        ).then(() => {
+          console.log('[SharedNote] Read notification email sent successfully for visit #', result.sharedNote.visit_count);
+        }).catch((emailError) => {
+          console.error('[SharedNote] Error sending read notification email:', emailError);
+          // Don't fail the request if email fails
         });
-        
-        if (sender && sender.email) {
-          console.log('[SharedNote] Sending read notification email to:', sender.email);
-          // Send notification email asynchronously (don't wait for it)
-          emailService.sendSharedNoteReadNotification(
-            sender.email,
-            result.note.title,
-            result.sharedNote.recipient_email,
-            result.sharedNote.read_at
-          ).then(() => {
-            console.log('[SharedNote] Read notification email sent successfully');
-            // Mark notification as sent
-            SharedNote.markReadNotificationSent(token);
-          }).catch((emailError) => {
-            console.error('[SharedNote] Error sending read notification email:', emailError);
-            // Don't fail the request if email fails
-          });
-        } else {
-          console.warn('[SharedNote] Cannot send notification: sender not found or has no email', {
-            userId: result.sharedNote.user_id,
-            senderFound: !!sender
-          });
-        }
-      } catch (notificationError) {
-        console.error('[SharedNote] Error processing read notification:', notificationError);
-        // Don't fail the request if notification fails
+      } else {
+        console.warn('[SharedNote] Cannot send notification: sender not found or has no email', {
+          userId: result.sharedNote.user_id,
+          senderFound: !!sender
+        });
       }
-    } else {
-      console.log('[SharedNote] Not first read, skipping notification:', {
-        token: token.substring(0, 8) + '...',
-        isFirstRead: result.sharedNote.is_first_read,
-        readAt: result.sharedNote.read_at
-      });
+    } catch (notificationError) {
+      console.error('[SharedNote] Error processing read notification:', notificationError);
+      // Don't fail the request if notification fails
     }
 
     res.json(result);

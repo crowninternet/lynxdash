@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import * as HeroIcons from '@heroicons/react/24/outline';
 
-function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover, categoryColor }) {
+function BookmarkCard({ bookmark, index, onEdit, onDelete, onFavorite, onDragStart, onHover, categoryColor }) {
   const ref = useRef(null);
 
   const [{ isDragging }, drag] = useDrag({
@@ -59,6 +59,13 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover,
     e.stopPropagation();
     if (window.confirm('Are you sure you want to delete this bookmark?')) {
       onDelete(bookmark.id);
+    }
+  };
+
+  const handleFavorite = (e) => {
+    e.stopPropagation();
+    if (onFavorite) {
+      onFavorite(bookmark.id, bookmark.is_favorite !== 1);
     }
   };
 
@@ -146,6 +153,25 @@ function BookmarkCard({ bookmark, index, onEdit, onDelete, onDragStart, onHover,
             {new URL(bookmark.url).hostname}
           </a>
           <div className="flex space-x-1 ml-2">
+            <button
+              onClick={handleFavorite}
+              className={`p-1 transition-colors ${
+                bookmark.is_favorite === 1 || bookmark.is_favorite === true
+                  ? 'text-yellow-500 dark:text-yellow-400'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-yellow-600 dark:hover:text-yellow-400'
+              }`}
+              title={bookmark.is_favorite === 1 || bookmark.is_favorite === true ? 'Remove from favorites' : 'Add to favorites'}
+            >
+              {bookmark.is_favorite === 1 || bookmark.is_favorite === true ? (
+                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                </svg>
+              )}
+            </button>
             <button
               onClick={handleEdit}
               className="p-1 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"

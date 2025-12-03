@@ -315,14 +315,15 @@ export const authAPI = {
 };
 
 export const bookmarksAPI = {
-  getAll: (categoryId = null) =>
-    api.get('/api/bookmarks', { params: { category_id: categoryId } }),
+  getAll: (categoryId = null, favoritesOnly = false) =>
+    api.get('/api/bookmarks', { params: { category_id: categoryId, favorites: favoritesOnly } }),
   getOne: (id) => api.get(`/api/bookmarks/${id}`),
   search: (query) => api.get('/api/bookmarks/search', { params: { q: query } }),
   create: (data) => api.post('/api/bookmarks', data),
   update: (id, data) => api.put(`/api/bookmarks/${id}`, data),
   delete: (id) => api.delete(`/api/bookmarks/${id}`),
   reorder: (bookmarks) => api.post('/api/bookmarks/reorder', { bookmarks }),
+  toggleFavorite: (id, isFavorite) => api.put(`/api/bookmarks/${id}`, { is_favorite: isFavorite ? 1 : 0 }),
 };
 
 export const categoriesAPI = {
@@ -405,14 +406,15 @@ export const adminAPI = {
 };
 
 export const notesAPI = {
-  getAll: (categoryId = null) =>
-    api.get('/api/notes', { params: { category_id: categoryId } }),
+  getAll: (categoryId = null, favoritesOnly = false) =>
+    api.get('/api/notes', { params: { category_id: categoryId, favorites: favoritesOnly } }),
   getOne: (id) => api.get(`/api/notes/${id}`),
   search: (query) => api.get('/api/notes/search', { params: { q: query } }),
   create: (data) => api.post('/api/notes', data),
   update: (id, data) => api.put(`/api/notes/${id}`, data),
   delete: (id) => api.delete(`/api/notes/${id}`),
   reorder: (notes) => api.post('/api/notes/reorder', { notes }),
+  toggleFavorite: (id, isFavorite) => api.put(`/api/notes/${id}`, { is_favorite: isFavorite ? 1 : 0 }),
 };
 
 export const noteCategoriesAPI = {

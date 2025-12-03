@@ -15,11 +15,13 @@ class Note {
     return decrypt(result.notes_cipher_key);
   }
 
-  static findAllByUserId(userId, categoryId = null) {
-    let query = 'SELECT id, user_id, category_id, title, encrypted_content, description, icon_url, order_index, created_at, updated_at FROM notes WHERE user_id = ?';
+  static findAllByUserId(userId, categoryId = null, favoritesOnly = false) {
+    let query = 'SELECT id, user_id, category_id, title, encrypted_content, description, icon_url, order_index, is_favorite, created_at, updated_at FROM notes WHERE user_id = ?';
     const params = [userId];
 
-    if (categoryId !== null) {
+    if (favoritesOnly) {
+      query += ' AND is_favorite = 1';
+    } else if (categoryId !== null) {
       query += ' AND category_id = ?';
       params.push(categoryId);
     }
@@ -31,7 +33,7 @@ class Note {
   }
 
   static findById(id, userId) {
-    const stmt = db.prepare('SELECT id, user_id, category_id, title, encrypted_content, description, icon_url, order_index, created_at, updated_at FROM notes WHERE id = ? AND user_id = ?');
+    const stmt = db.prepare('SELECT id, user_id, category_id, title, encrypted_content, description, icon_url, order_index, is_favorite, created_at, updated_at FROM notes WHERE id = ? AND user_id = ?');
     return stmt.get(id, userId);
   }
 
@@ -63,7 +65,7 @@ class Note {
   static search(userId, searchTerm) {
     // First, search title and description (fast)
     const stmt = db.prepare(`
-      SELECT id, user_id, category_id, title, encrypted_content, description, icon_url, order_index, created_at, updated_at FROM notes 
+      SELECT id, user_id, category_id, title, encrypted_content, description, icon_url, order_index, is_favorite, created_at, updated_at FROM notes 
       WHERE user_id = ? 
       AND (title LIKE ? COLLATE NOCASE OR description LIKE ? COLLATE NOCASE)
       ORDER BY CASE WHEN order_index IS NULL OR order_index = 0 THEN 1 ELSE 0 END, order_index ASC, UPPER(title) ASC
@@ -133,7 +135,7 @@ class Note {
   }
 
   static update(id, userId, updates) {
-    const allowedFields = ['title', 'content', 'description', 'category_id', 'order_index', 'icon_url'];
+    const allowedFields = ['title', 'content', 'description', 'category_id', 'order_index', 'icon_url', 'is_favorite'];
     const fields = [];
     const values = [];
 

@@ -12,8 +12,9 @@ router.use(authenticateToken);
 // Get all bookmarks
 router.get('/', (req, res) => {
   try {
-    const { category_id } = req.query;
-    const bookmarks = Bookmark.findAllByUserId(req.user.id, category_id || null);
+    const { category_id, favorites } = req.query;
+    const favoritesOnly = favorites === 'true' || favorites === '1';
+    const bookmarks = Bookmark.findAllByUserId(req.user.id, category_id || null, favoritesOnly);
     res.json(bookmarks);
   } catch (error) {
     console.error('Error fetching bookmarks:', error);
@@ -174,6 +175,7 @@ router.put('/:id', [
         updates.category_id = req.body.category_id && req.body.category_id !== '' ? parseInt(req.body.category_id) : null;
       }
       if (req.body.order_index !== undefined) updates.order_index = req.body.order_index;
+      if (req.body.is_favorite !== undefined) updates.is_favorite = req.body.is_favorite;
       if (req.body.icon_url !== undefined) {
         // Handle icon_url - if empty/null, try to fetch favicon from existing bookmark URL
         if (req.body.icon_url && req.body.icon_url.trim() !== '') {

@@ -138,7 +138,7 @@ function ResetPassword() {
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
         <div className="bg-white p-8 rounded-lg shadow-xl w-full max-w-md">
           <h1 className="text-3xl font-bold text-center mb-6 text-gray-800">
-            Dashy
+            Lynx
           </h1>
           <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded">
             <p className="font-medium">Invalid Reset Link</p>
@@ -159,7 +159,7 @@ function ResetPassword() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="bg-white p-8 rounded-lg shadow-xl w-full max-w-md">
         <h1 className="text-3xl font-bold text-center mb-6 text-gray-800">
-          Dashy
+          Lynx
         </h1>
         <h2 className="text-xl font-semibold text-center mb-6 text-gray-600">
           Reset Password

@@ -5,6 +5,7 @@ import PasswordResetToken from '../models/PasswordResetToken.js';
 import emailService from '../services/email.js';
 import { generateToken, generateRefreshToken, verifyRefreshToken } from '../middleware/auth.js';
 import db from '../config/database.js';
+import { isUsernameBlocked } from '../utils/blockedUsernames.js';
 
 // Performance timing helper
 const performance = globalThis.performance || require('perf_hooks').performance;
@@ -24,8 +25,8 @@ router.post('/register', [
     .normalizeEmail()
     .withMessage('Must be a valid email'),
   body('password')
-    .isLength({ min: 8 })
-    .withMessage('Password must be at least 8 characters'),
+    .isLength({ min: 12 })
+    .withMessage('Password must be at least 12 characters'),
   
   async (req, res) => {
     const errors = validationResult(req);
@@ -45,13 +46,31 @@ router.post('/register', [
         });
       }
 
-      // Check if user exists
-      if (User.findByUsername(username)) {
-        return res.status(400).json({ message: 'Username already exists' });
+      // Check if username is blocked
+      if (isUsernameBlocked(username)) {
+        return res.status(400).json({ 
+          message: 'Registration failed',
+          errors: [{ field: 'username', message: 'Username is not allowed. Please choose a different username.' }]
+        });
       }
-
-      if (User.findByEmail(email)) {
-        return res.status(400).json({ message: 'Email already exists' });
+      
+      // Check if user exists - check both username and email
+      const existingUsername = User.findByUsername(username);
+      const existingEmail = User.findByEmail(email);
+      
+      const errors = [];
+      if (existingUsername) {
+        errors.push({ field: 'username', message: 'Username already exists' });
+      }
+      if (existingEmail) {
+        errors.push({ field: 'email', message: 'Email already exists' });
+      }
+      
+      if (errors.length > 0) {
+        return res.status(400).json({ 
+          message: 'Registration failed',
+          errors: errors
+        });
       }
 
       // Create unverified user with sample data

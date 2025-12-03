@@ -284,6 +284,18 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
     setShowForm(true);
   };
 
+  const handleToggleFavorite = async (id, isFavorite) => {
+    try {
+      await notesAPI.toggleFavorite(id, isFavorite);
+      // Reload data to ensure state is in sync with server
+      await loadData();
+    } catch (error) {
+      console.error('Error toggling favorite:', error);
+      // Reload data on error to sync with server
+      loadData();
+    }
+  };
+
   const handleShareNote = (note) => {
     setSharingNote(note);
     setShowShareModal(true);
@@ -295,6 +307,8 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   // When not searching, filter by selected category
   const filteredNotes = (searchQuery
     ? notes // Notes are already filtered by search API
+    : selectedCategory === 'favorites'
+    ? notes.filter(n => n.is_favorite === 1 || n.is_favorite === true)
     : notes.filter(n => !selectedCategory || n.category_id === selectedCategory)
   ).sort((a, b) => {
     const aOrder = a.order_index && a.order_index > 0 ? a.order_index : null;
@@ -388,6 +402,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
           onCategoryUpdated={loadData}
           onCategoryDeleted={loadData}
           onCategoryReordered={loadData}
+          hasFavorites={notes.some(n => n.is_favorite === 1 || n.is_favorite === true)}
         />
       </div>
 
@@ -406,6 +421,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
           onCategoryUpdated={loadData}
           onCategoryDeleted={loadData}
           onCategoryReordered={loadData}
+          hasFavorites={notes.some(n => n.is_favorite === 1 || n.is_favorite === true)}
         />
       </div>
 
@@ -605,7 +621,9 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
               {searchQuery
                 ? `Search Results: "${searchQuery}"`
                 : selectedCategory
-                ? categories.find(c => c.id === selectedCategory)?.name || 'Notes'
+                ? selectedCategory === 'favorites'
+                ? 'Favorites'
+                : categories.find(c => c.id === selectedCategory)?.name || 'Notes'
                 : 'All Notes'}
             </h2>
             <button
@@ -649,6 +667,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                     onEdit={handleEditNote}
                     onDelete={handleNoteDeleted}
                     onShare={handleShareNote}
+                    onFavorite={handleToggleFavorite}
                     onDragStart={handleNoteDragStart}
                     onHover={handleNoteHover}
                   />

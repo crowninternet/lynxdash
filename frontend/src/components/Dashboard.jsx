@@ -297,6 +297,18 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     setShowForm(true);
   };
 
+  const handleToggleFavorite = async (id, isFavorite) => {
+    try {
+      await bookmarksAPI.toggleFavorite(id, isFavorite);
+      // Reload data to ensure state is in sync with server
+      await loadData();
+    } catch (error) {
+      console.error('Error toggling favorite:', error);
+      // Reload data on error to sync with server
+      loadData();
+    }
+  };
+
   const [draggedBookmark, setDraggedBookmark] = useState(null);
 
   const filteredBookmarks = (searchQuery
@@ -305,6 +317,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         b.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (b.description && b.description.toLowerCase().includes(searchQuery.toLowerCase()))
       )
+    : selectedCategory === 'favorites'
+    ? bookmarks.filter(b => b.is_favorite === 1 || b.is_favorite === true)
     : bookmarks.filter(b => !selectedCategory || b.category_id === selectedCategory)
   ).sort((a, b) => {
     // First, sort by order_index if both have it (manual ordering takes precedence)
@@ -592,7 +606,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               {searchQuery
                 ? `Search Results: "${searchQuery}"`
                 : selectedCategory
-                ? categories.find(c => c.id === selectedCategory)?.name || 'Bookmarks'
+                ? selectedCategory === 'favorites'
+                ? 'Favorites'
+                : categories.find(c => c.id === selectedCategory)?.name || 'Bookmarks'
                 : 'All Bookmarks'}
             </h2>
             <button
@@ -635,6 +651,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                     index={index}
                     categoryColor={categoryColor}
                     onEdit={handleEditBookmark}
+                    onFavorite={handleToggleFavorite}
                     onDelete={handleBookmarkDeleted}
                     onDragStart={handleBookmarkDragStart}
                     onHover={handleBookmarkHover}

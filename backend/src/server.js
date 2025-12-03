@@ -68,6 +68,7 @@ import weatherRoutes from './routes/weather.js';
 import adminRoutes from './routes/admin.js';
 import noteRoutes from './routes/notes.js';
 import noteCategoryRoutes from './routes/note-categories.js';
+import sharedNoteRoutes from './routes/shared-notes.js';
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -78,10 +79,11 @@ app.use('/api/weather', weatherRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/note-categories', noteCategoryRoutes);
+app.use('/api/shared-notes', sharedNoteRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Dashy API is running' });
+  res.json({ status: 'ok', message: 'Lynx API is running' });
 });
 
 // Error handling middleware

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import UserManagement from './UserManagement';
 import SendGridSettings from './SendGridSettings';
 import UnsuspendRequests from './UnsuspendRequests';
+import Footer from './Footer';
 import { adminAPI } from '../services/api';
 import { userAPI } from '../services/api';
 
@@ -249,6 +250,7 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
           )}
           {activeTab === 'sendgrid' && <SendGridSettings />}
         </main>
+        <Footer />
       </div>
     </div>
   );
