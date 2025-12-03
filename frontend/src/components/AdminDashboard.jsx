@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import UserManagement from './UserManagement';
 import SendGridSettings from './SendGridSettings';
 import UnsuspendRequests from './UnsuspendRequests';
+import AdminSecurity from './AdminSecurity';
 import Footer from './Footer';
 import { adminAPI } from '../services/api';
 import { userAPI } from '../services/api';
@@ -230,6 +231,16 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
               >
                 Email Settings
               </button>
+              <button
+                onClick={() => setActiveTab('security')}
+                className={`px-4 py-2 text-sm font-medium transition-colors ${
+                  activeTab === 'security'
+                    ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                }`}
+              >
+                Security
+              </button>
             </nav>
           </div>
 
@@ -249,6 +260,7 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
             />
           )}
           {activeTab === 'sendgrid' && <SendGridSettings />}
+          {activeTab === 'security' && <AdminSecurity />}
         </main>
         <Footer />
       </div>
