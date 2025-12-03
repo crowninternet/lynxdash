@@ -29,7 +29,18 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const touchStartY = useRef(0);
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
-  const backgroundImageTimestampRef = useRef(null);
+  // Use state instead of ref so it triggers re-renders and useMemo updates
+  const [backgroundImageTimestamp, setBackgroundImageTimestamp] = useState(() => {
+    // Initialize from sessionStorage synchronously on mount
+    if (typeof window !== 'undefined') {
+      const cachedTimestamp = sessionStorage.getItem('bgImageTimestamp');
+      const cachedPath = sessionStorage.getItem('bgImagePath');
+      if (cachedTimestamp && user?.background_image && cachedPath === user.background_image) {
+        return parseInt(cachedTimestamp);
+      }
+    }
+    return null;
+  });
 
   useEffect(() => {
     // Load data on mount - but don't block rendering
@@ -58,7 +69,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     if (currentUser?.background_image) {
       if (currentUser?.background_image_updated_at) {
         // Use the provided timestamp and cache it for cross-component persistence
-        backgroundImageTimestampRef.current = currentUser.background_image_updated_at;
+        setBackgroundImageTimestamp(currentUser.background_image_updated_at);
         sessionStorage.setItem('bgImageTimestamp', currentUser.background_image_updated_at.toString());
         sessionStorage.setItem('bgImagePath', currentUser.background_image);
       } else {
@@ -68,22 +79,22 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         
         // Only use cached timestamp if the image path matches
         if (cachedTimestamp && cachedPath === currentUser.background_image) {
-          backgroundImageTimestampRef.current = parseInt(cachedTimestamp);
-        } else if (!backgroundImageTimestampRef.current) {
+          setBackgroundImageTimestamp(parseInt(cachedTimestamp));
+        } else if (!backgroundImageTimestamp) {
           // Set new timestamp and cache it
           const timestamp = Date.now();
-          backgroundImageTimestampRef.current = timestamp;
+          setBackgroundImageTimestamp(timestamp);
           sessionStorage.setItem('bgImageTimestamp', timestamp.toString());
           sessionStorage.setItem('bgImagePath', currentUser.background_image);
         }
       }
     } else {
-      // Reset ref when no background image
-      backgroundImageTimestampRef.current = null;
+      // Reset state when no background image
+      setBackgroundImageTimestamp(null);
       sessionStorage.removeItem('bgImageTimestamp');
       sessionStorage.removeItem('bgImagePath');
     }
-  }, [currentUser?.background_image, currentUser?.background_image_updated_at]);
+  }, [currentUser?.background_image, currentUser?.background_image_updated_at, backgroundImageTimestamp]);
 
   // Update overlay height to match content height
   useEffect(() => {
@@ -582,8 +593,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 return undefined;
               }
               // Use relative path with cache-busting timestamp
-              // Use stable timestamp from ref to prevent reload on category switch/re-render
-              const timestamp = currentUser?.background_image_updated_at || backgroundImageTimestampRef.current || Date.now();
+              // Use stable timestamp from state (cached in sessionStorage) to prevent reload on dashboard switch
+              const timestamp = currentUser?.background_image_updated_at || backgroundImageTimestamp || Date.now();
               const separator = path.includes('?') ? '&' : '?';
               const imageUrl = `${path}${separator}_t=${timestamp}`;
               return `url(${imageUrl})`;
@@ -598,7 +609,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
               backgroundBlendMode: 'normal'
             };
-          }, [currentUser?.background_image, currentUser?.background_image_updated_at, currentUser?.dark_mode])}
+          }, [currentUser?.background_image, currentUser?.background_image_updated_at, currentUser?.dark_mode, backgroundImageTimestamp])}
         >
           {/* Wrapper to ensure overlay matches full scrollable content height */}
           <div className="relative -m-6">
