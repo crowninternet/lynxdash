@@ -6,7 +6,10 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 
 - **User Authentication**: Secure JWT-based authentication system with refresh tokens
 - **Multi-Factor Authentication (MFA)**: TOTP-based authenticator app support with QR code setup and backup codes
+  - Available for both regular users and admin accounts
+  - Admin Security tab in Admin Dashboard for MFA management
 - **Admin Dashboard**: Super user account system with comprehensive user management
+- **Secure Email Links**: All email links (password reset, shared notes) automatically use HTTPS protocol
 - **User Suspension System**: Suspend/unsuspend users with request workflow and email notifications
 - **Bookmark Management**: Add, edit, delete, and organize bookmarks
 - **Notes System**: Rich text notes with encryption at rest using user-specific cipher keys

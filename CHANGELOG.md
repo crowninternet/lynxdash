@@ -38,6 +38,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed date/time display from note cards for cleaner UI
 
 ### Changed
+- **Email Link Security**: All email links now use HTTPS protocol instead of HTTP
+  - Password reset links automatically normalized to use `https://`
+  - Shared note links automatically normalized to use `https://`
+  - Handles both `FRONTEND_URL` environment variable and request protocol
+  - Email service includes safeguards to ensure URLs always use HTTPS
+  - Provides defense in depth with normalization at both route and service levels
+  - Improves security and prevents mixed content warnings
 - **Background Image Caching**: Fixed background image reloading when switching between Bookmarks and Notes dashboards
   - Use sessionStorage to cache image path and timestamp across dashboard switches
   - Only append cache-busting timestamp to URL when image was recently updated
