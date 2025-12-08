@@ -10,6 +10,31 @@ class EmailService {
     this.initialized = false;
   }
 
+  /**
+   * Normalize URL to ensure it always uses https:// protocol
+   * @param {string} url - URL to normalize
+   * @returns {string} - URL with https:// protocol
+   */
+  normalizeToHttps(url) {
+    if (!url) return url;
+    
+    // Remove any existing protocol
+    let normalized = url.trim();
+    
+    // If it starts with http://, replace with https://
+    if (normalized.startsWith('http://')) {
+      normalized = normalized.replace('http://', 'https://');
+    }
+    // If it doesn't start with https://, add it
+    else if (!normalized.startsWith('https://')) {
+      // Remove any existing protocol first, then add https://
+      normalized = normalized.replace(/^https?:\/\//, '');
+      normalized = 'https://' + normalized;
+    }
+    
+    return normalized;
+  }
+
   getEmailHeader() {
     return `
       <div style="text-align: center; margin-bottom: 20px;">
@@ -193,9 +218,7 @@ class EmailService {
     }
 
     // Ensure resetUrl uses https://
-    if (resetUrl && resetUrl.startsWith('http://')) {
-      resetUrl = resetUrl.replace('http://', 'https://');
-    }
+    resetUrl = this.normalizeToHttps(resetUrl);
 
     const msg = {
       to: email,
@@ -515,9 +538,7 @@ class EmailService {
     }
 
     // Ensure shareUrl uses https://
-    if (shareUrl && shareUrl.startsWith('http://')) {
-      shareUrl = shareUrl.replace('http://', 'https://');
-    }
+    shareUrl = this.normalizeToHttps(shareUrl);
 
     // Format expiration message
     let expirationMessage = '';
