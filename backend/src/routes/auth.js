@@ -261,8 +261,14 @@ router.post('/forgot-password', [
       // Create reset token
       const token = PasswordResetToken.create(user.id, 1); // 1 hour expiry
 
-      // Generate reset URL
-      const baseUrl = process.env.FRONTEND_URL || req.protocol + '://' + req.get('host');
+      // Generate reset URL (ensure https://)
+      let baseUrl = process.env.FRONTEND_URL || req.protocol + '://' + req.get('host');
+      // Normalize to https://
+      if (baseUrl.startsWith('http://')) {
+        baseUrl = baseUrl.replace('http://', 'https://');
+      } else if (!baseUrl.startsWith('https://')) {
+        baseUrl = 'https://' + baseUrl.replace(/^https?:\/\//, '');
+      }
       const resetUrl = `${baseUrl}/reset-password?token=${token}`;
 
       // Send email

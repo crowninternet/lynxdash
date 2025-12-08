@@ -192,6 +192,11 @@ class EmailService {
       throw new Error('SendGrid sender email not configured. Please configure a verified sender email address.');
     }
 
+    // Ensure resetUrl uses https://
+    if (resetUrl && resetUrl.startsWith('http://')) {
+      resetUrl = resetUrl.replace('http://', 'https://');
+    }
+
     const msg = {
       to: email,
       from: senderEmail,
@@ -507,6 +512,11 @@ class EmailService {
     const senderEmail = await this.getSendGridSenderEmail();
     if (!senderEmail) {
       throw new Error('SendGrid sender email not configured. Please configure a verified sender email address.');
+    }
+
+    // Ensure shareUrl uses https://
+    if (shareUrl && shareUrl.startsWith('http://')) {
+      shareUrl = shareUrl.replace('http://', 'https://');
     }
 
     // Format expiration message

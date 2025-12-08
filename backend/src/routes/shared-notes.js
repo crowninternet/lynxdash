@@ -116,8 +116,9 @@ router.post('/share', [
         expires_after_time || null
       );
 
-      // Generate share URL
-      const shareUrl = `${req.protocol}://${req.get('host')}/shared-note/${sharedNote.share_token}`;
+      // Generate share URL (ensure https://)
+      const host = req.get('host');
+      const shareUrl = `https://${host}/shared-note/${sharedNote.share_token}`;
 
       // Get user info for email
       const user = await User.findById(req.user.id);
