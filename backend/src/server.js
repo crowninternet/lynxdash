@@ -144,8 +144,14 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Lynx API is running' });
 });
 
-// Apply general API rate limiting to all API routes
-app.use('/api', generalApiLimiter);
+// Apply general API rate limiting to all API routes EXCEPT auth routes (which have their own limiters)
+app.use('/api', (req, res, next) => {
+  // Skip general rate limiting for auth routes - they have specific limiters
+  if (req.path.startsWith('/auth')) {
+    return next();
+  }
+  return generalApiLimiter(req, res, next);
+});
 
 // Apply CSRF protection to all API routes (after authentication middleware in routes)
 // Note: CSRF middleware is applied per-route after authenticateToken
