@@ -1010,7 +1010,7 @@ function UserSettings({ user, onClose, onUpdate }) {
                     cursor-pointer"
                 />
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Maximum file size: 20MB. Supported formats: JPG, PNG, GIF, WebP
+                  Maximum file size: 20MB. Supported formats: JPG, PNG
                 </p>
 
                 {formData.background_image && (
