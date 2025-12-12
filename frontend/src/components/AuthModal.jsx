@@ -1,0 +1,533 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { authAPI } from '../services/api';
+import lynxLogoWhite from '../lynx-white.svg';
+
+function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
+  const navigate = useNavigate();
+  const [isRegister, setIsRegister] = useState(mode === 'signup');
+  const [formData, setFormData] = useState({
+    username: '',
+    email: '',
+    password: '',
+    confirmPassword: ''
+  });
+  const [error, setError] = useState('');
+  const [passwordErrors, setPasswordErrors] = useState([]);
+  const [passwordRequirements, setPasswordRequirements] = useState({
+    length: false,
+    uppercase: false,
+    lowercase: false,
+    number: false,
+    special: false
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(null);
+  const [mfaCode, setMfaCode] = useState(['', '', '', '', '', '']);
+  const mfaCodeRefs = useRef([]);
+
+  useEffect(() => {
+    setIsRegister(mode === 'signup');
+  }, [mode]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setError('');
+      setFormData({
+        username: '',
+        email: '',
+        password: '',
+        confirmPassword: ''
+      });
+      setPasswordErrors([]);
+      setPasswordRequirements({
+        length: false,
+        uppercase: false,
+        lowercase: false,
+        number: false,
+        special: false
+      });
+      setMfaRequired(null);
+      setMfaCode(['', '', '', '', '', '']);
+    }
+  }, [isOpen, mode]);
+
+  const validatePassword = (password) => {
+    const requirements = {
+      length: password.length >= 12,
+      uppercase: /[A-Z]/.test(password),
+      lowercase: /[a-z]/.test(password),
+      number: /[0-9]/.test(password),
+      special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
+    };
+    
+    const errors = [];
+    if (!requirements.length) {
+      errors.push('At least 12 characters');
+    }
+    if (!requirements.uppercase) {
+      errors.push('One uppercase letter');
+    }
+    if (!requirements.lowercase) {
+      errors.push('One lowercase letter');
+    }
+    if (!requirements.number) {
+      errors.push('One number');
+    }
+    if (!requirements.special) {
+      errors.push('One special character');
+    }
+    
+    return { errors, requirements };
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData({
+      ...formData,
+      [name]: value
+    });
+    setError('');
+    
+    if (isRegister && name === 'password') {
+      const validation = validatePassword(value);
+      setPasswordErrors(validation.errors);
+      setPasswordRequirements(validation.requirements);
+    } else if (name !== 'password') {
+      setPasswordErrors([]);
+      setPasswordRequirements({
+        length: false,
+        uppercase: false,
+        lowercase: false,
+        number: false,
+        special: false
+      });
+    }
+  };
+
+  const handleMFAInputChange = (index, value) => {
+    const digit = value.replace(/\D/g, '').slice(0, 1);
+    const newCode = [...mfaCode];
+    newCode[index] = digit;
+    setMfaCode(newCode);
+    setError('');
+
+    if (digit && index < 5) {
+      mfaCodeRefs.current[index + 1]?.focus();
+    }
+
+    if (digit && index === 5) {
+      const fullCode = newCode.join('');
+      if (fullCode.length === 6) {
+        handleMFAVerify(fullCode);
+      }
+    }
+  };
+
+  const handleMFAKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !mfaCode[index] && index > 0) {
+      mfaCodeRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleMFAPaste = (e) => {
+    e.preventDefault();
+    const pastedData = e.clipboardData.getData('text');
+    const digits = pastedData.replace(/\D/g, '').slice(0, 6);
+    
+    if (digits.length === 6) {
+      const newCode = digits.split('');
+      setMfaCode(newCode);
+      setError('');
+      setTimeout(() => {
+        handleMFAVerify(digits);
+      }, 100);
+    } else if (digits.length > 0) {
+      const newCode = [...mfaCode];
+      for (let i = 0; i < Math.min(digits.length, 6); i++) {
+        newCode[i] = digits[i];
+      }
+      setMfaCode(newCode);
+      setError('');
+      const nextIndex = Math.min(digits.length, 5);
+      mfaCodeRefs.current[nextIndex]?.focus();
+    }
+  };
+
+  const handleMFAVerify = async (codeToVerify) => {
+    const code = codeToVerify || mfaCode.join('');
+    if (!code || code.length !== 6) {
+      setError('Please enter a 6-digit code');
+      return;
+    }
+
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await authAPI.verifyMFALogin(mfaRequired.mfaToken, code);
+      if (onLogin) {
+        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken, response.data.csrfToken);
+      }
+      // Redirect to bookmarks dashboard after login (don't call onClose as redirect will handle it)
+      window.location.href = '/bookmarks';
+    } catch (err) {
+      console.error('MFA verification error:', err);
+      const errorMessage = err.response?.data?.message || 'Invalid MFA code';
+      setError(errorMessage);
+      setMfaCode(['', '', '', '', '', '']);
+      mfaCodeRefs.current[0]?.focus();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      if (isRegister) {
+        if (formData.password !== formData.confirmPassword) {
+          setError('Passwords do not match');
+          setLoading(false);
+          return;
+        }
+        const passwordValidation = validatePassword(formData.password);
+        if (passwordValidation.errors.length > 0) {
+          setError('Password does not meet requirements');
+          setLoading(false);
+          return;
+        }
+        const response = await authAPI.register(
+          formData.username,
+          formData.email,
+          formData.password
+        );
+        
+        if (response.data.requiresVerification) {
+          // Redirect to email verification page
+          navigate('/login', { state: { verify: true, userId: response.data.userId, email: response.data.email } });
+          onClose();
+          return;
+        }
+        
+        if (onLogin) {
+          onLogin(response.data.user, response.data.accessToken, response.data.refreshToken, response.data.csrfToken);
+        }
+        // Redirect to bookmarks dashboard after login (don't call onClose as redirect will handle it)
+        window.location.href = '/bookmarks';
+      } else {
+        const response = await authAPI.login(
+          formData.username,
+          formData.password
+        );
+        
+        if (response.data.code === 'ACCOUNT_SUSPENDED') {
+          navigate('/login', { state: { suspended: true, userId: response.data.user_id, username: formData.username } });
+          onClose();
+          return;
+        }
+        
+        if (response.data.requiresMFA && response.data.mfaToken) {
+          setMfaRequired({ mfaToken: response.data.mfaToken });
+          return;
+        }
+        
+        if (onLogin) {
+          onLogin(response.data.user, response.data.accessToken, response.data.refreshToken, response.data.csrfToken);
+        }
+        // Redirect to bookmarks dashboard after login (don't call onClose as redirect will handle it)
+        window.location.href = '/bookmarks';
+      }
+    } catch (err) {
+      console.error('Registration/Login error:', err);
+      
+      if (!err.response) {
+        let errorMessage = 'Network error: Unable to connect to server.';
+        if (err.code === 'ECONNABORTED') {
+          errorMessage = 'Request timeout: The server took too long to respond. Please try again.';
+        } else if (err.message === 'Network Error') {
+          errorMessage = 'Network error: Cannot reach the server. Please check your connection and ensure the backend is running.';
+        }
+        setError(errorMessage);
+        setLoading(false);
+        return;
+      }
+
+      if (err.response?.status === 403 && err.response?.data?.code === 'ACCOUNT_SUSPENDED') {
+        navigate('/login', { state: { suspended: true, userId: err.response.data.user_id, username: formData.username } });
+        onClose();
+        return;
+      }
+
+      if (err.response?.status === 403 && err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+        navigate('/login', { state: { verify: true, userId: err.response.data.user_id, email: err.response.data.email } });
+        onClose();
+        return;
+      }
+
+      const errorMessage = err.response?.data?.message || 'An error occurred';
+      const errorDetails = err.response?.data?.errors;
+      
+      if (errorDetails && Array.isArray(errorDetails)) {
+        const errorMessages = errorDetails.map(e => {
+          if (typeof e === 'string') return e;
+          if (e.message) return e.message;
+          if (e.msg) return e.msg;
+          return JSON.stringify(e);
+        });
+        setError(errorMessages.join('. '));
+      } else if (errorDetails) {
+        setError(`${errorMessage}: ${JSON.stringify(errorDetails)}`);
+      } else {
+        setError(errorMessage || `Error: ${err.message || 'Unknown error occurred'}`);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  // MFA Verification View
+  if (mfaRequired) {
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50" onClick={onClose}>
+        <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-md p-8" onClick={(e) => e.stopPropagation()}>
+          <div className="flex justify-center mb-6">
+            <img src={lynxLogoWhite} alt="Lynx" className="h-16 w-auto" />
+          </div>
+          <h2 className="text-xl font-semibold text-center mb-2 text-white">
+            Multi-Factor Authentication
+          </h2>
+          <p className="text-sm text-gray-400 text-center mb-8">
+            Enter the 6-digit verification code generated by <strong>your authenticator app</strong>.
+          </p>
+
+          {error && (
+            <div className="mb-6 p-3 bg-red-900/30 border border-red-600 text-red-300 rounded" role="alert">
+              {error}
+            </div>
+          )}
+
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-300 mb-2 text-center">
+              Verification Code
+            </label>
+            <div className="flex justify-center gap-2">
+              {[0, 1, 2, 3, 4, 5].map((index) => (
+                <input
+                  key={index}
+                  ref={(el) => (mfaCodeRefs.current[index] = el)}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={mfaCode[index]}
+                  onChange={(e) => handleMFAInputChange(index, e.target.value)}
+                  onKeyDown={(e) => handleMFAKeyDown(index, e)}
+                  onPaste={handleMFAPaste}
+                  className="w-12 h-14 text-center text-2xl font-semibold border-2 border-gray-600 rounded-lg bg-gray-700 text-white focus:border-blue-500 focus:outline-none"
+                  autoFocus={index === 0}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-center gap-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50" onClick={onClose}>
+      <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-md p-8" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-center mb-6">
+          <img src={lynxLogoWhite} alt="Lynx" className="h-16 w-auto" />
+        </div>
+        <h2 className="text-xl font-semibold text-center mb-6 text-white">
+          {isRegister ? 'Create Account' : 'Sign In'}
+        </h2>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-900/30 border border-red-600 text-red-300 rounded" role="alert">
+            <p className="font-medium">Error:</p>
+            <p>{error}</p>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {isRegister && (
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-1">
+                Email
+              </label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                required
+                className="w-full px-4 py-2 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-700 text-white"
+              />
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="username" className="block text-sm font-medium text-gray-300 mb-1">
+              Username
+            </label>
+            <input
+              type="text"
+              id="username"
+              name="username"
+              value={formData.username}
+              onChange={handleChange}
+              required
+              className="w-full px-4 py-2 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-700 text-white"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-300 mb-1">
+              Password
+            </label>
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                id="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                required
+                className="w-full px-4 py-2 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-700 text-white pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-300"
+              >
+                {showPassword ? (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {isRegister && (
+            <>
+              <div>
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-300 mb-1">
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
+                    required
+                    className="w-full px-4 py-2 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-700 text-white pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-300"
+                  >
+                    {showConfirmPassword ? (
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                      </svg>
+                    ) : (
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {passwordErrors.length > 0 && (
+                <div className="p-3 bg-yellow-900/30 border border-yellow-600 text-yellow-300 rounded text-sm">
+                  <p className="font-medium mb-1">Password Requirements:</p>
+                  <ul className="list-disc list-inside space-y-1">
+                    {passwordErrors.map((err, idx) => (
+                      <li key={idx}>{err}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {loading ? 'Processing...' : isRegister ? 'Create Account' : 'Sign In'}
+          </button>
+        </form>
+
+        <div className="mt-6 text-center">
+          <button
+            type="button"
+            onClick={() => {
+              setIsRegister(!isRegister);
+              setError('');
+            }}
+            className="text-blue-400 hover:text-blue-300 text-sm"
+          >
+            {isRegister ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
+          </button>
+        </div>
+
+        {!isRegister && (
+          <div className="mt-4 text-center">
+            <a
+              href="/forgot-password"
+              className="text-blue-400 hover:text-blue-300 text-sm"
+            >
+              Forgot password?
+            </a>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default AuthModal;
+

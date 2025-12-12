@@ -4,6 +4,10 @@ import speakeasy from 'speakeasy';
 import Category from './Category.js';
 import Bookmark from './Bookmark.js';
 import { encrypt, decrypt } from '../utils/encryption.js';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
 
 // Strong password hashing with increased rounds (12 rounds = ~300ms, good balance)
 const BCRYPT_ROUNDS = 12;
@@ -33,8 +37,8 @@ class User {
     }
     
     const stmt = db.prepare(`
-      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at) 
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at, dark_mode, background_image, background_opacity) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
       username, 
@@ -43,7 +47,10 @@ class User {
       isAdmin ? 1 : 0,
       isAdmin ? 1 : (isVerified ? 1 : 0), // Admins always verified
       verificationCode,
-      verificationExpiresAt
+      verificationExpiresAt,
+      1, // dark_mode = 1 (true) by default for new users
+      '/uploads/images/bg_5_1763072481257_lynx.jpg', // Default background image
+      50 // background_opacity = 50% by default for new users
     );
     
     const user = this.findById(result.lastInsertRowid);
@@ -312,6 +319,39 @@ class User {
     `);
     const result = stmt.run();
     return result.changes;
+  }
+
+  /**
+   * Delete a user by ID
+   * @param {number} userId - User ID to delete
+   * @returns {boolean} - True if user was deleted, false if not found
+   */
+  static delete(userId) {
+    const user = this.findById(userId);
+    if (!user) {
+      return false;
+    }
+
+    // Delete user's background image if it exists and is not the default
+    if (user.background_image && user.background_image !== '/uploads/images/bg_5_1763072481257_lynx.jpg') {
+      try {
+        const __filename = fileURLToPath(import.meta.url);
+        const __dirname = dirname(__filename);
+        const uploadsDir = join(__dirname, '../../uploads/images');
+        const imagePath = join(uploadsDir, path.basename(user.background_image));
+        if (fs.existsSync(imagePath)) {
+          fs.unlinkSync(imagePath);
+        }
+      } catch (err) {
+        console.error('Error deleting background image:', err);
+        // Continue with account deletion even if image deletion fails
+      }
+    }
+
+    // Delete user account (cascade deletes will handle related data)
+    const stmt = db.prepare('DELETE FROM users WHERE id = ?');
+    stmt.run(userId);
+    return true;
   }
 
   static resendVerificationCode(userId) {

@@ -9,6 +9,7 @@ import ResetPassword from './components/ResetPassword';
 import PublicNoteView from './components/PublicNoteView';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfUse from './components/TermsOfUse';
+import LandingPage from './components/LandingPage';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -228,7 +229,7 @@ function App() {
             user.is_admin === 1 || user.is_admin === true ? (
               <Navigate to="/admin" replace />
             ) : (
-              <Navigate to="/" replace />
+              <Navigate to="/bookmarks" replace />
             )
           ) : (
             <Login onLogin={handleLogin} />
@@ -238,13 +239,13 @@ function App() {
       <Route
         path="/forgot-password"
         element={
-          user ? <Navigate to="/" replace /> : <ForgotPassword />
+          user ? <Navigate to="/bookmarks" replace /> : <ForgotPassword />
         }
       />
       <Route
         path="/reset-password"
         element={
-          user ? <Navigate to="/" replace /> : <ResetPassword />
+          user ? <Navigate to="/bookmarks" replace /> : <ResetPassword />
         }
       />
       <Route
@@ -266,10 +267,24 @@ function App() {
             user.is_admin === 1 || user.is_admin === true ? (
               <AdminDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
             ) : (
-              <Navigate to="/" replace />
+              <Navigate to="/bookmarks" replace />
             )
           ) : (
-            <Navigate to="/login" replace />
+            <Navigate to="/" replace />
+          )
+        }
+      />
+      <Route
+        path="/bookmarks"
+        element={
+          user ? (
+            user.is_admin === 1 || user.is_admin === true ? (
+              <Navigate to="/admin" replace />
+            ) : (
+              <Dashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
+            )
+          ) : (
+            <Navigate to="/" replace />
           )
         }
       />
@@ -283,23 +298,17 @@ function App() {
               <NotesDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
             )
           ) : (
-            <Navigate to="/login" replace />
+            <Navigate to="/" replace />
           )
         }
       />
       <Route
+        path="/"
+        element={<LandingPage />}
+      />
+      <Route
         path="/*"
-        element={
-          user ? (
-            user.is_admin === 1 || user.is_admin === true ? (
-              <Navigate to="/admin" replace />
-            ) : (
-              <Dashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
-            )
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
+        element={<Navigate to="/" replace />}
       />
     </Routes>
   );

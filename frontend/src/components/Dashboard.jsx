@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { useDrop } from 'react-dnd';
 import CategorySidebar from './CategorySidebar';
 import WeatherWidget from './WeatherWidget';
@@ -514,8 +515,10 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </svg>
               </button>
-              <img src={lynxLogo} alt="Lynx" className="h-[50px] w-auto dark:hidden" />
-              <img src={lynxLogoWhite} alt="Lynx" className="h-[50px] w-auto hidden dark:block" />
+              <Link to="/">
+                <img src={lynxLogo} alt="Lynx" className="h-[50px] w-auto dark:hidden" />
+                <img src={lynxLogoWhite} alt="Lynx" className="h-[50px] w-auto hidden dark:block" />
+              </Link>
               <div className="hidden sm:block">
                 <WeatherWidget zipCode={currentUser?.zip_code} />
               </div>

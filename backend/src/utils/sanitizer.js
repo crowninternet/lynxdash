@@ -109,3 +109,4 @@ export function sanitizeHtml(html) {
     .replace(/javascript:/gi, '');
 }
 
+

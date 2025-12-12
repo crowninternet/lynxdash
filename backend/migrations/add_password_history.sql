@@ -16,3 +16,4 @@ CREATE INDEX IF NOT EXISTS idx_password_history_user_id ON password_history(user
 -- Create index for faster lookups by user_id and created_at
 CREATE INDEX IF NOT EXISTS idx_password_history_user_created ON password_history(user_id, created_at DESC);
 
+
