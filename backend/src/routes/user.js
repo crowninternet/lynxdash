@@ -74,21 +74,51 @@ const upload = multer({
 });
 
 // Upload background image
-router.post('/upload-background-image', upload.single('background_image'), async (req, res) => {
+router.post('/upload-background-image', (req, res, next) => {
+  upload.single('background_image')(req, res, (err) => {
+    if (err) {
+      console.error('Multer upload error:', err.message, 'user_id:', req.user?.id);
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({ message: 'File size exceeds 20MB limit' });
+        }
+        return res.status(400).json({ message: err.message || 'File upload error' });
+      }
+      return res.status(400).json({ message: err.message || 'File upload error' });
+    }
+    next();
+  });
+}, async (req, res) => {
   try {
     if (!req.file) {
+      console.error('Upload error: No file provided', 'user_id:', req.user?.id);
       return res.status(400).json({ message: 'No image file provided' });
     }
+
+    console.log('File upload received:', {
+      filename: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size,
+      path: req.file.path,
+      user_id: req.user?.id
+    });
 
     // Comprehensive file validation
     const validation = await validateImageFile(req.file, 1920);
     if (!validation.valid) {
+      console.error('File validation failed:', validation.error, {
+        filename: req.file.originalname,
+        mimetype: req.file.mimetype,
+        size: req.file.size,
+        user_id: req.user?.id
+      });
       cleanupFile(req.file.path);
       return res.status(400).json({ message: validation.error || 'Invalid file' });
     }
 
     const user = await User.findById(req.user.id);
     if (!user) {
+      console.error('Upload error: User not found', 'user_id:', req.user.id);
       // Delete uploaded file if user not found
       cleanupFile(req.file.path);
       return res.status(404).json({ message: 'User not found' });
@@ -109,8 +139,18 @@ router.post('/upload-background-image', upload.single('background_image'), async
     // Store the relative path to the image (will be served from /uploads/images/)
     const imagePath = `/uploads/images/${req.file.filename}`;
     
+    console.log('Updating user background image:', {
+      user_id: req.user.id,
+      image_path: imagePath
+    });
+    
     // Update user's background_image
     const updatedUser = await User.update(req.user.id, { background_image: imagePath });
+    
+    console.log('Background image uploaded successfully:', {
+      user_id: req.user.id,
+      image_path: updatedUser.background_image
+    });
     
     res.json({
       id: updatedUser.id,
@@ -125,7 +165,16 @@ router.post('/upload-background-image', upload.single('background_image'), async
       created_at: updatedUser.created_at
     });
   } catch (error) {
-    console.error('Error uploading background image:', sanitizeError(error), 'user_id:', req.user.id);
+    console.error('Error uploading background image:', sanitizeError(error), 'user_id:', req.user?.id);
+    console.error('Error details:', {
+      message: error.message,
+      stack: error.stack,
+      file: req.file ? {
+        originalname: req.file.originalname,
+        mimetype: req.file.mimetype,
+        size: req.file.size
+      } : 'No file'
+    });
     // Delete uploaded file on error
     if (req.file) {
       cleanupFile(req.file.path);
