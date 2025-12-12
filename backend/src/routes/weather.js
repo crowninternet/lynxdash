@@ -327,7 +327,8 @@ router.get('/weather', [
       error: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
-});
+  }
+]);
 
 /**
  * Helper function to convert WMO weather code to human-readable description

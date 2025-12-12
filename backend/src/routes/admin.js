@@ -74,7 +74,8 @@ router.get('/users/:id', [
     console.error('Error fetching user:', error);
     res.status(500).json({ message: 'Error fetching user' });
   }
-});
+  }
+]);
 
 // POST /api/admin/users - Create new user
 router.post('/users', [
@@ -276,7 +277,8 @@ router.delete('/users/:id', [
     console.error('Error deleting user:', error);
     res.status(500).json({ message: 'Error deleting user' });
   }
-});
+  }
+]);
 
 // SendGrid Configuration Routes
 
@@ -412,7 +414,8 @@ router.post('/users/:id/suspend', [
     console.error('Error suspending user:', error);
     res.status(500).json({ message: 'Error suspending user' });
   }
-});
+  }
+]);
 
 // Unsuspend user
 router.post('/users/:id/unsuspend', [
@@ -446,7 +449,8 @@ router.post('/users/:id/unsuspend', [
     console.error('Error unsuspending user:', error);
     res.status(500).json({ message: 'Error unsuspending user' });
   }
-});
+  }
+]);
 
 // Get pending unsuspend requests
 router.get('/unsuspend-requests', async (req, res) => {
@@ -489,7 +493,8 @@ router.post('/unsuspend-requests/:id/approve', [
     console.error('Error approving unsuspend request:', error);
     res.status(500).json({ message: 'Error approving unsuspend request' });
   }
-});
+  }
+]);
 
 // Reject unsuspend request
 router.post('/unsuspend-requests/:id/reject', [
@@ -508,7 +513,8 @@ router.post('/unsuspend-requests/:id/reject', [
     console.error('Error rejecting unsuspend request:', error);
     res.status(500).json({ message: 'Error rejecting unsuspend request' });
   }
-});
+  }
+]);
 
 export default router;
 
