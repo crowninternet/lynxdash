@@ -8,6 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- **Security Headers Implementation (Phase 4)**: Comprehensive security headers for enhanced protection
+  - Content-Security-Policy (CSP): Restricts resource loading to prevent XSS attacks
+    * Default source restricted to same-origin
+    * Scripts allowed from same-origin with unsafe-inline/unsafe-eval (required for React/Vite)
+    * Styles allowed from same-origin with unsafe-inline (required for Tailwind CSS)
+    * Images allowed from same-origin, data URIs, and external HTTPS/HTTP sources
+    * API connections restricted to same-origin and specific external APIs (Open-Meteo, Nominatim)
+    * Frame ancestors set to 'none' (prevents embedding)
+    * Upgrade insecure requests to HTTPS
+  - Strict-Transport-Security (HSTS): Forces HTTPS connections for 1 year
+    * Max-age: 31536000 seconds (1 year)
+    * IncludeSubDomains enabled
+    * Preload enabled
+    * Only set when request is over HTTPS (prevents issues in development)
+  - Permissions-Policy: Restricts browser features to prevent abuse
+    * Disables unnecessary features (camera, microphone, geolocation, etc.)
+    * Allows fullscreen for same-origin only
+    * Prevents access to sensitive browser APIs
+  - Additional security headers:
+    * X-DNS-Prefetch-Control: off (disables DNS prefetching)
+    * X-Download-Options: noopen (prevents IE from executing downloads)
+  - Existing headers maintained:
+    * X-Content-Type-Options: nosniff
+    * X-Frame-Options: DENY
+    * X-XSS-Protection: 1; mode=block
+    * Referrer-Policy: strict-origin-when-cross-origin
 - **CSRF Protection Implementation (Phase 3)**: Token-based CSRF protection for all state-changing requests
   - Created CSRF middleware (`backend/src/middleware/csrf.js`) with token generation and verification
   - CSRF tokens generated on login, refresh, and email verification
