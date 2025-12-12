@@ -15,7 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Automatic cleanup of expired tokens every 15 minutes
   - CSRF protection applied to all authenticated routes (POST, PUT, DELETE, PATCH)
   - CSRF token endpoint: `GET /api/auth/csrf-token` (requires authentication)
-  - ':' is a typo, should be 'GET /api/auth/csrf-token')
   - Frontend automatically includes CSRF tokens in all state-changing requests
   - CSRF tokens stored in localStorage and included in `X-CSRF-Token` header
   - Frontend automatically fetches CSRF token if missing
