@@ -28,6 +28,13 @@ function UserSettings({ user, onClose, onUpdate }) {
   const [saving, setSaving] = useState(false);
   const [passwordErrors, setPasswordErrors] = useState([]);
   const [passwordStrength, setPasswordStrength] = useState({ score: 0, label: '', color: '', percentage: 0 });
+  const [passwordRequirements, setPasswordRequirements] = useState({
+    length: false,
+    uppercase: false,
+    lowercase: false,
+    number: false,
+    special: false
+  });
   const [zipCodeLocation, setZipCodeLocation] = useState('');
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [cipherKeyData, setCipherKeyData] = useState({
@@ -266,25 +273,34 @@ function UserSettings({ user, onClose, onUpdate }) {
   }, [formData.dark_mode]);
 
   const validatePassword = (password) => {
-    const errors = [];
-    const strength = calculatePasswordStrength(password);
+    const requirements = {
+      length: password.length >= 8,
+      uppercase: /[A-Z]/.test(password),
+      lowercase: /[a-z]/.test(password),
+      number: /[0-9]/.test(password),
+      special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
+    };
     
-    if (password.length < 8) {
+    const errors = [];
+    if (!requirements.length) {
       errors.push('At least 8 characters');
     }
-    if (!/[A-Z]/.test(password)) {
+    if (!requirements.uppercase) {
       errors.push('One uppercase letter');
     }
-    if (!/[a-z]/.test(password)) {
+    if (!requirements.lowercase) {
       errors.push('One lowercase letter');
     }
-    if (!/[0-9]/.test(password)) {
+    if (!requirements.number) {
       errors.push('One number');
     }
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+    if (!requirements.special) {
       errors.push('One special character');
     }
-    return { errors, strength };
+    
+    const strength = calculatePasswordStrength(password);
+    
+    return { errors, requirements, strength };
   };
 
   const calculatePasswordStrength = (password) => {
@@ -360,9 +376,17 @@ function UserSettings({ user, onClose, onUpdate }) {
       const validation = validatePassword(value);
       setPasswordErrors(validation.errors);
       setPasswordStrength(validation.strength);
+      setPasswordRequirements(validation.requirements);
     } else {
       setPasswordErrors([]);
       setPasswordStrength({ score: 0, label: '', color: '', percentage: 0 });
+      setPasswordRequirements({
+        length: false,
+        uppercase: false,
+        lowercase: false,
+        number: false,
+        special: false
+      });
     }
   };
 
