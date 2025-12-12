@@ -1,6 +1,7 @@
 import express from 'express';
 import { body, validationResult, param, query } from 'express-validator';
 import Note from '../models/Note.js';
+import User from '../models/User.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { csrfProtection } from '../middleware/csrf.js';
 import { validateIdParam, validateQueryParams } from '../middleware/inputValidator.js';
@@ -107,6 +108,15 @@ router.post('/', [
     }
 
     try {
+      // Check if user has a cipher key set
+      const cipherKey = User.getNotesCipherKey(req.user.id);
+      if (!cipherKey) {
+        return res.status(400).json({ 
+          message: 'Notes cipher key is required. Please set a cipher key in your profile settings before creating notes.',
+          code: 'CIPHER_KEY_REQUIRED'
+        });
+      }
+      
       const { title, content, description, category_id, icon_url } = req.body;
       
       // Normalize category_id

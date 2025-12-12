@@ -31,6 +31,9 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   const [saving, setSaving] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cipherKeyError, setCipherKeyError] = useState('');
+  const [checkingCipherKey, setCheckingCipherKey] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState('profile');
   const drawerRef = useRef(null);
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
@@ -322,6 +325,28 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
     setShowForm(true);
   };
 
+  const handleNewNote = async () => {
+    setCipherKeyError('');
+    setCheckingCipherKey(true);
+    try {
+      // Check if user has a cipher key set
+      const response = await userAPI.getNotesCipherKeyStatus();
+      if (!response.data.hasKey) {
+        setCipherKeyError('A cipher key is required to create notes. Please set a cipher key in your profile settings (Cipher Key tab) before creating notes.');
+        setCheckingCipherKey(false);
+        return;
+      }
+      // Cipher key exists, open the form
+      setEditingNote(null);
+      setShowForm(true);
+    } catch (error) {
+      console.error('Error checking cipher key:', error);
+      setCipherKeyError('Unable to verify cipher key status. Please try again.');
+    } finally {
+      setCheckingCipherKey(false);
+    }
+  };
+
   const handleToggleFavorite = async (id, isFavorite) => {
     try {
       await notesAPI.toggleFavorite(id, isFavorite);
@@ -598,6 +623,39 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
           </div>
         </header>
 
+        {/* Cipher Key Error Message */}
+        {cipherKeyError && (
+          <div className="mx-6 mt-4 p-4 bg-yellow-900/30 border border-yellow-600 text-yellow-300 rounded-lg">
+            <div className="flex items-start">
+              <svg className="w-5 h-5 mr-2 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <div className="flex-1">
+                <p className="font-medium mb-1">Cipher Key Required</p>
+                <p className="text-sm">{cipherKeyError}</p>
+                <button
+                  onClick={() => {
+                    setSettingsInitialTab('cipher-key');
+                    setShowSettings(true);
+                  }}
+                  className="mt-2 text-sm text-yellow-400 hover:text-yellow-300 underline"
+                >
+                  Open Profile Settings
+                </button>
+              </div>
+              <button
+                onClick={() => setCipherKeyError('')}
+                className="ml-2 text-yellow-400 hover:text-yellow-300"
+                aria-label="Dismiss"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
+
         <main 
           className="flex-1 overflow-y-auto p-6 relative"
           style={useMemo(() => {
@@ -690,13 +748,11 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                 : 'All Notes'}
             </h2>
             <button
-              onClick={() => {
-                setEditingNote(null);
-                setShowForm(true);
-              }}
-              className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm md:text-base whitespace-nowrap"
+              onClick={handleNewNote}
+              disabled={checkingCipherKey}
+              className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm md:text-base whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Add Note
+              {checkingCipherKey ? 'Checking...' : 'Add Note'}
             </button>
           </div>
 
@@ -784,8 +840,12 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
       {showSettings && (
         <UserSettings
           user={currentUser}
-          onClose={() => setShowSettings(false)}
+          onClose={() => {
+            setShowSettings(false);
+            setSettingsInitialTab('profile'); // Reset to default tab when closing
+          }}
           onUpdate={handleUserUpdate}
+          initialTab={settingsInitialTab}
         />
       )}
       </div>

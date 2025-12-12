@@ -37,8 +37,8 @@ class User {
     }
     
     const stmt = db.prepare(`
-      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at, dark_mode, background_image, background_opacity) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at, dark_mode, background_image, background_opacity, zip_code) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
       username, 
@@ -50,7 +50,8 @@ class User {
       verificationExpiresAt,
       1, // dark_mode = 1 (true) by default for new users
       '/uploads/images/bg_5_1763072481257_lynx.jpg', // Default background image
-      50 // background_opacity = 50% by default for new users
+      50, // background_opacity = 50% by default for new users
+      '10036' // zip_code = 10036 by default for new users
     );
     
     const user = this.findById(result.lastInsertRowid);

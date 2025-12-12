@@ -96,7 +96,11 @@ function NoteForm({ note, categories, onClose, onSave }) {
       
       if (err.response?.status === 400) {
         const errorData = err.response.data;
-        if (errorData.errors && Array.isArray(errorData.errors)) {
+        
+        // Handle cipher key required error
+        if (errorData.code === 'CIPHER_KEY_REQUIRED' || errorData.message?.includes('cipher key')) {
+          setError('A cipher key is required to create notes. Please set a cipher key in your profile settings (Cipher Key tab) before creating notes.');
+        } else if (errorData.errors && Array.isArray(errorData.errors)) {
           const errorMessages = errorData.errors.map(e => {
             const msg = e.msg || e.message || JSON.stringify(e);
             const field = e.path || e.param || '';

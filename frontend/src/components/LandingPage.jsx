@@ -99,10 +99,10 @@ function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
             <div className="flex justify-center mb-8">
-              <img src={lynxLogoWhite} alt="Lynx" className="h-24 w-auto" />
+              <img src={lynxLogoWhite} alt="Lynx" className="w-[250px] h-auto" />
             </div>
             <h1 className="text-5xl md:text-6xl font-bold text-white mb-6">
-              Your Secure Digital Workspace
+              Your Secure Digital Dashboard
             </h1>
             <p className="text-xl md:text-2xl text-gray-400 mb-8 max-w-3xl mx-auto">
               Organize your bookmarks, create encrypted notes, and stay productive with a privacy-first dashboard built for security.
@@ -460,9 +460,9 @@ function LandingPage() {
                   <img src={lynxLogoWhite} alt="Lynx" className="h-8 w-auto" />
                 </Link>
               </div>
-              <p className="text-gray-400 text-sm">
-                Your secure digital workspace for bookmarks, notes, and productivity.
-              </p>
+                    <p className="text-gray-400 text-sm">
+                      Your secure digital dashboard for bookmarks, notes, and productivity.
+                    </p>
             </div>
             <div>
               <h3 className="text-white font-semibold mb-4">Legal</h3>

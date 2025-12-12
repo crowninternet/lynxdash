@@ -1,0 +1,145 @@
+Cipher Key Requirements, UI Improvements, and Bug Fixes
+
+## Major Features
+
+### Cipher Key Requirements & Validation
+- Applied same password strength requirements to cipher keys:
+  - Minimum 12 characters
+  - At least one uppercase letter (A-Z)
+  - At least one lowercase letter (a-z)
+  - At least one number (0-9)
+  - At least one special character (!@#$%^&*...)
+- Added password strength meter and requirements checklist to cipher key form
+- Backend validation ensures cipher key meets password strength requirements
+- Backend validation prevents cipher key from matching account password
+- Visual feedback matches password change form (strength meter, checkmarks/X marks)
+- Real-time validation as user types cipher key
+
+### Cipher Key Requirement Enforcement
+- Users cannot create notes without a cipher key set
+- Pre-validation check before opening note creation modal
+- Clear error message directing users to set cipher key in profile settings
+- Error message includes link to open Cipher Key tab in settings
+
+## UI/UX Improvements
+
+### Landing Page Updates
+- Changed hero heading from "Your Secure Digital Workspace" to "Your Secure Digital Dashboard"
+- Updated footer description to match (workspace → dashboard)
+- Increased logo size to 250 pixels wide above H1 headline
+
+### Forgot Password Page
+- Added Lynx logo to match login page styling
+- Logo displayed at 200px width, centered above form
+
+### Cipher Key Settings
+- Updated description text to include security warnings:
+  - Reminder to store cipher key externally
+  - Note that key will never be displayed on screen
+  - Warning that current cipher key is needed to change it in future
+- Fixed validation state persistence when typing in confirm cipher key field
+- Requirements checkboxes now stay green when confirming cipher key (matches password behavior)
+
+### Password Validation
+- Updated frontend password validation to require 12 characters (was 8)
+- Aligns with backend password requirements
+
+## Bug Fixes
+
+### Username Validation
+- Fixed overly strict username blocking
+- Changed from substring matching to exact match only
+- Usernames like "infojohn" are now allowed (previously blocked because it contains "info")
+- Only exact matches like "info", "admin" are blocked
+
+### Weather Widget
+- Fixed weather widget not updating when zip code changes
+- Added zipCode to useEffect dependencies
+- Weather now automatically refreshes when user updates zip code in settings
+
+### Password Requirements Display
+- Fixed password requirements checkboxes turning grey when typing in confirm password field
+- Requirements now persist based on original password entry
+
+### Cipher Key Validation State
+- Fixed cipher key requirements checkboxes turning grey when typing in confirm cipher key field
+- Requirements now persist based on original cipher key entry
+
+## Backend Changes
+
+### User Model
+- Added User.delete() method for admin user deletion
+- Includes background image cleanup (preserves default image)
+- Fixed ES module imports (replaced require() with import statements)
+- Updated User.create() to set default zip_code to '10036' for new users
+
+### Notes Routes
+- Added cipher key validation before note creation
+- Returns CIPHER_KEY_REQUIRED error code if no cipher key set
+- Clear error message directing users to set cipher key
+
+### User Routes
+- Added cipher key strength validation (same as password requirements)
+- Added validation to ensure cipher key differs from account password
+- Uses User.validatePasswordStrength() for consistency
+
+## Frontend Changes
+
+### NotesDashboard Component
+- Added cipher key check before opening note creation modal
+- Shows error banner if cipher key not set
+- Error banner includes link to open settings with Cipher Key tab active
+- Added handleNewNote() function to validate cipher key before opening form
+
+### UserSettings Component
+- Added cipher key strength validation state and visual feedback
+- Added validateCipherKey() function matching password validation
+- Added password strength meter and requirements checklist to cipher key form
+- Updated handleCipherKeyChange() to validate in real-time
+- Updated handleCipherKeySubmit() to validate before submission
+- Added note about password difference requirement
+- Updated cipher key description with security warnings
+- Added initialTab prop to allow opening specific tab (used for cipher key error link)
+
+### AuthModal Component
+- Added password strength meter and requirements checklist for registration
+- Fixed password requirements persisting when typing in confirm password field
+- Requirements checkboxes stay green based on original password entry
+
+### ForgotPassword Component
+- Added Lynx logo import and display
+- Logo matches login page styling (200px width, centered)
+
+### LandingPage Component
+- Updated hero heading text
+- Updated footer description text
+- Increased logo size to 250px width
+
+### PrivacyPolicy Component
+- Comprehensive update to include all new security features:
+  - Multi-Factor Authentication (MFA) section
+  - Input Validation and XSS Prevention section
+  - Security Headers section
+  - Password Security Requirements section
+  - Logging and Monitoring section
+  - Expanded Encryption and Data Protection section
+  - Enhanced Authentication and Session Security section
+
+## Files Changed
+
+Backend:
+- backend/src/models/User.js (delete method, default zip_code, ES module imports)
+- backend/src/routes/user.js (cipher key validation, password difference check)
+- backend/src/routes/notes.js (cipher key requirement check)
+- backend/src/routes/admin.js (uses User.delete())
+- backend/src/utils/blockedUsernames.js (exact match only validation)
+
+Frontend:
+- frontend/src/components/UserSettings.jsx (cipher key validation, visual feedback, updated text)
+- frontend/src/components/NotesDashboard.jsx (cipher key check, error banner)
+- frontend/src/components/AuthModal.jsx (password requirements display)
+- frontend/src/components/ForgotPassword.jsx (logo addition)
+- frontend/src/components/LandingPage.jsx (text updates, logo size)
+- frontend/src/components/PrivacyPolicy.jsx (comprehensive security features documentation)
+- frontend/src/components/NoteForm.jsx (cipher key error handling)
+- frontend/src/components/WeatherWidget.jsx (zipCode dependency fix)

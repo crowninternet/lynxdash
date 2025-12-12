@@ -112,7 +112,7 @@ function PrivacyPolicy() {
                 Lynx collects the following types of information:
               </p>
               <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">Account Information:</strong> Username, email address, first name, last name (optional), and password (hashed)</li>
+                <li><strong className="text-white">Account Information:</strong> Username, email address, first name, last name (optional), password (hashed), and optional Multi-Factor Authentication (MFA) settings</li>
                 <li><strong className="text-white">User Preferences:</strong> Dark mode preference, background image, background opacity, zip code for weather</li>
                 <li><strong className="text-white">Content Data:</strong> Bookmarks, notes, categories, and associated metadata</li>
                 <li><strong className="text-white">Usage Data:</strong> Last login timestamps, account creation dates</li>
@@ -215,6 +215,8 @@ function PrivacyPolicy() {
                 <li><strong className="text-white">Modification:</strong> You can update your profile information, bookmarks, and notes at any time</li>
                 <li><strong className="text-white">Deletion:</strong> You can delete your account, bookmarks, notes, and categories at any time</li>
                 <li><strong className="text-white">Encryption:</strong> You control your note encryption key and can change it at any time</li>
+                <li><strong className="text-white">MFA Management:</strong> You can enable, disable, or regenerate backup codes for Multi-Factor Authentication at any time</li>
+                <li><strong className="text-white">Password Management:</strong> You can change your password at any time, with password strength requirements and history checks</li>
                 <li><strong className="text-white">Data Export:</strong> You can view and export your data through the application interface</li>
               </ul>
             </section>
@@ -235,14 +237,99 @@ function PrivacyPolicy() {
               <h2 className="text-2xl font-semibold text-white mb-4">
                 7. Security Measures
               </h2>
+              <p className="mb-4 text-gray-300">
+                Lynx implements comprehensive security measures to protect your data and account:
+              </p>
+              
+              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+                7.1 Encryption and Data Protection
+              </h3>
               <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li>All data transmission uses HTTPS encryption</li>
-                <li>Note content is encrypted at rest with AES-256-GCM</li>
-                <li>Passwords are hashed with bcrypt</li>
-                <li>JWT tokens are signed and validated on every request</li>
-                <li>SQL injection protection through parameterized queries</li>
-                <li>Regular security updates and monitoring</li>
+                <li><strong className="text-white">HTTPS Encryption:</strong> All data transmission uses HTTPS/TLS encryption</li>
+                <li><strong className="text-white">Note Encryption:</strong> Note content is encrypted at rest with AES-256-GCM encryption</li>
+                <li><strong className="text-white">Password Hashing:</strong> Passwords are hashed using bcrypt with 12 rounds (industry-standard secure hashing)</li>
+                <li><strong className="text-white">Password History:</strong> The system prevents reuse of your last 5 passwords to enhance security</li>
+                <li><strong className="text-white">Sensitive Data Encryption:</strong> System-level sensitive data (API keys, MFA secrets) are encrypted before storage</li>
               </ul>
+              
+              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+                7.2 Multi-Factor Authentication (MFA)
+              </h3>
+              <p className="mb-4 text-gray-300">
+                Lynx supports optional Multi-Factor Authentication for enhanced account security:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+                <li><strong className="text-white">TOTP Support:</strong> Compatible with authenticator apps (Google Authenticator, Authy, Microsoft Authenticator, etc.)</li>
+                <li><strong className="text-white">Backup Codes:</strong> One-time backup codes are provided for account recovery</li>
+                <li><strong className="text-white">Secure Storage:</strong> MFA secrets are encrypted before storage in the database</li>
+                <li><strong className="text-white">Optional Feature:</strong> MFA can be enabled or disabled at any time in your account settings</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+                7.3 Authentication and Session Security
+              </h3>
+              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+                <li><strong className="text-white">JWT Tokens:</strong> Secure JSON Web Tokens are signed and validated on every request</li>
+                <li><strong className="text-white">Token Refresh:</strong> Access tokens are automatically refreshed before expiration</li>
+                <li><strong className="text-white">CSRF Protection:</strong> Cross-Site Request Forgery (CSRF) protection is implemented for all state-changing requests</li>
+                <li><strong className="text-white">Rate Limiting:</strong> Login attempts and API requests are rate-limited to prevent brute-force attacks</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+                7.4 Input Validation and XSS Prevention
+              </h3>
+              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+                <li><strong className="text-white">Input Validation:</strong> All user inputs are validated and sanitized before processing</li>
+                <li><strong className="text-white">XSS Protection:</strong> Cross-Site Scripting (XSS) attacks are prevented through HTML sanitization</li>
+                <li><strong className="text-white">File Upload Security:</strong> File uploads are validated for type, size, and dimensions to prevent malicious uploads</li>
+                <li><strong className="text-white">SQL Injection Protection:</strong> All database queries use parameterized statements to prevent SQL injection</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+                7.5 Security Headers
+              </h3>
+              <p className="mb-4 text-gray-300">
+                Lynx implements comprehensive security headers to protect against common web vulnerabilities:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+                <li><strong className="text-white">Content Security Policy (CSP):</strong> Restricts resource loading to prevent XSS attacks</li>
+                <li><strong className="text-white">Strict Transport Security (HSTS):</strong> Forces HTTPS connections</li>
+                <li><strong className="text-white">X-Frame-Options:</strong> Prevents clickjacking attacks</li>
+                <li><strong className="text-white">X-Content-Type-Options:</strong> Prevents MIME type sniffing</li>
+                <li><strong className="text-white">Referrer Policy:</strong> Controls referrer information sharing</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+                7.6 Password Security Requirements
+              </h3>
+              <p className="mb-4 text-gray-300">
+                To ensure strong passwords, Lynx enforces the following requirements:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+                <li>Minimum 12 characters in length</li>
+                <li>At least one uppercase letter (A-Z)</li>
+                <li>At least one lowercase letter (a-z)</li>
+                <li>At least one number (0-9)</li>
+                <li>At least one special character (!@#$%^&*...)</li>
+                <li>Cannot reuse any of your last 5 passwords</li>
+                <li>Real-time password strength meter provides visual feedback during password creation</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+                7.7 Logging and Monitoring
+              </h3>
+              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+                <li><strong className="text-white">Secure Logging:</strong> All logs are sanitized to remove sensitive information (passwords, tokens, API keys)</li>
+                <li><strong className="text-white">Error Monitoring:</strong> System errors are logged securely without exposing sensitive user data</li>
+                <li><strong className="text-white">Access Logging:</strong> Login attempts and authentication events are logged for security monitoring</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+                7.8 Regular Security Updates
+              </h3>
+              <p className="mb-4 text-gray-300">
+                We regularly update our security measures and monitor for new threats. Security patches and updates are applied promptly to maintain the highest level of protection for your data.
+              </p>
             </section>
 
             <section className="mb-8">

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { passwordResetAPI } from '../services/api';
+import lynxLogo from '../lynx.svg';
 
 function ForgotPassword() {
   const navigate = useNavigate();
@@ -30,9 +31,9 @@ function ForgotPassword() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="bg-white p-8 rounded-lg shadow-xl w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center mb-6 text-gray-800">
-          Lynx
-        </h1>
+        <div className="flex justify-center mb-6">
+          <img src={lynxLogo} alt="Lynx" className="w-[200px] h-auto" />
+        </div>
         <h2 className="text-xl font-semibold text-center mb-6 text-gray-600">
           Reset Password
         </h2>

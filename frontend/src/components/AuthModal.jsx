@@ -91,20 +91,14 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
     });
     setError('');
     
+    // Only validate password requirements when typing in the password field
+    // Don't reset requirements when typing in confirm password or other fields
     if (isRegister && name === 'password') {
       const validation = validatePassword(value);
       setPasswordErrors(validation.errors);
       setPasswordRequirements(validation.requirements);
-    } else if (name !== 'password') {
-      setPasswordErrors([]);
-      setPasswordRequirements({
-        length: false,
-        uppercase: false,
-        lowercase: false,
-        number: false,
-        special: false
-      });
     }
+    // Removed the else clause that was resetting password requirements
   };
 
   const handleMFAInputChange = (index, value) => {
@@ -432,6 +426,63 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
                 )}
               </button>
             </div>
+            {isRegister && formData.password && (
+              <div className="mt-2 text-xs">
+                <p className="font-medium mb-2 text-gray-300">Password Requirements:</p>
+                <ul className="space-y-1">
+                  <li className={`flex items-center ${passwordRequirements.length ? 'text-green-400' : 'text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.length ? 'text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.length ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    At least 12 characters
+                  </li>
+                  <li className={`flex items-center ${passwordRequirements.uppercase ? 'text-green-400' : 'text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.uppercase ? 'text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.uppercase ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    One uppercase letter (A-Z)
+                  </li>
+                  <li className={`flex items-center ${passwordRequirements.lowercase ? 'text-green-400' : 'text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.lowercase ? 'text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.lowercase ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    One lowercase letter (a-z)
+                  </li>
+                  <li className={`flex items-center ${passwordRequirements.number ? 'text-green-400' : 'text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.number ? 'text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.number ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    One number (0-9)
+                  </li>
+                  <li className={`flex items-center ${passwordRequirements.special ? 'text-green-400' : 'text-gray-400'}`}>
+                    <svg className={`w-4 h-4 mr-2 ${passwordRequirements.special ? 'text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      {passwordRequirements.special ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    One special character (!@#$%^&*...)
+                  </li>
+                </ul>
+              </div>
+            )}
           </div>
 
           {isRegister && (
@@ -468,17 +519,6 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
                   </button>
                 </div>
               </div>
-
-              {passwordErrors.length > 0 && (
-                <div className="p-3 bg-yellow-900/30 border border-yellow-600 text-yellow-300 rounded text-sm">
-                  <p className="font-medium mb-1">Password Requirements:</p>
-                  <ul className="list-disc list-inside space-y-1">
-                    {passwordErrors.map((err, idx) => (
-                      <li key={idx}>{err}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </>
           )}
 
