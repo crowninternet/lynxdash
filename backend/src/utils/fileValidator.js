@@ -145,7 +145,7 @@ export async function validateImageFile(file, maxWidth = 1920) {
     const dimensions = await getImageDimensions(file.path);
     if (dimensions) {
       if (dimensions.width > maxWidth) {
-        return { valid: false, error: `Image width (${dimensions.width}px) exceeds maximum allowed width of ${maxWidth}px` };
+        return { valid: false, error: `Image width (${dimensions.width}px) exceeds maximum allowed width of ${maxWidth}px. Please resize the image before uploading.` };
       }
     }
   } catch (error) {

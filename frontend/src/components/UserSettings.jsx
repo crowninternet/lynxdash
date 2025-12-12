@@ -322,6 +322,17 @@ function UserSettings({ user, onClose, onUpdate }) {
         setPreviewUrl(null);
         return;
       }
+      
+      // Validate file type (only PNG and JPG)
+      const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+      if (!allowedTypes.includes(file.type)) {
+        setError('Only PNG and JPG files are allowed');
+        e.target.value = ''; // Reset file input
+        setSelectedFile(null);
+        setPreviewUrl(null);
+        return;
+      }
+      
       // Validate file size (max 20MB)
       if (file.size > 20 * 1024 * 1024) {
         setError('Image size must be less than 20MB');
@@ -335,10 +346,30 @@ function UserSettings({ user, onClose, onUpdate }) {
       setSuccess('');
       setSelectedFile(file);
       
-      // Create preview URL for display
+      // Create preview URL for display and check dimensions
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreviewUrl(reader.result);
+      reader.onloadend = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          // Check image width
+          if (img.width > 1920) {
+            setError(`Image width (${img.width}px) exceeds maximum allowed width of 1920px. Please resize the image before uploading.`);
+            e.target.value = ''; // Reset file input
+            setSelectedFile(null);
+            setPreviewUrl(null);
+            return;
+          }
+          // Image is valid, set preview
+          setPreviewUrl(event.target.result);
+        };
+        img.onerror = () => {
+          console.error('Error loading image for dimension check');
+          setError('Error reading image file. Please try another image.');
+          e.target.value = '';
+          setSelectedFile(null);
+          setPreviewUrl(null);
+        };
+        img.src = event.target.result;
       };
       reader.onerror = () => {
         console.error('FileReader error:', reader.error);
