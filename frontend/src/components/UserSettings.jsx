@@ -27,6 +27,7 @@ function UserSettings({ user, onClose, onUpdate }) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [passwordErrors, setPasswordErrors] = useState([]);
+  const [passwordStrength, setPasswordStrength] = useState({ score: 0, label: '', color: '', percentage: 0 });
   const [zipCodeLocation, setZipCodeLocation] = useState('');
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [cipherKeyData, setCipherKeyData] = useState({
@@ -266,6 +267,8 @@ function UserSettings({ user, onClose, onUpdate }) {
 
   const validatePassword = (password) => {
     const errors = [];
+    const strength = calculatePasswordStrength(password);
+    
     if (password.length < 8) {
       errors.push('At least 8 characters');
     }
@@ -281,7 +284,57 @@ function UserSettings({ user, onClose, onUpdate }) {
     if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
       errors.push('One special character');
     }
-    return errors;
+    return { errors, strength };
+  };
+
+  const calculatePasswordStrength = (password) => {
+    if (!password) return { score: 0, label: '', color: '' };
+    
+    let score = 0;
+    
+    // Length scoring
+    if (password.length >= 8) score += 1;
+    if (password.length >= 12) score += 1;
+    if (password.length >= 16) score += 1;
+    
+    // Character variety scoring
+    if (/[a-z]/.test(password)) score += 1;
+    if (/[A-Z]/.test(password)) score += 1;
+    if (/[0-9]/.test(password)) score += 1;
+    if (/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) score += 1;
+    
+    // Bonus for mixed case and numbers
+    if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+    if (/[0-9]/.test(password) && /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) score += 1;
+    
+    // Penalty for common patterns
+    if (/(.)\1{2,}/.test(password)) score -= 1; // Repeated characters
+    if (/123|abc|qwe|password/i.test(password)) score -= 2; // Common sequences
+    
+    // Clamp score between 0 and 10
+    score = Math.max(0, Math.min(10, score));
+    
+    let label = '';
+    let color = '';
+    
+    if (score <= 2) {
+      label = 'Very Weak';
+      color = 'bg-red-500';
+    } else if (score <= 4) {
+      label = 'Weak';
+      color = 'bg-orange-500';
+    } else if (score <= 6) {
+      label = 'Fair';
+      color = 'bg-yellow-500';
+    } else if (score <= 8) {
+      label = 'Good';
+      color = 'bg-blue-500';
+    } else {
+      label = 'Strong';
+      color = 'bg-green-500';
+    }
+    
+    return { score, label, color, percentage: (score / 10) * 100 };
   };
 
   const handleProfileChange = (e) => {
@@ -304,10 +357,12 @@ function UserSettings({ user, onClose, onUpdate }) {
     
     // Validate password in real-time if it's the new password field
     if (name === 'newPassword') {
-      const errors = validatePassword(value);
-      setPasswordErrors(errors);
+      const validation = validatePassword(value);
+      setPasswordErrors(validation.errors);
+      setPasswordStrength(validation.strength);
     } else {
       setPasswordErrors([]);
+      setPasswordStrength({ score: 0, label: '', color: '', percentage: 0 });
     }
   };
 
@@ -560,7 +615,8 @@ function UserSettings({ user, onClose, onUpdate }) {
     }
 
     const passwordValidation = validatePassword(passwordData.newPassword);
-    if (passwordValidation.length > 0) {
+    if (passwordValidation.errors.length > 0) {
+      setPasswordErrors(passwordValidation.errors);
       setError('Password does not meet requirements');
       return;
     }
@@ -576,6 +632,7 @@ function UserSettings({ user, onClose, onUpdate }) {
         confirmPassword: ''
       });
       setPasswordErrors([]);
+      setPasswordStrength({ score: 0, label: '', color: '', percentage: 0 });
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'An error occurred';
       const errorDetails = err.response?.data?.errors;
@@ -1358,6 +1415,22 @@ function UserSettings({ user, onClose, onUpdate }) {
                   minLength={8}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                 />
+                {passwordData.newPassword && (
+                  <div className="mt-2">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                        Password Strength: <span className={`font-semibold ${passwordStrength.color.replace('bg-', 'text-')}`}>{passwordStrength.label || 'N/A'}</span>
+                      </span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">{passwordStrength.score}/10</span>
+                    </div>
+                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                      <div
+                        className={`h-2 rounded-full transition-all duration-300 ${passwordStrength.color}`}
+                        style={{ width: `${passwordStrength.percentage}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
                 {passwordErrors.length > 0 && (
                   <div className="mt-2 text-xs text-gray-600 dark:text-gray-400">
                     <p className="font-medium mb-1">Password must contain:</p>

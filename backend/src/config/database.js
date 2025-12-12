@@ -247,6 +247,18 @@ try {
   }
 }
 
+// Run password history migration if table doesn't exist
+try {
+  const passwordHistoryMigrationPath = join(__dirname, '../../migrations/add_password_history.sql');
+  const passwordHistoryMigrationSQL = readFileSync(passwordHistoryMigrationPath, 'utf8');
+  db.exec(passwordHistoryMigrationSQL);
+} catch (error) {
+  // Table might already exist, ignore error
+  if (!error.message.includes('already exists')) {
+    console.warn('Password history migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

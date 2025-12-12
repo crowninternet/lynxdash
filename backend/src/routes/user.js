@@ -347,7 +347,7 @@ router.put('/password', [
     }
 
     try {
-      const user = User.findById(req.user.id);
+      const user = User.findByIdWithPassword(req.user.id);
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
@@ -355,6 +355,16 @@ router.put('/password', [
       // Verify current password
       if (!User.verifyPassword(user, req.body.currentPassword)) {
         return res.status(401).json({ message: 'Current password is incorrect' });
+      }
+
+      // Check if new password matches current password
+      if (User.verifyPassword(user, req.body.newPassword)) {
+        return res.status(400).json({ message: 'New password must be different from current password' });
+      }
+
+      // Check password history (prevent reuse of last 5 passwords)
+      if (User.checkPasswordHistory(req.user.id, req.body.newPassword, 5)) {
+        return res.status(400).json({ message: 'Password was recently used. Please choose a different password.' });
       }
 
       // Validate new password strength
