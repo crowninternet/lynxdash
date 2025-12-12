@@ -8,6 +8,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- **Input Validation & Sanitization Implementation (Phase 5)**: Comprehensive input validation and sanitization for all API endpoints
+  - Created input validation middleware (`backend/src/middleware/inputValidator.js`) with reusable validation functions:
+    * `validateIdParam()` - Validates ID parameters (must be positive integer)
+    * `validateQueryParams` - Validates common query parameters (category_id, favorites, search queries)
+    * Sanitization helpers for strings, URLs, integers, search queries, and filenames
+  - Created file validation utility (`backend/src/utils/fileValidator.js`) with comprehensive file security:
+    * Magic byte validation to verify actual file type matches mimetype
+    * File type restriction: Only PNG and JPG files allowed for background images
+    * File size limit: Maximum 20MB
+    * Image dimension validation: Maximum width of 1920 pixels
+    * File extension validation
+    * Image dimension extraction using sharp library
+  - Created sanitization utility (`backend/src/utils/sanitizer.js`) with functions for:
+    * String sanitization (removes null bytes, control characters)
+    * URL sanitization and validation
+    * Integer sanitization with min/max bounds
+    * Search query sanitization (removes dangerous characters, limits length)
+    * Filename sanitization (prevents path traversal)
+  - Updated all route files with parameter and query validation:
+    * `bookmarks.js` - Added ID parameter validation, query parameter validation, search query sanitization
+    * `notes.js` - Added ID parameter validation, query parameter validation, search query sanitization
+    * `categories.js` - Added ID parameter validation
+    * `note-categories.js` - Added ID parameter validation
+    * `admin.js` - Added comprehensive ID parameter validation for all admin endpoints
+    * `user.js` - Enhanced file upload security with magic byte validation, PNG/JPG restriction, max 20MB, max width 1920px
+    * `weather.js` - Added zip_code query parameter validation (5 digits)
+  - Security improvements:
+    * All URL parameters validated before use (prevents injection attacks)
+    * All query parameters validated (category_id, favorites, search queries)
+    * File uploads validated using magic bytes (prevents file type spoofing)
+    * Search queries sanitized to prevent injection
+    * Error messages standardized to prevent information disclosure
+    * Invalid inputs properly rejected with clear error messages
 - **Fix Information Disclosure**: Password reset token verification endpoint no longer exposes user email addresses
   - Removed email field from `/api/auth/verify-reset-token/:token` response
   - Updated frontend ResetPassword component to remove email display

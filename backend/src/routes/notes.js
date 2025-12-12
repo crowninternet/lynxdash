@@ -1,8 +1,10 @@
 import express from 'express';
-import { body, validationResult } from 'express-validator';
+import { body, validationResult, param, query } from 'express-validator';
 import Note from '../models/Note.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { csrfProtection } from '../middleware/csrf.js';
+import { validateIdParam, validateQueryParams } from '../middleware/inputValidator.js';
+import { sanitizeSearchQuery } from '../utils/sanitizer.js';
 
 const router = express.Router();
 
@@ -12,49 +14,77 @@ router.use(authenticateToken);
 router.use(csrfProtection);
 
 // Get all notes
-router.get('/', (req, res) => {
-  try {
-    const { category_id, favorites } = req.query;
-    const favoritesOnly = favorites === 'true' || favorites === '1';
-    const notes = Note.findAllByUserId(req.user.id, category_id || null, favoritesOnly);
-    res.json(notes);
-  } catch (error) {
-    console.error('Error fetching notes:', error);
-    res.status(500).json({ message: 'Error fetching notes' });
+router.get('/', [
+  validateQueryParams.categoryId(),
+  validateQueryParams.favorites(),
+  (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      
+      const { category_id, favorites } = req.query;
+      const favoritesOnly = favorites === 'true' || favorites === '1';
+      const notes = Note.findAllByUserId(req.user.id, category_id || null, favoritesOnly);
+      res.json(notes);
+    } catch (error) {
+      console.error('Error fetching notes:', error);
+      res.status(500).json({ message: 'Error fetching notes' });
+    }
   }
-});
+]);
 
 // Search notes
-router.get('/search', (req, res) => {
-  try {
-    const { q } = req.query;
-    if (!q) {
-      return res.status(400).json({ message: 'Search query is required' });
+router.get('/search', [
+  validateQueryParams.searchQuery(),
+  (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      
+      const { q } = req.query;
+      if (!q) {
+        return res.status(400).json({ message: 'Search query is required' });
+      }
+      
+      // Sanitize search query
+      const sanitizedQuery = sanitizeSearchQuery(q);
+      const notes = Note.search(req.user.id, sanitizedQuery);
+      res.json(notes);
+    } catch (error) {
+      console.error('Error searching notes:', error);
+      res.status(500).json({ message: 'Error searching notes' });
     }
-    const notes = Note.search(req.user.id, q);
-    res.json(notes);
-  } catch (error) {
-    console.error('Error searching notes:', error);
-    res.status(500).json({ message: 'Error searching notes' });
   }
-});
+]);
 
 // Get single note (decrypted)
-router.get('/:id', (req, res) => {
-  try {
-    const note = Note.findByIdDecrypted(parseInt(req.params.id), req.user.id);
-    if (!note) {
-      return res.status(404).json({ message: 'Note not found' });
+router.get('/:id', [
+  validateIdParam(),
+  (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      
+      const note = Note.findByIdDecrypted(req.params.id, req.user.id);
+      if (!note) {
+        return res.status(404).json({ message: 'Note not found' });
+      }
+      res.json(note);
+    } catch (error) {
+      console.error('Error fetching note:', error);
+      if (error.message && error.message.includes('cipher key')) {
+        return res.status(400).json({ message: error.message });
+      }
+      res.status(500).json({ message: 'Error fetching note' });
     }
-    res.json(note);
-  } catch (error) {
-    console.error('Error fetching note:', error);
-    if (error.message.includes('cipher key')) {
-      return res.status(400).json({ message: error.message });
-    }
-    res.status(500).json({ message: 'Error fetching note' });
   }
-});
+]);
 
 // Create note
 router.post('/', [
@@ -107,6 +137,7 @@ router.post('/', [
 
 // Update note
 router.put('/:id', [
+  validateIdParam(),
   body('title').optional().trim().notEmpty(),
   body('content').optional().notEmpty(),
   body('description').optional().trim(),
@@ -126,7 +157,7 @@ router.put('/:id', [
     }
 
     try {
-      const note = Note.findById(parseInt(req.params.id), req.user.id);
+      const note = Note.findById(req.params.id, req.user.id);
       if (!note) {
         return res.status(404).json({ message: 'Note not found' });
       }
@@ -144,7 +175,7 @@ router.put('/:id', [
         updates.icon_url = req.body.icon_url && req.body.icon_url.trim() !== '' ? req.body.icon_url.trim() : null;
       }
 
-      const updated = Note.update(parseInt(req.params.id), req.user.id, updates);
+      const updated = Note.update(req.params.id, req.user.id, updates);
       res.json(updated);
     } catch (error) {
       console.error('Error updating note:', error);
@@ -157,20 +188,27 @@ router.put('/:id', [
 ]);
 
 // Delete note
-router.delete('/:id', (req, res) => {
-  try {
-    const note = Note.findById(parseInt(req.params.id), req.user.id);
-    if (!note) {
-      return res.status(404).json({ message: 'Note not found' });
+router.delete('/:id', [
+  validateIdParam(),
+  (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      
+      const note = Note.findById(req.params.id, req.user.id);
+      if (!note) {
+        return res.status(404).json({ message: 'Note not found' });
+      }
+      Note.delete(req.params.id, req.user.id);
+      res.json({ message: 'Note deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting note:', error);
+      res.status(500).json({ message: 'Error deleting note' });
     }
-
-    Note.delete(parseInt(req.params.id), req.user.id);
-    res.json({ message: 'Note deleted successfully' });
-  } catch (error) {
-    console.error('Error deleting note:', error);
-    res.status(500).json({ message: 'Error deleting note' });
   }
-});
+]);
 
 // Update note order
 router.post('/reorder', [

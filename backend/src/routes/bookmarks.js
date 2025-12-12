@@ -1,9 +1,11 @@
 import express from 'express';
-import { body, validationResult } from 'express-validator';
+import { body, validationResult, param, query } from 'express-validator';
 import Bookmark from '../models/Bookmark.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { fetchFavicon } from '../utils/favicon.js';
 import { csrfProtection } from '../middleware/csrf.js';
+import { validateIdParam, validateQueryParams } from '../middleware/inputValidator.js';
+import { sanitizeSearchQuery } from '../utils/sanitizer.js';
 
 const router = express.Router();
 
@@ -13,46 +15,74 @@ router.use(authenticateToken);
 router.use(csrfProtection);
 
 // Get all bookmarks
-router.get('/', (req, res) => {
-  try {
-    const { category_id, favorites } = req.query;
-    const favoritesOnly = favorites === 'true' || favorites === '1';
-    const bookmarks = Bookmark.findAllByUserId(req.user.id, category_id || null, favoritesOnly);
-    res.json(bookmarks);
-  } catch (error) {
-    console.error('Error fetching bookmarks:', error);
-    res.status(500).json({ message: 'Error fetching bookmarks' });
+router.get('/', [
+  validateQueryParams.categoryId(),
+  validateQueryParams.favorites(),
+  (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      
+      const { category_id, favorites } = req.query;
+      const favoritesOnly = favorites === 'true' || favorites === '1';
+      const bookmarks = Bookmark.findAllByUserId(req.user.id, category_id || null, favoritesOnly);
+      res.json(bookmarks);
+    } catch (error) {
+      console.error('Error fetching bookmarks:', error);
+      res.status(500).json({ message: 'Error fetching bookmarks' });
+    }
   }
-});
+]);
 
 // Search bookmarks
-router.get('/search', (req, res) => {
-  try {
-    const { q } = req.query;
-    if (!q) {
-      return res.status(400).json({ message: 'Search query is required' });
+router.get('/search', [
+  validateQueryParams.searchQuery(),
+  (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      
+      const { q } = req.query;
+      if (!q) {
+        return res.status(400).json({ message: 'Search query is required' });
+      }
+      
+      // Sanitize search query
+      const sanitizedQuery = sanitizeSearchQuery(q);
+      const bookmarks = Bookmark.search(req.user.id, sanitizedQuery);
+      res.json(bookmarks);
+    } catch (error) {
+      console.error('Error searching bookmarks:', error);
+      res.status(500).json({ message: 'Error searching bookmarks' });
     }
-    const bookmarks = Bookmark.search(req.user.id, q);
-    res.json(bookmarks);
-  } catch (error) {
-    console.error('Error searching bookmarks:', error);
-    res.status(500).json({ message: 'Error searching bookmarks' });
   }
-});
+]);
 
 // Get single bookmark
-router.get('/:id', (req, res) => {
-  try {
-    const bookmark = Bookmark.findById(parseInt(req.params.id), req.user.id);
-    if (!bookmark) {
-      return res.status(404).json({ message: 'Bookmark not found' });
+router.get('/:id', [
+  validateIdParam(),
+  (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      
+      const bookmark = Bookmark.findById(req.params.id, req.user.id);
+      if (!bookmark) {
+        return res.status(404).json({ message: 'Bookmark not found' });
+      }
+      res.json(bookmark);
+    } catch (error) {
+      console.error('Error fetching bookmark:', error);
+      res.status(500).json({ message: 'Error fetching bookmark' });
     }
-    res.json(bookmark);
-  } catch (error) {
-    console.error('Error fetching bookmark:', error);
-    res.status(500).json({ message: 'Error fetching bookmark' });
   }
-});
+]);
 
 // Create bookmark
 router.post('/', [
@@ -125,6 +155,7 @@ router.post('/', [
 
 // Update bookmark
 router.put('/:id', [
+  validateIdParam(),
   body('title').optional().trim().notEmpty(),
   body('url').optional().isURL({ 
     require_protocol: false,
@@ -140,8 +171,6 @@ router.put('/:id', [
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-      console.error('Validation errors:', errors.array());
-      console.error('Request body:', req.body);
       return res.status(400).json({ 
         message: 'Validation failed',
         errors: errors.array() 
@@ -149,7 +178,7 @@ router.put('/:id', [
     }
 
     try {
-      const bookmark = Bookmark.findById(parseInt(req.params.id), req.user.id);
+      const bookmark = Bookmark.findById(req.params.id, req.user.id);
       if (!bookmark) {
         return res.status(404).json({ message: 'Bookmark not found' });
       }
@@ -203,7 +232,7 @@ router.put('/:id', [
         }
       }
 
-      const updated = Bookmark.update(parseInt(req.params.id), req.user.id, updates);
+      const updated = Bookmark.update(req.params.id, req.user.id, updates);
       res.json(updated);
     } catch (error) {
       console.error('Error updating bookmark:', error);
@@ -213,20 +242,27 @@ router.put('/:id', [
 ]);
 
 // Delete bookmark
-router.delete('/:id', (req, res) => {
-  try {
-    const bookmark = Bookmark.findById(parseInt(req.params.id), req.user.id);
-    if (!bookmark) {
-      return res.status(404).json({ message: 'Bookmark not found' });
+router.delete('/:id', [
+  validateIdParam(),
+  (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+      
+      const bookmark = Bookmark.findById(req.params.id, req.user.id);
+      if (!bookmark) {
+        return res.status(404).json({ message: 'Bookmark not found' });
+      }
+      Bookmark.delete(req.params.id, req.user.id);
+      res.json({ message: 'Bookmark deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting bookmark:', error);
+      res.status(500).json({ message: 'Error deleting bookmark' });
     }
-
-    Bookmark.delete(parseInt(req.params.id), req.user.id);
-    res.json({ message: 'Bookmark deleted successfully' });
-  } catch (error) {
-    console.error('Error deleting bookmark:', error);
-    res.status(500).json({ message: 'Error deleting bookmark' });
   }
-});
+]);
 
 // Update bookmark order
 router.post('/reorder', [

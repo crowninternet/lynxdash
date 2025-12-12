@@ -18,6 +18,7 @@ import emailService from '../services/email.js';
 import { mfaVerificationLimiter } from '../middleware/rateLimiter.js';
 import { csrfProtection } from '../middleware/csrf.js';
 import { sanitizeError, sanitizeEmail } from '../utils/logSanitizer.js';
+import { validateImageFile, cleanupFile } from '../utils/fileValidator.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -51,11 +52,16 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-  // Accept only image files
-  if (file.mimetype.startsWith('image/')) {
+  // Accept only PNG and JPG files
+  const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+  const allowedExtensions = ['.png', '.jpg', '.jpeg'];
+  
+  const ext = path.extname(file.originalname).toLowerCase();
+  
+  if (allowedMimeTypes.includes(file.mimetype) && allowedExtensions.includes(ext)) {
     cb(null, true);
   } else {
-    cb(new Error('Only image files are allowed'), false);
+    cb(new Error('Only PNG and JPG files are allowed'), false);
   }
 };
 
@@ -74,10 +80,17 @@ router.post('/upload-background-image', upload.single('background_image'), async
       return res.status(400).json({ message: 'No image file provided' });
     }
 
+    // Comprehensive file validation
+    const validation = await validateImageFile(req.file, 1920);
+    if (!validation.valid) {
+      cleanupFile(req.file.path);
+      return res.status(400).json({ message: validation.error || 'Invalid file' });
+    }
+
     const user = await User.findById(req.user.id);
     if (!user) {
       // Delete uploaded file if user not found
-      fs.unlinkSync(req.file.path);
+      cleanupFile(req.file.path);
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -112,10 +125,10 @@ router.post('/upload-background-image', upload.single('background_image'), async
       created_at: updatedUser.created_at
     });
   } catch (error) {
-    console.error('Error uploading background image:', sanitizeError(error));
+    console.error('Error uploading background image:', sanitizeError(error), 'user_id:', req.user.id);
     // Delete uploaded file on error
-    if (req.file && fs.existsSync(req.file.path)) {
-      fs.unlinkSync(req.file.path);
+    if (req.file) {
+      cleanupFile(req.file.path);
     }
     res.status(500).json({ message: 'Error uploading background image' });
   }
