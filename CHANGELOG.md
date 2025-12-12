@@ -8,6 +8,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- **Logging Security Implementation (Phase 10)**: Sanitize sensitive data from logs to prevent data leakage
+  - Created log sanitization utility (`backend/src/utils/logSanitizer.js`) with comprehensive sanitization functions:
+    * `sanitizeToken()` - Masks tokens (shows first 8 chars + '...')
+    * `sanitizeEmail()` - Masks email addresses (shows first 3 chars + '***')
+    * `sanitizeUsername()` - Masks usernames (shows first 3 chars + '***')
+    * `sanitizeVerificationCode()` - Masks verification codes (shows '******')
+    * `sanitizeError()` - Removes sensitive fields from error objects
+    * `sanitizeRequest()` - Sanitizes Express request objects
+    * `safeLogger` - Safe logger wrapper that automatically sanitizes data
+  - Updated all logging statements in authentication routes (`backend/src/routes/auth.js`):
+    * Registration errors sanitized
+    * Login errors sanitized
+    * Token refresh errors sanitized
+    * Password reset errors sanitized
+    * Email verification errors sanitized
+    * MFA verification errors sanitized
+    * CSRF token generation errors sanitized
+    * All error logs now exclude sensitive data (passwords, tokens, emails)
+  - Updated all logging statements in user routes (`backend/src/routes/user.js`):
+    * Profile update errors sanitized
+    * Password update errors sanitized
+    * Cipher key errors sanitized
+    * MFA setup/verification errors sanitized
+    * Account deletion errors sanitized
+    * All error logs include user_id but exclude sensitive data
+  - Updated all logging statements in email service (`backend/src/services/email.js`):
+    * SendGrid initialization errors sanitized
+    * Email sending errors sanitized
+    * Email addresses masked in logs
+    * API key errors sanitized
+    * All email-related logs exclude sensitive data
+  - Security improvements:
+    * Tokens never logged in full (only first 8 characters)
+    * Email addresses masked in logs
+    * Passwords never logged
+    * Verification codes never logged
+    * API keys never logged
+    * Error objects sanitized to remove sensitive fields
+    * Stack traces only shown in development mode
 - **Security Headers Implementation (Phase 4)**: Comprehensive security headers for enhanced protection
   - Content-Security-Policy (CSP): Restricts resource loading to prevent XSS attacks
     * Default source restricted to same-origin

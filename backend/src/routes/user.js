@@ -17,6 +17,7 @@ import { authenticateToken } from '../middleware/auth.js';
 import emailService from '../services/email.js';
 import { mfaVerificationLimiter } from '../middleware/rateLimiter.js';
 import { csrfProtection } from '../middleware/csrf.js';
+import { sanitizeError, sanitizeEmail } from '../utils/logSanitizer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -87,7 +88,7 @@ router.post('/upload-background-image', upload.single('background_image'), async
         try {
           fs.unlinkSync(oldImagePath);
         } catch (err) {
-          console.error('Error deleting old image:', err);
+          console.error('Error deleting old image:', sanitizeError(err));
         }
       }
     }
@@ -111,7 +112,7 @@ router.post('/upload-background-image', upload.single('background_image'), async
       created_at: updatedUser.created_at
     });
   } catch (error) {
-    console.error('Error uploading background image:', error);
+    console.error('Error uploading background image:', sanitizeError(error));
     // Delete uploaded file on error
     if (req.file && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
@@ -141,7 +142,7 @@ router.get('/profile', async (req, res) => {
       created_at: user.created_at
     });
   } catch (error) {
-    console.error('Error fetching profile:', error);
+    console.error('Error fetching profile:', sanitizeError(error), 'user_id:', req.user.id);
     res.status(500).json({ message: 'Error fetching profile' });
   }
 });
@@ -220,7 +221,7 @@ router.put('/profile', [
             email: newEmail
           });
         } catch (emailError) {
-          console.error('Error sending verification email:', emailError);
+          console.error('Error sending verification email:', sanitizeError(emailError), 'for email:', sanitizeEmail(user.pending_email));
           // Revert the pending email change
           db.prepare('UPDATE users SET pending_email = NULL, verification_code = NULL, verification_expires_at = NULL, is_verified = ? WHERE id = ?').run(user.is_verified ? 1 : 0, req.user.id);
           return res.status(500).json({ 
@@ -244,7 +245,7 @@ router.put('/profile', [
             try {
               fs.unlinkSync(oldImagePath);
             } catch (err) {
-              console.error('Error deleting old image:', err);
+              console.error('Error deleting old image:', sanitizeError(err));
             }
           }
         }
@@ -266,7 +267,7 @@ router.put('/profile', [
         created_at: updatedUser.created_at
       });
     } catch (error) {
-      console.error('Error updating profile:', error);
+      console.error('Error updating profile:', sanitizeError(error), 'user_id:', req.user.id);
       res.status(500).json({ message: 'Error updating profile' });
     }
   }
@@ -306,7 +307,7 @@ router.put('/password', [
       User.updatePassword(req.user.id, req.body.newPassword);
       res.json({ message: 'Password updated successfully' });
     } catch (error) {
-      console.error('Error updating password:', error);
+      console.error('Error updating password:', sanitizeError(error), 'user_id:', req.user.id);
       res.status(500).json({ message: 'Error updating password' });
     }
   }
@@ -385,8 +386,7 @@ router.put('/notes-cipher-key', [
       User.setNotesCipherKey(req.user.id, newCipherKey);
       res.json({ message: 'Cipher key updated successfully' });
     } catch (error) {
-      console.error('Error updating cipher key:', error);
-      console.error('Error stack:', error.stack);
+      console.error('Error updating cipher key:', sanitizeError(error), 'user_id:', req.user.id);
       res.status(500).json({ 
         message: 'Error updating cipher key',
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -406,7 +406,7 @@ router.get('/notes-cipher-key', async (req, res) => {
     const hasKey = !!user.notes_cipher_key;
     res.json({ hasKey });
   } catch (error) {
-    console.error('Error checking cipher key:', error);
+    console.error('Error checking cipher key:', sanitizeError(error), 'user_id:', req.user.id);
     res.status(500).json({ message: 'Error checking cipher key' });
   }
 });
@@ -455,7 +455,7 @@ router.get('/export', async (req, res) => {
             noteData.content = '[Decryption failed - content unavailable]';
           }
         } catch (error) {
-          console.error(`Error decrypting note ${note.id}:`, error);
+          console.error(`Error decrypting note ${note.id}:`, sanitizeError(error), 'user_id:', req.user.id);
           noteData.content = '[Decryption error - content unavailable]';
         }
       } else if (note.encrypted_content) {
@@ -524,7 +524,7 @@ router.get('/export', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="lynx-export-${Date.now()}.json"`);
     res.json(exportData);
   } catch (error) {
-    console.error('Error exporting data:', error);
+    console.error('Error exporting data:', sanitizeError(error), 'user_id:', req.user.id);
     res.status(500).json({ message: 'Error exporting data', error: error.message });
   }
 });
@@ -573,7 +573,7 @@ router.delete('/account', [
 
       res.json({ message: 'Account deleted successfully' });
     } catch (error) {
-      console.error('Error deleting account:', error);
+      console.error('Error deleting account:', sanitizeError(error), 'user_id:', req.user.id);
       res.status(500).json({ message: 'Error deleting account', error: error.message });
     }
   }
@@ -590,7 +590,7 @@ router.get('/mfa/status', async (req, res) => {
     }
     res.json(status);
   } catch (error) {
-    console.error('Error getting MFA status:', error);
+    console.error('Error getting MFA status:', sanitizeError(error), 'user_id:', req.user.id);
     res.status(500).json({ message: 'Error getting MFA status' });
   }
 });
@@ -614,7 +614,7 @@ router.post('/mfa/setup', async (req, res) => {
       qrCodeUrl: result.qrCodeUrl
     });
   } catch (error) {
-    console.error('Error setting up MFA:', error);
+    console.error('Error setting up MFA:', sanitizeError(error), 'user_id:', req.user.id);
     res.status(500).json({ message: 'Error setting up MFA' });
   }
 });
@@ -643,7 +643,7 @@ router.post('/mfa/verify-setup', mfaVerificationLimiter, [
       
       res.json({ message: 'MFA setup verified successfully' });
     } catch (error) {
-      console.error('Error verifying MFA setup:', error);
+      console.error('Error verifying MFA setup:', sanitizeError(error), 'user_id:', req.user.id);
       res.status(500).json({ message: 'Error verifying MFA setup' });
     }
   }
@@ -696,7 +696,7 @@ router.post('/mfa/enable', mfaVerificationLimiter, [
         status: status
       });
     } catch (error) {
-      console.error('Error enabling MFA:', error);
+      console.error('Error enabling MFA:', sanitizeError(error), 'user_id:', req.user.id);
       res.status(500).json({ message: 'Error enabling MFA' });
     }
   }
@@ -731,7 +731,7 @@ router.post('/mfa/disable', [
       User.disableMFA(req.user.id);
       res.json({ message: 'MFA disabled successfully' });
     } catch (error) {
-      console.error('Error disabling MFA:', error);
+      console.error('Error disabling MFA:', sanitizeError(error), 'user_id:', req.user.id);
       res.status(500).json({ message: 'Error disabling MFA' });
     }
   }
@@ -746,7 +746,7 @@ router.get('/mfa/backup-codes', async (req, res) => {
     }
     res.json(status);
   } catch (error) {
-    console.error('Error getting backup codes status:', error);
+    console.error('Error getting backup codes status:', sanitizeError(error), 'user_id:', req.user.id);
     res.status(500).json({ message: 'Error getting backup codes status' });
   }
 });
@@ -791,7 +791,7 @@ router.post('/mfa/regenerate-backup-codes', [
         status: status
       });
     } catch (error) {
-      console.error('Error regenerating backup codes:', error);
+      console.error('Error regenerating backup codes:', sanitizeError(error), 'user_id:', req.user.id);
       res.status(500).json({ message: 'Error regenerating backup codes' });
     }
   }
