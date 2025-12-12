@@ -75,11 +75,15 @@ function App() {
                 const data = await response.json();
                 localStorage.setItem('accessToken', data.accessToken);
                 localStorage.setItem('refreshToken', data.refreshToken);
+                if (data.csrfToken) {
+                  localStorage.setItem('csrfToken', data.csrfToken);
+                }
               } else {
                 // Refresh token is invalid, clear everything
                 localStorage.removeItem('user');
                 localStorage.removeItem('accessToken');
                 localStorage.removeItem('refreshToken');
+                localStorage.removeItem('csrfToken');
                 setUser(null);
               }
             }
@@ -98,6 +102,7 @@ function App() {
         localStorage.removeItem('user');
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
+        localStorage.removeItem('csrfToken');
       }
     }
     // Set loading to false immediately - don't wait for token check
@@ -123,10 +128,13 @@ function App() {
    * 
    * This ensures the UI updates instantly and navigation happens immediately.
    */
-  const handleLogin = (userData, accessToken, refreshToken) => {
+  const handleLogin = (userData, accessToken, refreshToken, csrfToken = null) => {
     // Store tokens immediately for API calls
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
+    if (csrfToken) {
+      localStorage.setItem('csrfToken', csrfToken);
+    }
     
     // Store user data in localStorage WITHOUT background_image to avoid quota issues
     const userDataForStorage = { ...userData };
@@ -166,6 +174,7 @@ function App() {
     localStorage.removeItem('user');
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+    localStorage.removeItem('csrfToken');
   };
 
   if (loading) {

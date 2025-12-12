@@ -3,12 +3,15 @@ import { body, validationResult } from 'express-validator';
 import User from '../models/User.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import emailService from '../services/email.js';
+import { csrfProtection } from '../middleware/csrf.js';
 
 const router = express.Router();
 
 // All routes require authentication and admin access
 router.use(authenticateToken);
 router.use(requireAdmin);
+// Apply CSRF protection to all state-changing routes
+router.use(csrfProtection);
 
 // GET /api/admin/users - List all users
 router.get('/users', async (req, res) => {

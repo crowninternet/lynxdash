@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- **CSRF Protection Implementation (Phase 3)**: Token-based CSRF protection for all state-changing requests
+  - Created CSRF middleware (`backend/src/middleware/csrf.js`) with token generation and verification
+  - CSRF tokens generated on login, refresh, and email verification
+  - CSRF tokens stored in memory with 1-hour expiration
+  - Automatic cleanup of expired tokens every 15 minutes
+  - CSRF protection applied to all authenticated routes (POST, PUT, DELETE, PATCH)
+  - CSRF token endpoint: `GET /api/auth/csrf-token` (requires authentication)
+  - ':' is a typo, should be 'GET /api/auth/csrf-token')
+  - Frontend automatically includes CSRF tokens in all state-changing requests
+  - CSRF tokens stored in localStorage and included in `X-CSRF-Token` header
+  - Frontend automatically fetches CSRF token if missing
+  - CSRF tokens cleared on logout
+  - Auth endpoints (login, register) excluded from CSRF protection (as expected)
+  - GET/HEAD/OPTIONS requests excluded from CSRF protection
+  - User-specific token validation ensures tokens can't be reused across accounts
 - **XSS Prevention Implementation (Phase 2)**: Comprehensive HTML sanitization to prevent cross-site scripting attacks
   - Installed DOMPurify library for HTML sanitization
   - Created sanitization utility (`frontend/src/utils/sanitize.js`) with three sanitization functions:

@@ -73,14 +73,18 @@ import noteRoutes from './routes/notes.js';
 import noteCategoryRoutes from './routes/note-categories.js';
 import sharedNoteRoutes from './routes/shared-notes.js';
 import { generalApiLimiter } from './middleware/rateLimiter.js';
+import { csrfProtection } from './middleware/csrf.js';
 
-// Health check (excluded from rate limiting)
+// Health check (excluded from rate limiting and CSRF)
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Lynx API is running' });
 });
 
 // Apply general API rate limiting to all API routes
 app.use('/api', generalApiLimiter);
+
+// Apply CSRF protection to all API routes (after authentication middleware in routes)
+// Note: CSRF middleware is applied per-route after authenticateToken
 
 // API Routes
 app.use('/api/auth', authRoutes);

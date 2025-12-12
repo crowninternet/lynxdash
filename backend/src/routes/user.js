@@ -16,6 +16,7 @@ import { decryptNote, decrypt } from '../utils/encryption.js';
 import { authenticateToken } from '../middleware/auth.js';
 import emailService from '../services/email.js';
 import { mfaVerificationLimiter } from '../middleware/rateLimiter.js';
+import { csrfProtection } from '../middleware/csrf.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -24,6 +25,8 @@ const router = express.Router();
 
 // All routes require authentication
 router.use(authenticateToken);
+// Apply CSRF protection to all state-changing routes
+router.use(csrfProtection);
 
 // Configure multer for file uploads
 const uploadsDir = join(__dirname, '../../uploads/images');

@@ -8,6 +8,8 @@ import { generateToken, generateRefreshToken, verifyRefreshToken, JWT_SECRET } f
 import db from '../config/database.js';
 import { isUsernameBlocked } from '../utils/blockedUsernames.js';
 import { loginLimiter, registerLimiter, passwordResetLimiter, mfaVerificationLimiter } from '../middleware/rateLimiter.js';
+import { generateCSRFToken, revokeAllUserTokens } from '../middleware/csrf.js';
+import { authenticateToken } from '../middleware/auth.js';
 
 // Performance timing helper
 const performance = globalThis.performance || require('perf_hooks').performance;
@@ -181,10 +183,14 @@ router.post('/login', loginLimiter, [
       const accessToken = generateToken(user);
       const refreshToken = generateRefreshToken(user);
       
+      // Generate CSRF token for authenticated session
+      const csrfToken = generateCSRFToken(user.id);
+      
       res.json({
         message: 'Login successful',
         accessToken,
         refreshToken,
+        csrfToken,
         user: {
           id: user.id,
           username: user.username,
@@ -223,10 +229,14 @@ router.post('/refresh', [
 
       const newAccessToken = generateToken(user);
       const newRefreshToken = generateRefreshToken(user);
+      
+      // Generate new CSRF token on refresh
+      const csrfToken = generateCSRFToken(user.id);
 
       res.json({
         accessToken: newAccessToken,
-        refreshToken: newRefreshToken
+        refreshToken: newRefreshToken,
+        csrfToken
       });
     } catch (error) {
       console.error('Refresh token error:', error.message);
@@ -445,11 +455,15 @@ router.post('/verify-email', [
       
       const accessToken = generateToken(user);
       const refreshToken = generateRefreshToken(user);
+      
+      // Generate CSRF token for authenticated session
+      const csrfToken = generateCSRFToken(user.id);
 
       res.json({
         message: result.message,
         accessToken,
         refreshToken,
+        csrfToken,
         user: {
           id: user.id,
           username: user.username,
@@ -521,10 +535,14 @@ router.post('/verify-mfa', mfaVerificationLimiter, [
       const accessToken = generateToken(user);
       const refreshToken = generateRefreshToken(user);
       
+      // Generate CSRF token for authenticated session
+      const csrfToken = generateCSRFToken(user.id);
+      
       res.json({
         message: 'Login successful',
         accessToken,
         refreshToken,
+        csrfToken,
         user: {
           id: user.id,
           username: user.username,
@@ -541,6 +559,17 @@ router.post('/verify-mfa', mfaVerificationLimiter, [
     }
   }
 ]);
+
+// Get CSRF token endpoint (requires authentication)
+router.get('/csrf-token', authenticateToken, (req, res) => {
+  try {
+    const csrfToken = generateCSRFToken(req.user.id);
+    res.json({ csrfToken });
+  } catch (error) {
+    console.error('Error generating CSRF token:', error);
+    res.status(500).json({ message: 'Error generating CSRF token' });
+  }
+});
 
 // Resend verification code
 router.post('/resend-verification', [

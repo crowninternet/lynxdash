@@ -83,9 +83,12 @@ const refreshToken = async () => {
       }
     });
 
-    const { accessToken, refreshToken: newRefreshToken } = response.data;
+    const { accessToken, refreshToken: newRefreshToken, csrfToken } = response.data;
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', newRefreshToken);
+    if (csrfToken) {
+      localStorage.setItem('csrfToken', csrfToken);
+    }
     return accessToken;
   } catch (error) {
     // If refresh token is invalid/expired, clear everything
@@ -99,13 +102,42 @@ const refreshToken = async () => {
   }
 };
 
+// Helper function to get CSRF token (fetch if missing)
+const getCSRFToken = async () => {
+  let csrfToken = localStorage.getItem('csrfToken');
+  
+  // If no CSRF token, try to fetch one
+  if (!csrfToken) {
+    try {
+      const accessToken = localStorage.getItem('accessToken');
+      if (accessToken && !isTokenExpired(accessToken)) {
+        const apiUrl = API_BASE_URL || '';
+        const csrfUrl = apiUrl ? `${apiUrl}/api/auth/csrf-token` : '/api/auth/csrf-token';
+        const response = await axios.get(csrfUrl, {
+          headers: {
+            'Authorization': `Bearer ${accessToken}`
+          }
+        });
+        csrfToken = response.data.csrfToken;
+        if (csrfToken) {
+          localStorage.setItem('csrfToken', csrfToken);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch CSRF token:', error);
+    }
+  }
+  
+  return csrfToken;
+};
+
 // Add access token to requests if available, and refresh if expired
 let isRefreshing = false;
 let refreshPromise = null;
 
 api.interceptors.request.use(async (config) => {
-  // Skip token check for auth endpoints
-  if (config.url?.includes('/api/auth/')) {
+  // Skip token check for auth endpoints (except CSRF token endpoint)
+  if (config.url?.includes('/api/auth/') && !config.url?.includes('/csrf-token')) {
     return config;
   }
 
@@ -143,6 +175,18 @@ api.interceptors.request.use(async (config) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
+  
+  // Add CSRF token for state-changing requests (POST, PUT, DELETE, PATCH)
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(config.method?.toUpperCase())) {
+    // Skip CSRF for auth endpoints (login, register, etc.)
+    if (!config.url?.includes('/api/auth/')) {
+      const csrfToken = await getCSRFToken();
+      if (csrfToken) {
+        config.headers['X-CSRF-Token'] = csrfToken;
+      }
+    }
+  }
+  
   return config;
 });
 
@@ -177,8 +221,13 @@ api.interceptors.response.use(
           refreshPromise = null;
         }
 
-        // Retry original request with new token
+        // Retry original request with new token and CSRF token
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        // Get CSRF token for retry
+        const csrfToken = await getCSRFToken();
+        if (csrfToken && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(originalRequest.method?.toUpperCase())) {
+          originalRequest.headers['X-CSRF-Token'] = csrfToken;
+        }
         return api(originalRequest);
       } catch (refreshError) {
         // Refresh failed - tokens are invalid/expired
@@ -187,6 +236,7 @@ api.interceptors.response.use(
         console.error('Token refresh failed:', refreshError);
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
+        localStorage.removeItem('csrfToken');
         localStorage.removeItem('user');
         
         // Redirect to login
@@ -214,6 +264,7 @@ api.interceptors.response.use(
             // Refresh failed, clear and redirect
             localStorage.removeItem('accessToken');
             localStorage.removeItem('refreshToken');
+            localStorage.removeItem('csrfToken');
             localStorage.removeItem('user');
             if (window.location.pathname !== '/login') {
               window.location.href = '/login';
@@ -224,6 +275,7 @@ api.interceptors.response.use(
           // Already retried or no tokens, redirect to login
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
+          localStorage.removeItem('csrfToken');
           localStorage.removeItem('user');
           if (window.location.pathname !== '/login') {
             window.location.href = '/login';

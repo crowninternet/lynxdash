@@ -2,11 +2,14 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import Note from '../models/Note.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { csrfProtection } from '../middleware/csrf.js';
 
 const router = express.Router();
 
 // All routes require authentication
 router.use(authenticateToken);
+// Apply CSRF protection to all state-changing routes
+router.use(csrfProtection);
 
 // Get all notes
 router.get('/', (req, res) => {

@@ -3,11 +3,14 @@ import { body, validationResult } from 'express-validator';
 import Bookmark from '../models/Bookmark.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { fetchFavicon } from '../utils/favicon.js';
+import { csrfProtection } from '../middleware/csrf.js';
 
 const router = express.Router();
 
 // All routes require authentication
 router.use(authenticateToken);
+// Apply CSRF protection to all state-changing routes
+router.use(csrfProtection);
 
 // Get all bookmarks
 router.get('/', (req, res) => {

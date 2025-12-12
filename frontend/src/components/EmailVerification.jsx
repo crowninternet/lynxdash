@@ -47,7 +47,7 @@ function EmailVerification({ userId, email, onVerified }) {
     setLoading(true);
     try {
       const response = await authAPI.verifyEmail(userId, code);
-      onVerified(response.data.user, response.data.accessToken, response.data.refreshToken);
+      onVerified(response.data.user, response.data.accessToken, response.data.refreshToken, response.data.csrfToken);
     } catch (err) {
       console.error('Verification error:', err);
       const errorMessage = err.response?.data?.message || 'Invalid verification code. Please try again.';

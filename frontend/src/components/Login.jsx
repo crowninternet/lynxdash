@@ -120,7 +120,7 @@ function Login({ onLogin }) {
 
       try {
         const response = await authAPI.verifyMFALogin(mfaRequired.mfaToken, code);
-        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
+        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken, response.data.csrfToken);
       } catch (err) {
         console.error('MFA verification error:', err);
         const errorMessage = err.response?.data?.message || 'Invalid MFA code';
@@ -297,7 +297,7 @@ function Login({ onLogin }) {
           return;
         }
         
-        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
+        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken, response.data.csrfToken);
       } else {
         const response = await authAPI.login(
           formData.username,
@@ -319,7 +319,7 @@ function Login({ onLogin }) {
           return;
         }
         
-        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken);
+        onLogin(response.data.user, response.data.accessToken, response.data.refreshToken, response.data.csrfToken);
       }
     } catch (err) {
       console.error('Registration/Login error:', err);

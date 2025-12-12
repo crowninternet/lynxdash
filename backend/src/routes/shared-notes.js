@@ -5,6 +5,7 @@ import Note from '../models/Note.js';
 import User from '../models/User.js';
 import { authenticateToken } from '../middleware/auth.js';
 import emailService from '../services/email.js';
+import { csrfProtection } from '../middleware/csrf.js';
 
 const router = express.Router();
 
@@ -81,6 +82,8 @@ router.get('/:token', async (req, res) => {
 
 // All routes below require authentication
 router.use(authenticateToken);
+// Apply CSRF protection to all state-changing routes
+router.use(csrfProtection);
 
 // Create a shared note link and send email
 router.post('/share', [
