@@ -10,13 +10,16 @@ const MAGIC_BYTES = {
   'image/jpeg': [
     [0xFF, 0xD8, 0xFF], // JPEG
   ],
+  'image/jpg': [
+    [0xFF, 0xD8, 0xFF], // JPEG (same as image/jpeg)
+  ],
   'image/png': [
     [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], // PNG
   ],
 };
 
 // Allowed MIME types for background images
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png'];
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png'];
 
 /**
