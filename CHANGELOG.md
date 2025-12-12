@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Rate Limiting Implementation (Phase 1)**: Comprehensive rate limiting to protect against brute force and DoS attacks
+  - Login endpoint: 5 attempts per 15 minutes per IP address
+  - Registration endpoint: 3 attempts per hour per IP address
+  - Password reset endpoint: 3 attempts per hour per IP address
+  - MFA verification endpoint: 5 attempts per 15 minutes per IP address
+  - General API endpoints: 100 requests per 15 minutes per IP address
+  - Health check endpoint excluded from rate limiting
+  - Proper IPv6 support using express-rate-limit's default keyGenerator
+  - Proxy-aware IP detection for Cloudflare/nginx environments
+  - Standard rate limit headers (RateLimit-*) included in responses
+  - Consistent 429 status code responses with clear error messages
+  - Login limiter skips successful requests (only counts failed attempts)
+  - New middleware file: `backend/src/middleware/rateLimiter.js`
+  - Express trust proxy configuration for accurate IP detection
+
 ### Added
 - **Multi-Factor Authentication (MFA)**: TOTP-based authenticator app support for enhanced account security
   - Enable/disable MFA in User Settings → Security tab

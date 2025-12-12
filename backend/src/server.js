@@ -16,6 +16,9 @@ import User from './models/User.js';
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Trust proxy (for Cloudflare/nginx) - required for rate limiting to work correctly
+app.set('trust proxy', 1);
+
 // Security headers middleware
 // Trust nginx proxy headers (nginx handles SSL termination)
 // Note: req.secure is read-only, so we check X-Forwarded-Proto header instead
@@ -69,6 +72,15 @@ import adminRoutes from './routes/admin.js';
 import noteRoutes from './routes/notes.js';
 import noteCategoryRoutes from './routes/note-categories.js';
 import sharedNoteRoutes from './routes/shared-notes.js';
+import { generalApiLimiter } from './middleware/rateLimiter.js';
+
+// Health check (excluded from rate limiting)
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', message: 'Lynx API is running' });
+});
+
+// Apply general API rate limiting to all API routes
+app.use('/api', generalApiLimiter);
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -80,11 +92,6 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/note-categories', noteCategoryRoutes);
 app.use('/api/shared-notes', sharedNoteRoutes);
-
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Lynx API is running' });
-});
 
 // Error handling middleware
 app.use((err, req, res, next) => {

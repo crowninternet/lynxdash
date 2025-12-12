@@ -7,6 +7,7 @@ import emailService from '../services/email.js';
 import { generateToken, generateRefreshToken, verifyRefreshToken, JWT_SECRET } from '../middleware/auth.js';
 import db from '../config/database.js';
 import { isUsernameBlocked } from '../utils/blockedUsernames.js';
+import { loginLimiter, registerLimiter, passwordResetLimiter, mfaVerificationLimiter } from '../middleware/rateLimiter.js';
 
 // Performance timing helper
 const performance = globalThis.performance || require('perf_hooks').performance;
@@ -14,7 +15,7 @@ const performance = globalThis.performance || require('perf_hooks').performance;
 const router = express.Router();
 
 // Register
-router.post('/register', [
+router.post('/register', registerLimiter, [
   body('username')
     .trim()
     .isLength({ min: 3, max: 30 })
@@ -103,7 +104,7 @@ router.post('/register', [
 ]);
 
 // Login
-router.post('/login', [
+router.post('/login', loginLimiter, [
   body('username').trim().notEmpty().withMessage('Username is required'),
   body('password').notEmpty().withMessage('Password is required'),
   
@@ -238,7 +239,7 @@ router.post('/refresh', [
 ]);
 
 // Request password reset
-router.post('/forgot-password', [
+router.post('/forgot-password', passwordResetLimiter, [
   body('email').isEmail().normalizeEmail().withMessage('Must be a valid email'),
   
   async (req, res) => {
@@ -315,7 +316,7 @@ router.get('/verify-reset-token/:token', async (req, res) => {
 });
 
 // Reset password
-router.post('/reset-password', [
+router.post('/reset-password', passwordResetLimiter, [
   body('token').notEmpty().withMessage('Reset token is required'),
   body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
   
@@ -465,7 +466,7 @@ router.post('/verify-email', [
 ]);
 
 // Verify MFA code during login
-router.post('/verify-mfa', [
+router.post('/verify-mfa', mfaVerificationLimiter, [
   body('mfaToken').notEmpty().withMessage('MFA token is required'),
   body('code').notEmpty().withMessage('MFA code is required'),
   

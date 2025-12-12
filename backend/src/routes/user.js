@@ -15,6 +15,7 @@ import SharedNote from '../models/SharedNote.js';
 import { decryptNote, decrypt } from '../utils/encryption.js';
 import { authenticateToken } from '../middleware/auth.js';
 import emailService from '../services/email.js';
+import { mfaVerificationLimiter } from '../middleware/rateLimiter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -616,7 +617,7 @@ router.post('/mfa/setup', async (req, res) => {
 });
 
 // Verify MFA setup code
-router.post('/mfa/verify-setup', [
+router.post('/mfa/verify-setup', mfaVerificationLimiter, [
   body('code')
     .notEmpty()
     .withMessage('MFA code is required')
@@ -646,7 +647,7 @@ router.post('/mfa/verify-setup', [
 ]);
 
 // Enable MFA after verification
-router.post('/mfa/enable', [
+router.post('/mfa/enable', mfaVerificationLimiter, [
   body('code')
     .notEmpty()
     .withMessage('MFA code is required')
