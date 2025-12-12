@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import * as HeroIcons from '@heroicons/react/24/outline';
+import { sanitizeForText } from '../utils/sanitize';
 
 function NoteCard({ note, index, onView, onEdit, onDelete, onShare, onFavorite, onDragStart, onHover, categoryColor }) {
   const ref = useRef(null);
@@ -80,12 +81,11 @@ function NoteCard({ note, index, onView, onEdit, onDelete, onShare, onFavorite, 
     }
   };
 
-  // Strip HTML tags for preview
+  // Strip HTML tags for preview (sanitized to prevent XSS)
   const stripHtml = (html) => {
     if (!html) return '';
-    const tmp = document.createElement('DIV');
-    tmp.innerHTML = html;
-    return tmp.textContent || tmp.innerText || '';
+    // Use sanitizeForText to safely extract plain text from HTML
+    return sanitizeForText(html);
   };
 
   const previewText = stripHtml(note.description || '');

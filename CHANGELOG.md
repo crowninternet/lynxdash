@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- **XSS Prevention Implementation (Phase 2)**: Comprehensive HTML sanitization to prevent cross-site scripting attacks
+  - Installed DOMPurify library for HTML sanitization
+  - Created sanitization utility (`frontend/src/utils/sanitize.js`) with three sanitization functions:
+    * `sanitizeHtml()` - Sanitizes HTML content while preserving safe formatting tags
+    * `sanitizeForText()` - Strips all HTML tags for plain text extraction
+    * `sanitizeSvg()` - Sanitizes SVG content for safe icon rendering
+  - Sanitized all HTML content before using `dangerouslySetInnerHTML`:
+    * NoteViewModal - Sanitizes note content before rendering
+    * PublicNoteView - Sanitizes shared note content before rendering
+  - Sanitized HTML extraction in NoteCard component for preview text
+  - Sanitized SVG strings in copy button icons (NoteViewModal, WysiwygEditor)
+  - Configured DOMPurify to allow safe HTML formatting tags (p, h1-h6, ul, ol, li, a, code, pre, etc.)
+  - Blocked dangerous tags (script, iframe, object, embed, form, input, button)
+  - Removed event handlers and dangerous attributes (onerror, onload, onclick, etc.)
+  - Maintains rich text formatting while preventing XSS attacks
 - **Rate Limiting Implementation (Phase 1)**: Comprehensive rate limiting to protect against brute force and DoS attacks
   - Login endpoint: 5 attempts per 15 minutes per IP address
   - Registration endpoint: 3 attempts per hour per IP address

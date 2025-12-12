@@ -5,6 +5,7 @@ import * as HeroIcons from '@heroicons/react/24/outline';
 import Footer from './Footer';
 import lynxLogo from '../lynx.svg';
 import lynxLogoWhite from '../lynx-white.svg';
+import { sanitizeHtml } from '../utils/sanitize';
 
 function PublicNoteView() {
   const { token } = useParams();
@@ -115,7 +116,7 @@ function PublicNoteView() {
           <div className="prose prose-lg dark:prose-invert max-w-none">
             <div
               className="note-content-view text-gray-800 dark:text-gray-100"
-              dangerouslySetInnerHTML={{ __html: noteData.note.content || '' }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(noteData.note.content || '') }}
             />
           </div>
 
