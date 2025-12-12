@@ -317,8 +317,7 @@ router.get('/verify-reset-token/:token', async (req, res) => {
 
     res.json({ 
       message: 'Token is valid',
-      valid: true,
-      email: tokenData.email
+      valid: true
     });
     } catch (error) {
       console.error('Token verification error:', sanitizeError(error), 'token:', sanitizeToken(token));

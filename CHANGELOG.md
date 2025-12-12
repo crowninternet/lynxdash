@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- **Fix Information Disclosure**: Password reset token verification endpoint no longer exposes user email addresses
+  - Removed email field from `/api/auth/verify-reset-token/:token` response
+  - Updated frontend ResetPassword component to remove email display
+  - Prevents email enumeration through token verification endpoint
+  - Follows principle of least information disclosure
 - **Logging Security Implementation (Phase 10)**: Sanitize sensitive data from logs to prevent data leakage
   - Created log sanitization utility (`backend/src/utils/logSanitizer.js`) with comprehensive sanitization functions:
     * `sanitizeToken()` - Masks tokens (shows first 8 chars + '...')
