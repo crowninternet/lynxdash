@@ -1,8 +1,9 @@
 import sgMail from '@sendgrid/mail';
 import db from '../config/database.js';
-import { sanitizeError, sanitizeEmail } from '../utils/logSanitizer.js';
 import { encrypt, decrypt } from '../utils/encryption.js';
 
+// Logo as base64 PNG for email compatibility (200px width, auto height)
+const LOGO_BASE64 = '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';
 
 class EmailService {
   constructor() {
@@ -34,23 +35,10 @@ class EmailService {
     return normalized;
   }
 
-  /**
-   * Get email header with logo image
-   * @param {string} baseUrl - Base URL of the server (e.g., https://example.com)
-   * @returns {string} - HTML header with logo image
-   */
-  getEmailHeader(baseUrl = null) {
-    // Determine base URL if not provided
-    if (!baseUrl) {
-      baseUrl = process.env.FRONTEND_URL || process.env.BASE_URL || 'https://localhost:3001';
-    }
-    
-    // Use the specific email logo URL - always use https://lynxdash.com/uploads/images/email-logo.png
-    const logoUrl = 'https://lynxdash.com/uploads/images/email-logo.png';
-    
+  getEmailHeader() {
     return `
       <div style="text-align: center; margin-bottom: 20px;">
-        <img src="${logoUrl}" alt="Lynx" style="height: 75px; width: auto; max-width: 200px;" />
+        <img src="data:image/png;base64,${LOGO_BASE64}" alt="Lynx" style="height: 50px; width: auto; max-width: 200px;" />
       </div>
     `;
   }
@@ -71,7 +59,7 @@ class EmailService {
         console.warn('SendGrid API key not configured');
       }
     } catch (error) {
-      console.error('Failed to initialize SendGrid:', sanitizeError(error));
+      console.error('Failed to initialize SendGrid:', error);
     }
   }
 
@@ -95,7 +83,7 @@ class EmailService {
         configured: !!(senderEmail && apiKey)
       };
     } catch (error) {
-      console.error('Error retrieving SendGrid config:', sanitizeError(error));
+      console.error('Error retrieving SendGrid config:', error);
       // Try to get at least the sender email even if API key decryption fails
       try {
         const senderEmail = await this.getSendGridSenderEmail();
@@ -129,7 +117,7 @@ class EmailService {
       }
       return null;
     } catch (error) {
-      console.error('Error retrieving SendGrid API key:', sanitizeError(error));
+      console.error('Error retrieving SendGrid API key:', error);
       return null;
     }
   }
@@ -149,7 +137,7 @@ class EmailService {
       }
       return process.env.SENDGRID_FROM_EMAIL || null;
     } catch (error) {
-      console.error('Error retrieving SendGrid sender email:', sanitizeError(error));
+      console.error('Error retrieving SendGrid sender email:', error);
       return process.env.SENDGRID_FROM_EMAIL || null;
     }
   }
@@ -170,7 +158,7 @@ class EmailService {
       stmt.run('sendgrid_sender_email', encrypted);
       return true;
     } catch (error) {
-      console.error('Error storing SendGrid sender email:', sanitizeError(error));
+      console.error('Error storing SendGrid sender email:', error);
       return false;
     }
   }
@@ -195,7 +183,7 @@ class EmailService {
       this.initialized = true;
       return true;
     } catch (error) {
-      console.error('Error storing SendGrid API key:', sanitizeError(error));
+      console.error('Error storing SendGrid API key:', error);
       return false;
     }
   }
@@ -209,7 +197,7 @@ class EmailService {
       const emailSuccess = senderEmail ? await this.setSendGridSenderEmail(senderEmail) : true;
       return apiKeySuccess && emailSuccess;
     } catch (error) {
-      console.error('Error configuring SendGrid:', sanitizeError(error));
+      console.error('Error configuring SendGrid:', error);
       return false;
     }
   }
@@ -231,9 +219,6 @@ class EmailService {
 
     // Ensure resetUrl uses https://
     resetUrl = this.normalizeToHttps(resetUrl);
-    
-    // Extract base URL from resetUrl for logo
-    const baseUrl = resetUrl.split('/').slice(0, 3).join('/');
 
     const msg = {
       to: email,
@@ -254,7 +239,7 @@ class EmailService {
         </head>
         <body>
           <div class="container">
-            ${this.getEmailHeader(baseUrl)}
+            ${this.getEmailHeader()}
             <h2>Password Reset Request</h2>
             <p>You requested to reset your password for Lynx. Click the button below to reset your password:</p>
             <a href="${resetUrl}" class="button">Reset Password</a>
@@ -286,9 +271,9 @@ class EmailService {
       await sgMail.send(msg);
       return true;
     } catch (error) {
-      console.error('Error sending email:', sanitizeError(error));
+      console.error('Error sending email:', error);
       if (error.response) {
-        console.error('SendGrid error details:', sanitizeError(error.response.body));
+        console.error('SendGrid error details:', error.response.body);
       }
       throw error;
     }
@@ -309,9 +294,6 @@ class EmailService {
       throw new Error('SendGrid sender email not configured. Please configure a verified sender email address.');
     }
 
-    // Get base URL from environment or use default
-    const baseUrl = process.env.FRONTEND_URL || process.env.BASE_URL || null;
-
     const msg = {
       to: toEmail,
       from: senderEmail,
@@ -330,7 +312,7 @@ class EmailService {
         </head>
         <body>
           <div class="container">
-            ${this.getEmailHeader(baseUrl)}
+            ${this.getEmailHeader()}
             <h2>SendGrid Configuration Test</h2>
             <div class="success-box">
               <h3>SUCCESS!</h3>
@@ -372,9 +354,9 @@ class EmailService {
       await sgMail.send(msg);
       return true;
     } catch (error) {
-      console.error('Error sending test email:', sanitizeError(error), 'to:', sanitizeEmail(email));
+      console.error('Error sending test email:', error);
       if (error.response) {
-        console.error('SendGrid error details:', sanitizeError(error.response.body));
+        console.error('SendGrid error details:', error.response.body);
       }
       throw error;
     }
@@ -395,9 +377,6 @@ class EmailService {
       throw new Error('SendGrid sender email not configured. Please configure a verified sender email address.');
     }
 
-    // Get base URL from environment or use default
-    const baseUrl = process.env.FRONTEND_URL || process.env.BASE_URL || null;
-
     const msg = {
       to: toEmail,
       from: senderEmail,
@@ -417,7 +396,7 @@ class EmailService {
         </head>
         <body>
           <div class="container">
-            ${this.getEmailHeader(baseUrl)}
+            ${this.getEmailHeader()}
             <h2>Verify Your Email Address</h2>
             <p>Hello ${username},</p>
             <p>Thank you for creating an account with Lynx! Please use the verification code below to activate your account:</p>
@@ -457,9 +436,9 @@ class EmailService {
       await sgMail.send(msg);
       return true;
     } catch (error) {
-      console.error('Error sending verification email:', sanitizeError(error), 'to:', sanitizeEmail(email));
+      console.error('Error sending verification email:', error);
       if (error.response) {
-        console.error('SendGrid error details:', sanitizeError(error.response.body));
+        console.error('SendGrid error details:', error.response.body);
       }
       throw error;
     }
@@ -480,9 +459,6 @@ class EmailService {
       throw new Error('SendGrid sender email not configured. Please configure a verified sender email address.');
     }
 
-    // Get base URL from environment or use default
-    const baseUrl = process.env.FRONTEND_URL || process.env.BASE_URL || null;
-
     const msg = {
       to: toEmail,
       from: senderEmail,
@@ -501,7 +477,7 @@ class EmailService {
         </head>
         <body>
           <div class="container">
-            ${this.getEmailHeader(baseUrl)}
+            ${this.getEmailHeader()}
             <h2>Account Unsuspended</h2>
             <div class="success-box">
               <h3>GOOD NEWS!</h3>
@@ -538,9 +514,9 @@ class EmailService {
       await sgMail.send(msg);
       return true;
     } catch (error) {
-      console.error('Error sending unsuspend notification email:', sanitizeError(error), 'to:', sanitizeEmail(userEmail));
+      console.error('Error sending unsuspend notification email:', error);
       if (error.response) {
-        console.error('SendGrid error details:', sanitizeError(error.response.body));
+        console.error('SendGrid error details:', error.response.body);
       }
       throw error;
     }
@@ -563,9 +539,6 @@ class EmailService {
 
     // Ensure shareUrl uses https://
     shareUrl = this.normalizeToHttps(shareUrl);
-    
-    // Extract base URL from shareUrl for logo
-    const baseUrl = shareUrl.split('/').slice(0, 3).join('/');
 
     // Format expiration message
     let expirationMessage = '';
@@ -601,7 +574,7 @@ class EmailService {
         </head>
         <body>
           <div class="container">
-            ${this.getEmailHeader(baseUrl)}
+            ${this.getEmailHeader()}
             <h2>A Note has been Shared with You!</h2>
             <p>${senderInfo} has shared a note with you from Lynx:</p>
             <div class="note-title">${noteTitle}</div>
@@ -643,9 +616,9 @@ class EmailService {
       await sgMail.send(msg);
       return true;
     } catch (error) {
-      console.error('Error sending shared note email:', sanitizeError(error), 'to:', sanitizeEmail(recipientEmail));
+      console.error('Error sending shared note email:', error);
       if (error.response) {
-        console.error('SendGrid error details:', sanitizeError(error.response.body));
+        console.error('SendGrid error details:', error.response.body);
       }
       throw error;
     }
@@ -674,7 +647,7 @@ class EmailService {
     }
 
     console.log('[EmailService] Sending read notification:', {
-      to: sanitizeEmail(toEmail),
+      to: toEmail,
       from: senderEmail,
       noteTitle,
       recipientEmail,
@@ -684,9 +657,6 @@ class EmailService {
 
     const readDate = new Date(readAt).toLocaleString();
     const visitInfo = visitCount ? ` (Visit #${visitCount})` : '';
-    
-    // Get base URL from environment or use default
-    const baseUrl = process.env.FRONTEND_URL || process.env.BASE_URL || null;
 
     const msg = {
       to: toEmail,
@@ -707,7 +677,7 @@ class EmailService {
         </head>
         <body>
           <div class="container">
-            ${this.getEmailHeader(baseUrl)}
+            ${this.getEmailHeader()}
             <h2>Your Shared Note Has Been Read</h2>
             <p>Good news! The note you shared has been opened and read by the recipient.</p>
             <div class="info-box">
@@ -749,14 +719,152 @@ class EmailService {
       });
       return true;
     } catch (error) {
-      console.error('[EmailService] Error sending shared note read notification:', sanitizeError(error), 'to:', sanitizeEmail(toEmail));
+      console.error('[EmailService] Error sending shared note read notification:', error);
       if (error.response) {
-        console.error('[EmailService] SendGrid error details:', JSON.stringify(sanitizeError(error.response.body), null, 2));
+        console.error('[EmailService] SendGrid error details:', JSON.stringify(error.response.body, null, 2));
       }
       if (error.message) {
-        console.error('[EmailService] Error message:', sanitizeError(error).message);
+        console.error('[EmailService] Error message:', error.message);
       }
       throw error;
+    }
+  }
+
+  /**
+   * Get admin email from database or environment variable
+   */
+  async getAdminEmail() {
+    try {
+      const stmt = db.prepare('SELECT config_value FROM app_config WHERE config_key = ?');
+      const result = stmt.get('admin_email');
+      if (result && result.config_value) {
+        const decrypted = decrypt(result.config_value);
+        if (decrypted) {
+          return decrypted;
+        }
+      }
+      return process.env.ADMIN_EMAIL || null;
+    } catch (error) {
+      console.error('Error retrieving admin email:', error);
+      return process.env.ADMIN_EMAIL || null;
+    }
+  }
+
+  /**
+   * Set admin email in database (encrypted)
+   */
+  async setAdminEmail(email) {
+    try {
+      const encrypted = encrypt(email);
+      const stmt = db.prepare(`
+        INSERT INTO app_config (config_key, config_value, updated_at)
+        VALUES (?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(config_key) DO UPDATE SET
+          config_value = excluded.config_value,
+          updated_at = CURRENT_TIMESTAMP
+      `);
+      stmt.run('admin_email', encrypted);
+      return true;
+    } catch (error) {
+      console.error('Error storing admin email:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Send admin notification email when a new user registers
+   */
+  async sendAdminNewUserNotification(username, email, userId, createdAt) {
+    await this.initialize();
+
+    if (!this.initialized) {
+      console.warn('SendGrid not initialized. Cannot send admin notification.');
+      return false;
+    }
+
+    const adminEmail = await this.getAdminEmail();
+    if (!adminEmail) {
+      console.warn('Admin email not configured. Skipping admin notification.');
+      return false;
+    }
+
+    const senderEmail = await this.getSendGridSenderEmail();
+    if (!senderEmail) {
+      console.warn('SendGrid sender email not configured. Cannot send admin notification.');
+      return false;
+    }
+
+    const registrationDate = new Date(createdAt).toLocaleString();
+
+    const msg = {
+      to: adminEmail,
+      from: senderEmail,
+      subject: `New User Registration: ${username}`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+            .info-box { background-color: #dbeafe; border-left: 4px solid #3b82f6; padding: 15px; margin: 20px 0; }
+            .user-info { background-color: #f3f4f6; padding: 15px; border-radius: 5px; margin: 20px 0; }
+            .user-info p { margin: 8px 0; }
+            .footer { margin-top: 30px; font-size: 12px; color: #666; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            ${this.getEmailHeader()}
+            <h2>New User Registration</h2>
+            <p>A new user has registered for Lynx:</p>
+            <div class="user-info">
+              <p><strong>Username:</strong> ${username}</p>
+              <p><strong>Email:</strong> ${email}</p>
+              <p><strong>User ID:</strong> ${userId}</p>
+              <p><strong>Registration Date:</strong> ${registrationDate}</p>
+            </div>
+            <div class="info-box">
+              <p><strong>Note:</strong> The user must verify their email address before they can log in. The verification code expires in 10 minutes.</p>
+            </div>
+            <p>You can view and manage this user from the admin dashboard.</p>
+            <div class="footer">
+              <p>This is an automated notification from Lynx.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `,
+      text: `
+        New User Registration
+        
+        A new user has registered for Lynx:
+        
+        Username: ${username}
+        Email: ${email}
+        User ID: ${userId}
+        Registration Date: ${registrationDate}
+        
+        Note: The user must verify their email address before they can log in. The verification code expires in 10 minutes.
+        
+        You can view and manage this user from the admin dashboard.
+        
+        This is an automated notification from Lynx.
+      `
+    };
+
+    try {
+      await sgMail.send(msg);
+      console.log(`Admin notification sent to ${adminEmail} for new user: ${username}`);
+      return true;
+    } catch (error) {
+      console.error('Error sending admin notification email:', error);
+      if (error.response) {
+        console.error('SendGrid error details:', error.response.body);
+      }
+      // Don't throw error - admin notification failure shouldn't break registration
+      return false;
     }
   }
 

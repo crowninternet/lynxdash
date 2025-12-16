@@ -4,10 +4,6 @@ import speakeasy from 'speakeasy';
 import Category from './Category.js';
 import Bookmark from './Bookmark.js';
 import { encrypt, decrypt } from '../utils/encryption.js';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
 
 // Strong password hashing with increased rounds (12 rounds = ~300ms, good balance)
 const BCRYPT_ROUNDS = 12;
@@ -37,8 +33,8 @@ class User {
     }
     
     const stmt = db.prepare(`
-      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at, dark_mode, background_image, background_opacity, zip_code) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at) 
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
       username, 
@@ -47,11 +43,7 @@ class User {
       isAdmin ? 1 : 0,
       isAdmin ? 1 : (isVerified ? 1 : 0), // Admins always verified
       verificationCode,
-      verificationExpiresAt,
-      1, // dark_mode = 1 (true) by default for new users
-      '/uploads/images/bg_5_1763072481257_lynx.jpg', // Default background image
-      50, // background_opacity = 50% by default for new users
-      '10036' // zip_code = 10036 by default for new users
+      verificationExpiresAt
     );
     
     const user = this.findById(result.lastInsertRowid);
@@ -135,100 +127,9 @@ class User {
 
   static updatePassword(userId, newPassword) {
     const passwordHash = bcrypt.hashSync(newPassword, BCRYPT_ROUNDS);
-    
-    // Store current password in history before updating
-    const currentUser = this.findByIdWithPassword(userId);
-    if (currentUser && currentUser.password_hash) {
-      this.addPasswordToHistory(userId, currentUser.password_hash);
-    }
-    
-    // Update password
     const stmt = db.prepare('UPDATE users SET password_hash = ? WHERE id = ?');
     stmt.run(passwordHash, userId);
-    
-    // Clean up old password history (keep only last 5 passwords)
-    this.cleanupPasswordHistory(userId, 5);
-    
     return this.findById(userId);
-  }
-
-  /**
-   * Add password to history
-   * @param {number} userId - User ID
-   * @param {string} passwordHash - Hashed password to store
-   */
-  static addPasswordToHistory(userId, passwordHash) {
-    const stmt = db.prepare('INSERT INTO password_history (user_id, password_hash) VALUES (?, ?)');
-    stmt.run(userId, passwordHash);
-  }
-
-  /**
-   * Check if password was used recently (last 5 passwords)
-   * @param {number} userId - User ID
-   * @param {string} password - Plain text password to check
-   * @param {number} historyCount - Number of recent passwords to check (default: 5)
-   * @returns {boolean} - True if password was found in history
-   */
-  static checkPasswordHistory(userId, password, historyCount = 5) {
-    const stmt = db.prepare(`
-      SELECT password_hash 
-      FROM password_history 
-      WHERE user_id = ? 
-      ORDER BY created_at DESC 
-      LIMIT ?
-    `);
-    const history = stmt.all(userId, historyCount);
-    
-    // Check if password matches any in history
-    for (const entry of history) {
-      if (bcrypt.compareSync(password, entry.password_hash)) {
-        return true;
-      }
-    }
-    
-    return false;
-  }
-
-  /**
-   * Clean up password history, keeping only the most recent N passwords
-   * @param {number} userId - User ID
-   * @param {number} keepCount - Number of passwords to keep (default: 5)
-   */
-  static cleanupPasswordHistory(userId, keepCount = 5) {
-    // Get IDs of passwords to keep
-    const keepStmt = db.prepare(`
-      SELECT id 
-      FROM password_history 
-      WHERE user_id = ? 
-      ORDER BY created_at DESC 
-      LIMIT ?
-    `);
-    const keepIds = keepStmt.all(userId, keepCount).map(row => row.id);
-    
-    if (keepIds.length > 0) {
-      // Delete all passwords except the ones to keep
-      const placeholders = keepIds.map(() => '?').join(',');
-      const deleteStmt = db.prepare(`
-        DELETE FROM password_history 
-        WHERE user_id = ? 
-        AND id NOT IN (${placeholders})
-      `);
-      deleteStmt.run(userId, ...keepIds);
-    } else {
-      // If no passwords to keep, delete all for this user
-      const deleteStmt = db.prepare('DELETE FROM password_history WHERE user_id = ?');
-      deleteStmt.run(userId);
-    }
-  }
-
-  /**
-   * Find user by ID including password_hash (for password operations)
-   * @param {number} id - User ID
-   * @returns {Object|null} - User object with password_hash
-   */
-  static findByIdWithPassword(id) {
-    const stmt = db.prepare('SELECT id, username, email, password_hash, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, created_at FROM users WHERE id = ?');
-    return stmt.get(id);
   }
 
   static update(userId, updates) {
@@ -320,39 +221,6 @@ class User {
     `);
     const result = stmt.run();
     return result.changes;
-  }
-
-  /**
-   * Delete a user by ID
-   * @param {number} userId - User ID to delete
-   * @returns {boolean} - True if user was deleted, false if not found
-   */
-  static delete(userId) {
-    const user = this.findById(userId);
-    if (!user) {
-      return false;
-    }
-
-    // Delete user's background image if it exists and is not the default
-    if (user.background_image && user.background_image !== '/uploads/images/bg_5_1763072481257_lynx.jpg') {
-      try {
-        const __filename = fileURLToPath(import.meta.url);
-        const __dirname = dirname(__filename);
-        const uploadsDir = join(__dirname, '../../uploads/images');
-        const imagePath = join(uploadsDir, path.basename(user.background_image));
-        if (fs.existsSync(imagePath)) {
-          fs.unlinkSync(imagePath);
-        }
-      } catch (err) {
-        console.error('Error deleting background image:', err);
-        // Continue with account deletion even if image deletion fails
-      }
-    }
-
-    // Delete user account (cascade deletes will handle related data)
-    const stmt = db.prepare('DELETE FROM users WHERE id = ?');
-    stmt.run(userId);
-    return true;
   }
 
   static resendVerificationCode(userId) {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Login from './components/Login';
+import LandingPage from './components/LandingPage';
 import Dashboard from './components/Dashboard';
 import NotesDashboard from './components/NotesDashboard';
 import AdminDashboard from './components/AdminDashboard';
@@ -9,7 +10,6 @@ import ResetPassword from './components/ResetPassword';
 import PublicNoteView from './components/PublicNoteView';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfUse from './components/TermsOfUse';
-import LandingPage from './components/LandingPage';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -76,15 +76,11 @@ function App() {
                 const data = await response.json();
                 localStorage.setItem('accessToken', data.accessToken);
                 localStorage.setItem('refreshToken', data.refreshToken);
-                if (data.csrfToken) {
-                  localStorage.setItem('csrfToken', data.csrfToken);
-                }
               } else {
                 // Refresh token is invalid, clear everything
                 localStorage.removeItem('user');
                 localStorage.removeItem('accessToken');
                 localStorage.removeItem('refreshToken');
-                localStorage.removeItem('csrfToken');
                 setUser(null);
               }
             }
@@ -103,7 +99,6 @@ function App() {
         localStorage.removeItem('user');
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
-        localStorage.removeItem('csrfToken');
       }
     }
     // Set loading to false immediately - don't wait for token check
@@ -129,13 +124,10 @@ function App() {
    * 
    * This ensures the UI updates instantly and navigation happens immediately.
    */
-  const handleLogin = (userData, accessToken, refreshToken, csrfToken = null) => {
+  const handleLogin = (userData, accessToken, refreshToken) => {
     // Store tokens immediately for API calls
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', refreshToken);
-    if (csrfToken) {
-      localStorage.setItem('csrfToken', csrfToken);
-    }
     
     // Store user data in localStorage WITHOUT background_image to avoid quota issues
     const userDataForStorage = { ...userData };
@@ -175,7 +167,8 @@ function App() {
     localStorage.removeItem('user');
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
-    localStorage.removeItem('csrfToken');
+    // Redirect to landing page instead of login
+    window.location.href = '/';
   };
 
   if (loading) {
@@ -229,7 +222,7 @@ function App() {
             user.is_admin === 1 || user.is_admin === true ? (
               <Navigate to="/admin" replace />
             ) : (
-              <Navigate to="/bookmarks" replace />
+              <Navigate to="/" replace />
             )
           ) : (
             <Login onLogin={handleLogin} />
@@ -239,13 +232,13 @@ function App() {
       <Route
         path="/forgot-password"
         element={
-          user ? <Navigate to="/bookmarks" replace /> : <ForgotPassword />
+          user ? <Navigate to="/" replace /> : <ForgotPassword />
         }
       />
       <Route
         path="/reset-password"
         element={
-          user ? <Navigate to="/bookmarks" replace /> : <ResetPassword />
+          user ? <Navigate to="/" replace /> : <ResetPassword />
         }
       />
       <Route
@@ -267,10 +260,38 @@ function App() {
             user.is_admin === 1 || user.is_admin === true ? (
               <AdminDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
             ) : (
+              <Navigate to="/" replace />
+            )
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/notes"
+        element={
+          user ? (
+            user.is_admin === 1 || user.is_admin === true ? (
+              <Navigate to="/admin" replace />
+            ) : (
+              <NotesDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
+            )
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/"
+        element={
+          user ? (
+            user.is_admin === 1 || user.is_admin === true ? (
+              <Navigate to="/admin" replace />
+            ) : (
               <Navigate to="/bookmarks" replace />
             )
           ) : (
-            <Navigate to="/" replace />
+            <LandingPage />
           )
         }
       />
@@ -289,26 +310,18 @@ function App() {
         }
       />
       <Route
-        path="/notes"
+        path="/*"
         element={
           user ? (
             user.is_admin === 1 || user.is_admin === true ? (
               <Navigate to="/admin" replace />
             ) : (
-              <NotesDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
+              <Navigate to="/bookmarks" replace />
             )
           ) : (
             <Navigate to="/" replace />
           )
         }
-      />
-      <Route
-        path="/"
-        element={<LandingPage />}
-      />
-      <Route
-        path="/*"
-        element={<Navigate to="/" replace />}
       />
     </Routes>
   );

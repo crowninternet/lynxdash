@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
 
 function EmailVerification({ userId, email, onVerified }) {
-  const navigate = useNavigate();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -49,8 +47,7 @@ function EmailVerification({ userId, email, onVerified }) {
     setLoading(true);
     try {
       const response = await authAPI.verifyEmail(userId, code);
-      onVerified(response.data.user, response.data.accessToken, response.data.refreshToken, response.data.csrfToken);
-      navigate('/bookmarks');
+      onVerified(response.data.user, response.data.accessToken, response.data.refreshToken);
     } catch (err) {
       console.error('Verification error:', err);
       const errorMessage = err.response?.data?.message || 'Invalid verification code. Please try again.';

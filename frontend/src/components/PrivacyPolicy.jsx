@@ -1,231 +1,236 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import lynxLogo from '../lynx.svg';
 import lynxLogoWhite from '../lynx-white.svg';
-import AuthModal from './AuthModal';
 
 function PrivacyPolicy() {
-  const navigate = useNavigate();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [showLoginModal, setShowLoginModal] = useState(false);
-  const [showSignupModal, setShowSignupModal] = useState(false);
-
+  // Scroll to anchor if hash is present in URL
   useEffect(() => {
-    const checkLoginStatus = () => {
-      const accessToken = localStorage.getItem('accessToken');
-      const user = localStorage.getItem('user');
-      setIsLoggedIn(!!(accessToken && user));
-    };
-    
-    checkLoginStatus();
-    const interval = setInterval(checkLoginStatus, 1000);
-    return () => clearInterval(interval);
+    const hash = window.location.hash;
+    if (hash) {
+      // Wait for content to render, then scroll
+      setTimeout(() => {
+        const element = document.querySelector(hash);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          // Add a small offset for sticky header
+          window.scrollBy(0, -20);
+        }
+      }, 100);
+    }
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('user');
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('csrfToken');
-    setIsLoggedIn(false);
-    window.location.reload();
-  };
-
-  const handleLogin = (userData, accessToken, refreshToken, csrfToken) => {
-    // Store tokens and user data
-    localStorage.setItem('accessToken', accessToken);
-    localStorage.setItem('refreshToken', refreshToken);
-    if (csrfToken) {
-      localStorage.setItem('csrfToken', csrfToken);
-    }
-    const userDataForStorage = { ...userData };
-    delete userDataForStorage.background_image;
-    localStorage.setItem('user', JSON.stringify(userDataForStorage));
-    setIsLoggedIn(true);
-    // Note: Redirect is handled by AuthModal component
-  };
-
-  const openLoginModal = () => {
-    setShowLoginModal(true);
-  };
-
-  const openSignupModal = () => {
-    setShowSignupModal(true);
-  };
-
   return (
-    <div className="min-h-screen bg-gray-900 text-gray-100">
-      {/* Navigation */}
-      <nav className="sticky top-0 z-50 bg-gray-900 border-b border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center">
-              <img src={lynxLogoWhite} alt="Lynx" className="h-10 w-auto" />
-            </Link>
-            <div className="flex items-center space-x-4">
-              {isLoggedIn ? (
-                <button
-                  onClick={handleLogout}
-                  className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
-                >
-                  Log Out
-                </button>
-              ) : (
-                <>
-                  <button
-                    onClick={openLoginModal}
-                    className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    onClick={openSignupModal}
-                    className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                  >
-                    Get Started
-                  </button>
-                </>
-              )}
-            </div>
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="max-w-4xl mx-auto px-4 py-8">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 md:p-8">
+          <div className="flex justify-center mb-6">
+            <img src={lynxLogo} alt="Lynx" className="h-16 w-auto dark:hidden" />
+            <img src={lynxLogoWhite} alt="Lynx" className="h-16 w-auto hidden dark:block" />
           </div>
-        </div>
-      </nav>
-
-      {/* Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="bg-gray-800/50 rounded-xl border border-gray-700 p-6 md:p-8 lg:p-12">
-          <div className="flex justify-center mb-8">
-            <img src={lynxLogoWhite} alt="Lynx" className="h-16 w-auto" />
-          </div>
-          <h1 className="text-4xl font-bold text-white mb-2 text-center">
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-6 text-center">
             Privacy Policy
           </h1>
-          <p className="text-sm text-gray-400 mb-8 text-center">
-            Last Updated: {new Date().toLocaleDateString()}
-          </p>
           
-          <div className="prose prose-lg dark:prose-invert max-w-none text-gray-300">
+          <div className="prose prose-lg dark:prose-invert max-w-none text-gray-700 dark:text-gray-300">
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
+              Last Updated: {new Date().toLocaleDateString()}
+            </p>
+
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-white mb-4">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
                 1. Information We Collect
               </h2>
-              <p className="mb-4 text-gray-300">
+              <p className="mb-4">
                 Lynx collects the following types of information:
               </p>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">Account Information:</strong> Username, email address, first name, last name (optional), password (hashed), and optional Multi-Factor Authentication (MFA) settings</li>
-                <li><strong className="text-white">User Preferences:</strong> Dark mode preference, background image, background opacity, zip code for weather</li>
-                <li><strong className="text-white">Content Data:</strong> Bookmarks, notes, categories, and associated metadata</li>
-                <li><strong className="text-white">Usage Data:</strong> Last login timestamps, account creation dates</li>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Account Information:</strong> Username, email address, first name, last name (optional), and password (hashed)</li>
+                <li><strong>User Preferences:</strong> Dark mode preference, background image, background opacity, zip code for weather</li>
+                <li><strong>Content Data:</strong> Bookmarks, notes, categories, and associated metadata</li>
+                <li><strong>Usage Data:</strong> Last login timestamps, account creation dates</li>
               </ul>
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-white mb-4">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
                 2. Data Storage and Security
               </h2>
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+              <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
                 2.1 Database Storage
               </h3>
-              <p className="mb-4 text-gray-300">
+              <p className="mb-4">
                 All data is stored locally on our server using SQLite database. The database file is stored securely and is not accessible to external parties.
               </p>
               
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                2.2 Encryption at Rest
+              <h3 id="cipher-keys" className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                2.2 Note Encryption and Cipher Keys
               </h3>
-              <p className="mb-4 text-gray-300">
-                <strong className="text-white">Note Content:</strong> All note content is encrypted at rest using AES-256-GCM encryption. Each user has their own master cipher key that is:
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                What is a Cipher Key?
+              </h4>
+              <p className="mb-4">
+                A cipher key is a secret password-like string that acts as the master key for encrypting and decrypting your notes. Think of it like a physical key to a safe: without the key, the safe cannot be opened, and only someone with the exact key can access its contents. In cryptographic terms, your cipher key is used with the AES-256-GCM (Advanced Encryption Standard with 256-bit keys and Galois/Counter Mode) algorithm to transform your readable note content into encrypted ciphertext that appears as random, unintelligible data.
               </p>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li>Encrypted using system-level encryption before storage</li>
-                <li>Required to decrypt any note content</li>
-                <li>Never transmitted or stored in plain text</li>
-                <li>Managed entirely by the user (users set and update their own cipher keys)</li>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                Why Do We Need Cipher Keys?
+              </h4>
+              <p className="mb-4">
+                Cipher keys provide <strong>end-to-end encryption</strong> for your notes, ensuring that your private information remains confidential even if our database is compromised. Unlike your account password (which we hash and store), your cipher key is never stored on our servers in any form that would allow us to decrypt your notes. This means:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Zero-Knowledge Architecture:</strong> We have zero knowledge of your note contents. Even if our servers are breached, attackers cannot read your notes without your cipher key.</li>
+                <li><strong>Protection from Insider Threats:</strong> Our administrators, developers, and support staff cannot access your notes, even with full database access.</li>
+                <li><strong>Legal Protection:</strong> Since we cannot decrypt your notes, we cannot be compelled to provide readable note content in legal proceedings.</li>
+                <li><strong>Privacy by Design:</strong> Your notes are protected by design, not by policy. The encryption is mathematically enforced.</li>
               </ul>
-              <p className="mb-4 text-gray-300">
-                <strong className="text-white">Password Security:</strong> User passwords are hashed using bcrypt with secure rounds before storage. Passwords are never stored in plain text and cannot be recovered by administrators.
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                How Cipher Keys Work
+              </h4>
+              <p className="mb-4">
+                When you create or edit a note, here's what happens behind the scenes:
               </p>
-              <p className="mb-4 text-gray-300">
-                <strong className="text-white">Sensitive Configuration:</strong> System-level sensitive data (such as SendGrid API keys) are encrypted before storage in the database.
+              <ol className="list-decimal pl-6 mb-4 space-y-2">
+                <li><strong>Encryption Process:</strong> Your cipher key is combined with your note content using AES-256-GCM encryption. This algorithm uses your key to scramble the data mathematically, producing encrypted ciphertext. The encryption process also generates an authentication tag that ensures data integrity.</li>
+                <li><strong>Storage:</strong> Only the encrypted ciphertext is stored in our database. Your original note content never touches our servers in readable form.</li>
+                <li><strong>Decryption Process:</strong> When you view a note, your cipher key (entered in your browser) is used to decrypt the ciphertext back into readable content. This decryption happens entirely in your web browser using JavaScript, meaning your cipher key never leaves your device.</li>
+                <li><strong>Key Management:</strong> Your cipher key is stored only in your browser's memory during your session. It is never sent to our servers, never stored in our database, and never logged in any form.</li>
+              </ol>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                What We Cannot See or Do
+              </h4>
+              <p className="mb-4">
+                <strong>Critical Privacy Guarantee:</strong> We want to be absolutely clear about what we cannot access:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>We cannot see your cipher key:</strong> Your cipher key is never transmitted to our servers. It exists only in your browser's memory when you're actively using notes, and is never stored, logged, or transmitted.</li>
+                <li><strong>We cannot decrypt your notes:</strong> Without your cipher key, your encrypted notes are mathematically impossible for us to decrypt. Even with full access to our database, servers, and code, we cannot read your note contents.</li>
+                <li><strong>We cannot recover your notes if you lose your cipher key:</strong> If you forget your cipher key, we cannot help you recover your notes. This is by design—it ensures that only you can access your data.</li>
+                <li><strong>We cannot see note content in transit:</strong> When you save or load notes, only encrypted ciphertext is transmitted over HTTPS. Your readable content never leaves your device unencrypted.</li>
+                <li><strong>We cannot access notes for support:</strong> If you need help with a note, we cannot view its contents to assist you, as we don't have access to your cipher key.</li>
+              </ul>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                Your Cipher Key: Your Only Access Point
+              </h4>
+              <p className="mb-4">
+                Your cipher key is the <strong>only</strong> way to encrypt and decrypt your notes. This means:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>You must set a cipher key</strong> before you can create any notes. This ensures all your notes are protected from the moment they're created.</li>
+                <li><strong>You must remember your cipher key</strong> to access your notes. We recommend storing it securely in a password manager or another secure location.</li>
+                <li><strong>Changing your cipher key</strong> requires re-encrypting all your notes with the new key. You must provide your current cipher key to change it, ensuring only you can modify your encryption.</li>
+                <li><strong>Your cipher key must be different from your account password</strong> for security reasons. This ensures that even if your account password is compromised, your notes remain protected.</li>
+                <li><strong>Cipher key requirements:</strong> Your cipher key must meet the same strength requirements as your password (minimum 12 characters, including uppercase, lowercase, numbers, and special characters) to ensure cryptographic security.</li>
+              </ul>
+              
+              <div className="bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 p-4 my-4">
+                <p className="text-sm text-blue-800 dark:text-blue-200">
+                  <strong>Important Security Reminder:</strong> Keep your cipher key in a safe place externally. We will never display your cipher key on any screen, and you will need your current cipher key to change it in the future. If you lose your cipher key, your notes cannot be recovered.
+                </p>
+              </div>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                Technical Implementation Details
+              </h4>
+              <p className="mb-4">
+                For those interested in the technical specifics:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Encryption Algorithm:</strong> AES-256-GCM (Advanced Encryption Standard with 256-bit keys in Galois/Counter Mode)</li>
+                <li><strong>Key Derivation:</strong> Your cipher key is used directly with AES-256-GCM. The key must be at least 32 bytes (256 bits) when processed, which is ensured by our password strength requirements.</li>
+                <li><strong>Initialization Vector (IV):</strong> A unique, random IV is generated for each note encryption operation, ensuring that identical note content produces different ciphertext each time.</li>
+                <li><strong>Authentication Tag:</strong> GCM mode provides built-in authentication, ensuring that any tampering with encrypted data is detected during decryption.</li>
+                <li><strong>Client-Side Processing:</strong> All encryption and decryption operations occur in your web browser using the Web Crypto API, ensuring your cipher key never leaves your device.</li>
+                <li><strong>Database Storage:</strong> Only encrypted ciphertext, IVs, and authentication tags are stored in our database. No key material is ever stored.</li>
+              </ul>
+              
+              <p className="mb-4">
+                <strong>Password Security:</strong> User passwords are hashed using bcrypt with secure rounds before storage. Passwords are never stored in plain text and cannot be recovered by administrators.
+              </p>
+              <p className="mb-4">
+                <strong>Sensitive Configuration:</strong> System-level sensitive data (such as SendGrid API keys) are encrypted before storage in the database.
               </p>
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-white mb-4">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
                 3. Authentication and Sessions
               </h2>
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+              <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
                 3.1 JWT Tokens
               </h3>
-              <p className="mb-4 text-gray-300">
+              <p className="mb-4">
                 Lynx uses JSON Web Tokens (JWT) for authentication:
               </p>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">Access Tokens:</strong> Short-lived tokens used for API authentication</li>
-                <li><strong className="text-white">Refresh Tokens:</strong> Longer-lived tokens used to obtain new access tokens</li>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Access Tokens:</strong> Short-lived tokens used for API authentication</li>
+                <li><strong>Refresh Tokens:</strong> Longer-lived tokens used to obtain new access tokens</li>
                 <li>Tokens are stored in browser localStorage (not cookies)</li>
                 <li>Tokens contain user ID and expiration information</li>
                 <li>Tokens are automatically refreshed before expiration</li>
               </ul>
               
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
+              <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
                 3.2 Local Storage
               </h3>
-              <p className="mb-4 text-gray-300">
+              <p className="mb-4">
                 The application uses browser localStorage to store:
               </p>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+              <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Access and refresh tokens for session management</li>
                 <li>User profile information (excluding sensitive data like background images)</li>
                 <li>Dark mode preference for immediate UI rendering</li>
               </ul>
-              <p className="mb-4 text-gray-300">
-                <strong className="text-white">Note:</strong> We do not use HTTP cookies for session management. All session data is stored in localStorage, which is managed by your browser.
+              <p className="mb-4">
+                <strong>Note:</strong> We do not use HTTP cookies for session management. All session data is stored in localStorage, which is managed by your browser.
               </p>
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-white mb-4">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
                 4. Data Sharing and Disclosure
               </h2>
-              <p className="mb-4 text-gray-300">
-                <strong className="text-white">Note Sharing:</strong> When you share a note via email:
+              <p className="mb-4">
+                <strong>Note Sharing:</strong> When you share a note via email:
               </p>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+              <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>A unique, secure share token is generated</li>
                 <li>The recipient receives an email with a link to view the note</li>
                 <li>Shared notes can have expiration limits (by visits or time)</li>
                 <li>You can delete shared note links at any time</li>
                 <li>Shared notes are decrypted only when accessed via the share link</li>
               </ul>
-              <p className="mb-4 text-gray-300">
-                <strong className="text-white">Third-Party Services:</strong> We use SendGrid for email delivery. Email addresses and note titles are transmitted to SendGrid only for the purpose of sending shared note notifications. SendGrid's privacy policy applies to their handling of this data.
+              <p className="mb-4">
+                <strong>Third-Party Services:</strong> We use SendGrid for email delivery. Email addresses and note titles are transmitted to SendGrid only for the purpose of sending shared note notifications. SendGrid's privacy policy applies to their handling of this data.
               </p>
-              <p className="mb-4 text-gray-300">
-                <strong className="text-white">Weather Data:</strong> Weather information is fetched from Open-Meteo API using your zip code. Your zip code is sent to Open-Meteo for weather data retrieval.
+              <p className="mb-4">
+                <strong>Weather Data:</strong> Weather information is fetched from Open-Meteo API using your zip code. Your zip code is sent to Open-Meteo for weather data retrieval.
               </p>
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-white mb-4">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
                 5. Your Rights and Control
               </h2>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">Access:</strong> You can access all your data through the application interface</li>
-                <li><strong className="text-white">Modification:</strong> You can update your profile information, bookmarks, and notes at any time</li>
-                <li><strong className="text-white">Deletion:</strong> You can delete your account, bookmarks, notes, and categories at any time</li>
-                <li><strong className="text-white">Encryption:</strong> You control your note encryption key and can change it at any time</li>
-                <li><strong className="text-white">MFA Management:</strong> You can enable, disable, or regenerate backup codes for Multi-Factor Authentication at any time</li>
-                <li><strong className="text-white">Password Management:</strong> You can change your password at any time, with password strength requirements and history checks</li>
-                <li><strong className="text-white">Data Export:</strong> You can view and export your data through the application interface</li>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Access:</strong> You can access all your data through the application interface</li>
+                <li><strong>Modification:</strong> You can update your profile information, bookmarks, and notes at any time</li>
+                <li><strong>Deletion:</strong> You can delete your account, bookmarks, notes, and categories at any time</li>
+                <li><strong>Encryption:</strong> You control your note encryption key and can change it at any time</li>
+                <li><strong>Data Export:</strong> You can view and export your data through the application interface</li>
               </ul>
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-white mb-4">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
                 6. Data Retention
               </h2>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
+              <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Account data is retained until you delete your account</li>
                 <li>Deleted accounts and associated data are permanently removed from the database</li>
                 <li>Shared note links expire based on the limits you set, or can be manually deleted</li>
@@ -234,223 +239,43 @@ function PrivacyPolicy() {
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-white mb-4">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
                 7. Security Measures
               </h2>
-              <p className="mb-4 text-gray-300">
-                Lynx implements comprehensive security measures to protect your data and account:
-              </p>
-              
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                7.1 Encryption and Data Protection
-              </h3>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">HTTPS Encryption:</strong> All data transmission uses HTTPS/TLS encryption</li>
-                <li><strong className="text-white">Note Encryption:</strong> Note content is encrypted at rest with AES-256-GCM encryption</li>
-                <li><strong className="text-white">Password Hashing:</strong> Passwords are hashed using bcrypt with 12 rounds (industry-standard secure hashing)</li>
-                <li><strong className="text-white">Password History:</strong> The system prevents reuse of your last 5 passwords to enhance security</li>
-                <li><strong className="text-white">Sensitive Data Encryption:</strong> System-level sensitive data (API keys, MFA secrets) are encrypted before storage</li>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li>All data transmission uses HTTPS encryption</li>
+                <li>Note content is encrypted at rest with AES-256-GCM</li>
+                <li>Passwords are hashed with bcrypt</li>
+                <li>JWT tokens are signed and validated on every request</li>
+                <li>SQL injection protection through parameterized queries</li>
+                <li>Regular security updates and monitoring</li>
               </ul>
-              
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                7.2 Multi-Factor Authentication (MFA)
-              </h3>
-              <p className="mb-4 text-gray-300">
-                Lynx supports optional Multi-Factor Authentication for enhanced account security:
-              </p>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">TOTP Support:</strong> Compatible with authenticator apps (Google Authenticator, Authy, Microsoft Authenticator, etc.)</li>
-                <li><strong className="text-white">Backup Codes:</strong> One-time backup codes are provided for account recovery</li>
-                <li><strong className="text-white">Secure Storage:</strong> MFA secrets are encrypted before storage in the database</li>
-                <li><strong className="text-white">Optional Feature:</strong> MFA can be enabled or disabled at any time in your account settings</li>
-              </ul>
-              
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                7.3 Authentication and Session Security
-              </h3>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">JWT Tokens:</strong> Secure JSON Web Tokens are signed and validated on every request</li>
-                <li><strong className="text-white">Token Refresh:</strong> Access tokens are automatically refreshed before expiration</li>
-                <li><strong className="text-white">CSRF Protection:</strong> Cross-Site Request Forgery (CSRF) protection is implemented for all state-changing requests</li>
-                <li><strong className="text-white">Rate Limiting:</strong> Login attempts and API requests are rate-limited to prevent brute-force attacks</li>
-              </ul>
-              
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                7.4 Input Validation and XSS Prevention
-              </h3>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">Input Validation:</strong> All user inputs are validated and sanitized before processing</li>
-                <li><strong className="text-white">XSS Protection:</strong> Cross-Site Scripting (XSS) attacks are prevented through HTML sanitization</li>
-                <li><strong className="text-white">File Upload Security:</strong> File uploads are validated for type, size, and dimensions to prevent malicious uploads</li>
-                <li><strong className="text-white">SQL Injection Protection:</strong> All database queries use parameterized statements to prevent SQL injection</li>
-              </ul>
-              
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                7.5 Security Headers
-              </h3>
-              <p className="mb-4 text-gray-300">
-                Lynx implements comprehensive security headers to protect against common web vulnerabilities:
-              </p>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">Content Security Policy (CSP):</strong> Restricts resource loading to prevent XSS attacks</li>
-                <li><strong className="text-white">Strict Transport Security (HSTS):</strong> Forces HTTPS connections</li>
-                <li><strong className="text-white">X-Frame-Options:</strong> Prevents clickjacking attacks</li>
-                <li><strong className="text-white">X-Content-Type-Options:</strong> Prevents MIME type sniffing</li>
-                <li><strong className="text-white">Referrer Policy:</strong> Controls referrer information sharing</li>
-              </ul>
-              
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                7.6 Password Security Requirements
-              </h3>
-              <p className="mb-4 text-gray-300">
-                To ensure strong passwords, Lynx enforces the following requirements:
-              </p>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li>Minimum 12 characters in length</li>
-                <li>At least one uppercase letter (A-Z)</li>
-                <li>At least one lowercase letter (a-z)</li>
-                <li>At least one number (0-9)</li>
-                <li>At least one special character (!@#$%^&*...)</li>
-                <li>Cannot reuse any of your last 5 passwords</li>
-                <li>Real-time password strength meter provides visual feedback during password creation</li>
-              </ul>
-              
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                7.7 Logging and Monitoring
-              </h3>
-              <ul className="list-disc pl-6 mb-4 space-y-2 text-gray-300">
-                <li><strong className="text-white">Secure Logging:</strong> All logs are sanitized to remove sensitive information (passwords, tokens, API keys)</li>
-                <li><strong className="text-white">Error Monitoring:</strong> System errors are logged securely without exposing sensitive user data</li>
-                <li><strong className="text-white">Access Logging:</strong> Login attempts and authentication events are logged for security monitoring</li>
-              </ul>
-              
-              <h3 className="text-xl font-semibold text-white mb-3 mt-4">
-                7.8 Regular Security Updates
-              </h3>
-              <p className="mb-4 text-gray-300">
-                We regularly update our security measures and monitor for new threats. Security patches and updates are applied promptly to maintain the highest level of protection for your data.
-              </p>
             </section>
 
             <section className="mb-8">
-              <h2 className="text-2xl font-semibold text-white mb-4">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
                 8. Contact Information
               </h2>
-              <p className="mb-4 text-gray-300">
+              <p className="mb-4">
                 If you have questions about this Privacy Policy or how your data is handled, please contact the administrator of this Lynx instance.
               </p>
             </section>
 
-            <div className="mt-8 pt-6 border-t border-gray-700">
+            <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
               <Link 
-                to="/" 
-                className="text-blue-400 hover:text-blue-300 transition-colors inline-flex items-center"
+                to="/login" 
+                className="text-blue-600 dark:text-blue-400 hover:underline"
               >
-                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                Back to Home
+                ← Back to Login
               </Link>
             </div>
           </div>
         </div>
       </div>
-
-      {/* Footer */}
-      <footer className="bg-gray-900 border-t border-gray-800 py-12 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-3 gap-8">
-            <div>
-              <div className="flex items-center mb-4">
-                <Link to="/">
-                  <img src={lynxLogoWhite} alt="Lynx" className="h-8 w-auto" />
-                </Link>
-              </div>
-              <p className="text-gray-400 text-sm">
-                Your secure digital workspace for bookmarks, notes, and productivity.
-              </p>
-            </div>
-            <div>
-              <h3 className="text-white font-semibold mb-4">Legal</h3>
-              <ul className="space-y-2">
-                <li>
-                  <Link to="/privacy-policy" className="text-gray-400 hover:text-white text-sm transition-colors">
-                    Privacy Policy
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/terms-of-use" className="text-gray-400 hover:text-white text-sm transition-colors">
-                    Terms of Use
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-white font-semibold mb-4">Get Started</h3>
-              <ul className="space-y-2">
-                {isLoggedIn ? (
-                  <li>
-                    <button
-                      onClick={handleLogout}
-                      className="text-gray-400 hover:text-white text-sm transition-colors"
-                    >
-                      Log Out
-                    </button>
-                  </li>
-                ) : (
-                  <>
-                    <li>
-                      <button
-                        onClick={openSignupModal}
-                        className="text-gray-400 hover:text-white text-sm transition-colors"
-                      >
-                        Sign Up
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        onClick={openLoginModal}
-                        className="text-gray-400 hover:text-white text-sm transition-colors"
-                      >
-                        Sign In
-                      </button>
-                    </li>
-                  </>
-                )}
-              </ul>
-            </div>
-          </div>
-          <div className="mt-8 pt-8 border-t border-gray-800 text-center text-gray-400 text-sm">
-            <p>
-              &copy; {new Date().getFullYear()} Lynx. All rights reserved | A Product of{' '}
-              <a
-                href="https://crowninternet.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-400 hover:text-blue-300 transition-colors"
-              >
-                Crown Internet LLC
-              </a>
-            </p>
-          </div>
-        </div>
-      </footer>
-
-      {/* Auth Modals */}
-      <AuthModal
-        isOpen={showLoginModal}
-        onClose={() => setShowLoginModal(false)}
-        mode="login"
-        onLogin={handleLogin}
-      />
-      <AuthModal
-        isOpen={showSignupModal}
-        onClose={() => setShowSignupModal(false)}
-        mode="signup"
-        onLogin={handleLogin}
-      />
     </div>
   );
 }
 
 export default PrivacyPolicy;
+
+

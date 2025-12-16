@@ -1,18 +1,14 @@
 import express from 'express';
-import { body, validationResult, param } from 'express-validator';
+import { body, validationResult } from 'express-validator';
 import User from '../models/User.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import emailService from '../services/email.js';
-import { csrfProtection } from '../middleware/csrf.js';
-import { validateIdParam } from '../middleware/inputValidator.js';
 
 const router = express.Router();
 
 // All routes require authentication and admin access
 router.use(authenticateToken);
 router.use(requireAdmin);
-// Apply CSRF protection to all state-changing routes
-router.use(csrfProtection);
 
 // GET /api/admin/users - List all users
 router.get('/users', async (req, res) => {
@@ -40,17 +36,10 @@ router.get('/users', async (req, res) => {
 });
 
 // GET /api/admin/users/:id - Get single user details
-router.get('/users/:id', [
-  validateIdParam(),
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const userId = req.params.id;
-      const user = User.findById(userId);
+router.get('/users/:id', async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const user = User.findById(userId);
     
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -74,8 +63,7 @@ router.get('/users/:id', [
     console.error('Error fetching user:', error);
     res.status(500).json({ message: 'Error fetching user' });
   }
-  }
-]);
+});
 
 // POST /api/admin/users - Create new user
 router.post('/users', [
@@ -150,7 +138,6 @@ router.post('/users', [
 
 // PUT /api/admin/users/:id - Update user
 router.put('/users/:id', [
-  validateIdParam(),
   body('username')
     .optional()
     .trim()
@@ -188,7 +175,7 @@ router.put('/users/:id', [
     }
 
     try {
-      const userId = req.params.id;
+      const userId = parseInt(req.params.id);
       const currentUser = User.findById(userId);
       
       if (!currentUser) {
@@ -248,16 +235,9 @@ router.put('/users/:id', [
 ]);
 
 // DELETE /api/admin/users/:id - Delete user
-router.delete('/users/:id', [
-  validateIdParam(),
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const userId = req.params.id;
+router.delete('/users/:id', async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
     
     // Prevent admin from deleting themselves
     if (userId === req.user.id) {
@@ -277,8 +257,7 @@ router.delete('/users/:id', [
     console.error('Error deleting user:', error);
     res.status(500).json({ message: 'Error deleting user' });
   }
-  }
-]);
+});
 
 // SendGrid Configuration Routes
 
@@ -387,16 +366,9 @@ router.post('/test-sendgrid', [
 ]);
 
 // Suspend user
-router.post('/users/:id/suspend', [
-  validateIdParam(),
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const userId = req.params.id;
+router.post('/users/:id/suspend', async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
     
     // Prevent admin from suspending themselves
     if (userId === req.user.id) {
@@ -414,20 +386,12 @@ router.post('/users/:id/suspend', [
     console.error('Error suspending user:', error);
     res.status(500).json({ message: 'Error suspending user' });
   }
-  }
-]);
+});
 
 // Unsuspend user
-router.post('/users/:id/unsuspend', [
-  validateIdParam(),
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const userId = req.params.id;
+router.post('/users/:id/unsuspend', async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
     const user = User.findById(userId);
     
     if (!user) {
@@ -449,8 +413,7 @@ router.post('/users/:id/unsuspend', [
     console.error('Error unsuspending user:', error);
     res.status(500).json({ message: 'Error unsuspending user' });
   }
-  }
-]);
+});
 
 // Get pending unsuspend requests
 router.get('/unsuspend-requests', async (req, res) => {
@@ -464,16 +427,9 @@ router.get('/unsuspend-requests', async (req, res) => {
 });
 
 // Approve unsuspend request
-router.post('/unsuspend-requests/:id/approve', [
-  validateIdParam(),
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const requestId = req.params.id;
+router.post('/unsuspend-requests/:id/approve', async (req, res) => {
+  try {
+    const requestId = parseInt(req.params.id);
     const user = User.approveUnsuspendRequest(requestId);
     
     if (!user) {
@@ -493,28 +449,19 @@ router.post('/unsuspend-requests/:id/approve', [
     console.error('Error approving unsuspend request:', error);
     res.status(500).json({ message: 'Error approving unsuspend request' });
   }
-  }
-]);
+});
 
 // Reject unsuspend request
-router.post('/unsuspend-requests/:id/reject', [
-  validateIdParam(),
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const requestId = req.params.id;
+router.post('/unsuspend-requests/:id/reject', async (req, res) => {
+  try {
+    const requestId = parseInt(req.params.id);
     User.rejectUnsuspendRequest(requestId);
     res.json({ message: 'Unsuspend request rejected' });
   } catch (error) {
     console.error('Error rejecting unsuspend request:', error);
     res.status(500).json({ message: 'Error rejecting unsuspend request' });
   }
-  }
-]);
+});
 
 export default router;
 

@@ -7,10 +7,6 @@ import emailService from '../services/email.js';
 import { generateToken, generateRefreshToken, verifyRefreshToken, JWT_SECRET } from '../middleware/auth.js';
 import db from '../config/database.js';
 import { isUsernameBlocked } from '../utils/blockedUsernames.js';
-import { loginLimiter, registerLimiter, passwordResetLimiter, mfaVerificationLimiter } from '../middleware/rateLimiter.js';
-import { generateCSRFToken, revokeAllUserTokens } from '../middleware/csrf.js';
-import { authenticateToken } from '../middleware/auth.js';
-import { sanitizeError, sanitizeEmail, sanitizeToken } from '../utils/logSanitizer.js';
 
 // Performance timing helper
 const performance = globalThis.performance || require('perf_hooks').performance;
@@ -18,7 +14,7 @@ const performance = globalThis.performance || require('perf_hooks').performance;
 const router = express.Router();
 
 // Register
-router.post('/register', registerLimiter, [
+router.post('/register', [
   body('username')
     .trim()
     .isLength({ min: 3, max: 30 })
@@ -85,12 +81,25 @@ router.post('/register', registerLimiter, [
       try {
         await emailService.sendVerificationEmail(user.email, user.username, user.verification_code);
       } catch (emailError) {
-        console.error('Error sending verification email:', sanitizeError(emailError), 'for user:', sanitizeEmail(user.email));
+        console.error('Error sending verification email:', emailError);
         // Delete the user if email fails to send
         User.delete(user.id);
         return res.status(500).json({ 
           message: 'Error sending verification email. Please try again later.' 
         });
+      }
+
+      // Send admin notification email (non-blocking - don't fail registration if this fails)
+      try {
+        await emailService.sendAdminNewUserNotification(
+          user.username,
+          user.email,
+          user.id,
+          user.created_at
+        );
+      } catch (adminEmailError) {
+        // Log error but don't fail registration
+        console.error('Error sending admin notification email:', adminEmailError);
       }
 
       res.status(201).json({
@@ -100,14 +109,14 @@ router.post('/register', registerLimiter, [
         email: user.email
       });
     } catch (error) {
-      console.error('Registration error:', sanitizeError(error));
+      console.error('Registration error:', error);
       res.status(500).json({ message: 'Error creating user' });
     }
   }
 ]);
 
 // Login
-router.post('/login', loginLimiter, [
+router.post('/login', [
   body('username').trim().notEmpty().withMessage('Username is required'),
   body('password').notEmpty().withMessage('Password is required'),
   
@@ -184,14 +193,10 @@ router.post('/login', loginLimiter, [
       const accessToken = generateToken(user);
       const refreshToken = generateRefreshToken(user);
       
-      // Generate CSRF token for authenticated session
-      const csrfToken = generateCSRFToken(user.id);
-      
       res.json({
         message: 'Login successful',
         accessToken,
         refreshToken,
-        csrfToken,
         user: {
           id: user.id,
           username: user.username,
@@ -203,7 +208,7 @@ router.post('/login', loginLimiter, [
         }
       });
     } catch (error) {
-      console.error('Login error:', sanitizeError(error));
+      console.error('Login error:', error);
       res.status(500).json({ message: 'Error during login' });
     }
   }
@@ -230,17 +235,13 @@ router.post('/refresh', [
 
       const newAccessToken = generateToken(user);
       const newRefreshToken = generateRefreshToken(user);
-      
-      // Generate new CSRF token on refresh
-      const csrfToken = generateCSRFToken(user.id);
 
       res.json({
         accessToken: newAccessToken,
-        refreshToken: newRefreshToken,
-        csrfToken
+        refreshToken: newRefreshToken
       });
     } catch (error) {
-      console.error('Refresh token error:', sanitizeError(error));
+      console.error('Refresh token error:', error.message);
       return res.status(401).json({ 
         message: 'Invalid or expired refresh token',
         code: 'REFRESH_TOKEN_INVALID'
@@ -250,7 +251,7 @@ router.post('/refresh', [
 ]);
 
 // Request password reset
-router.post('/forgot-password', passwordResetLimiter, [
+router.post('/forgot-password', [
   body('email').isEmail().normalizeEmail().withMessage('Must be a valid email'),
   
   async (req, res) => {
@@ -290,13 +291,13 @@ router.post('/forgot-password', passwordResetLimiter, [
           message: 'If an account with that email exists, a password reset link has been sent.' 
         });
       } catch (emailError) {
-        console.error('Error sending password reset email:', sanitizeError(emailError), 'for email:', sanitizeEmail(user.email));
+        console.error('Error sending password reset email:', emailError);
         res.status(500).json({ 
           message: 'Error sending password reset email. Please try again later.' 
         });
       }
     } catch (error) {
-      console.error('Password reset request error:', sanitizeError(error));
+      console.error('Password reset request error:', error);
       res.status(500).json({ message: 'Error processing password reset request' });
     }
   }
@@ -317,16 +318,17 @@ router.get('/verify-reset-token/:token', async (req, res) => {
 
     res.json({ 
       message: 'Token is valid',
-      valid: true
+      valid: true,
+      email: tokenData.email
     });
-    } catch (error) {
-      console.error('Token verification error:', sanitizeError(error), 'token:', sanitizeToken(token));
-      res.status(500).json({ message: 'Error verifying token' });
-    }
+  } catch (error) {
+    console.error('Token verification error:', error);
+    res.status(500).json({ message: 'Error verifying token' });
+  }
 });
 
 // Reset password
-router.post('/reset-password', passwordResetLimiter, [
+router.post('/reset-password', [
   body('token').notEmpty().withMessage('Reset token is required'),
   body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
   
@@ -369,7 +371,7 @@ router.post('/reset-password', passwordResetLimiter, [
         message: 'Password reset successfully. You can now log in with your new password.' 
       });
     } catch (error) {
-      console.error('Password reset error:', sanitizeError(error));
+      console.error('Password reset error:', error);
       res.status(500).json({ message: 'Error resetting password' });
     }
   }
@@ -422,7 +424,7 @@ router.post('/suspended-user-action', [
         });
       }
     } catch (error) {
-      console.error('Suspended user action error:', sanitizeError(error));
+      console.error('Suspended user action error:', error);
       res.status(500).json({ message: 'Error processing request' });
     }
   }
@@ -455,15 +457,11 @@ router.post('/verify-email', [
       
       const accessToken = generateToken(user);
       const refreshToken = generateRefreshToken(user);
-      
-      // Generate CSRF token for authenticated session
-      const csrfToken = generateCSRFToken(user.id);
 
       res.json({
         message: result.message,
         accessToken,
         refreshToken,
-        csrfToken,
         user: {
           id: user.id,
           username: user.username,
@@ -473,14 +471,14 @@ router.post('/verify-email', [
         }
       });
     } catch (error) {
-      console.error('Email verification error:', sanitizeError(error), 'user_id:', user_id);
+      console.error('Email verification error:', error);
       res.status(500).json({ message: 'Error verifying email' });
     }
   }
 ]);
 
 // Verify MFA code during login
-router.post('/verify-mfa', mfaVerificationLimiter, [
+router.post('/verify-mfa', [
   body('mfaToken').notEmpty().withMessage('MFA token is required'),
   body('code').notEmpty().withMessage('MFA code is required'),
   
@@ -535,14 +533,10 @@ router.post('/verify-mfa', mfaVerificationLimiter, [
       const accessToken = generateToken(user);
       const refreshToken = generateRefreshToken(user);
       
-      // Generate CSRF token for authenticated session
-      const csrfToken = generateCSRFToken(user.id);
-      
       res.json({
         message: 'Login successful',
         accessToken,
         refreshToken,
-        csrfToken,
         user: {
           id: user.id,
           username: user.username,
@@ -554,22 +548,11 @@ router.post('/verify-mfa', mfaVerificationLimiter, [
         }
       });
     } catch (error) {
-      console.error('MFA verification error:', sanitizeError(error));
+      console.error('MFA verification error:', error);
       res.status(500).json({ message: 'Error verifying MFA code' });
     }
   }
 ]);
-
-// Get CSRF token endpoint (requires authentication)
-router.get('/csrf-token', authenticateToken, (req, res) => {
-    try {
-      const csrfToken = generateCSRFToken(req.user.id);
-      res.json({ csrfToken });
-    } catch (error) {
-      console.error('Error generating CSRF token:', sanitizeError(error), 'user_id:', req.user.id);
-      res.status(500).json({ message: 'Error generating CSRF token' });
-    }
-});
 
 // Resend verification code
 router.post('/resend-verification', [
@@ -600,13 +583,13 @@ router.post('/resend-verification', [
           expiresAt: result.expiresAt
         });
       } catch (emailError) {
-        console.error('Error sending verification email:', sanitizeError(emailError), 'for user:', sanitizeEmail(user.email));
+        console.error('Error sending verification email:', emailError);
         res.status(500).json({ 
           message: 'Error sending verification email. Please try again later.' 
         });
       }
     } catch (error) {
-      console.error('Resend verification error:', sanitizeError(error), 'user_id:', user_id);
+      console.error('Resend verification error:', error);
       res.status(500).json({ message: 'Error resending verification code' });
     }
   }

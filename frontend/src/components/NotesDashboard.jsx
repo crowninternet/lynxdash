@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { useDrop } from 'react-dnd';
 import NoteCategorySidebar from './NoteCategorySidebar';
 import WeatherWidget from './WeatherWidget';
@@ -31,9 +30,6 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   const [saving, setSaving] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [cipherKeyError, setCipherKeyError] = useState('');
-  const [checkingCipherKey, setCheckingCipherKey] = useState(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState('profile');
   const drawerRef = useRef(null);
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
@@ -325,28 +321,6 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
     setShowForm(true);
   };
 
-  const handleNewNote = async () => {
-    setCipherKeyError('');
-    setCheckingCipherKey(true);
-    try {
-      // Check if user has a cipher key set
-      const response = await userAPI.getNotesCipherKeyStatus();
-      if (!response.data.hasKey) {
-        setCipherKeyError('A cipher key is required to create notes. Please set a cipher key in your profile settings (Cipher Key tab) before creating notes.');
-        setCheckingCipherKey(false);
-        return;
-      }
-      // Cipher key exists, open the form
-      setEditingNote(null);
-      setShowForm(true);
-    } catch (error) {
-      console.error('Error checking cipher key:', error);
-      setCipherKeyError('Unable to verify cipher key status. Please try again.');
-    } finally {
-      setCheckingCipherKey(false);
-    }
-  };
-
   const handleToggleFavorite = async (id, isFavorite) => {
     try {
       await notesAPI.toggleFavorite(id, isFavorite);
@@ -513,10 +487,8 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </svg>
               </button>
-              <Link to="/">
-                <img src={lynxLogo} alt="Lynx" className="h-[50px] w-auto dark:hidden" />
-                <img src={lynxLogoWhite} alt="Lynx" className="h-[50px] w-auto hidden dark:block" />
-              </Link>
+              <img src={lynxLogo} alt="Lynx" className="h-[50px] w-auto dark:hidden" />
+              <img src={lynxLogoWhite} alt="Lynx" className="h-[50px] w-auto hidden dark:block" />
               <div className="hidden sm:block">
                 <WeatherWidget zipCode={currentUser?.zip_code} />
               </div>
@@ -550,19 +522,6 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </div>
               </div>
-              {/* Mobile settings button - gear icon */}
-              <button
-                onClick={() => setShowSettings(true)}
-                className="sm:hidden p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                title="User Settings"
-                aria-label="User Settings"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              </button>
-              {/* Desktop settings button - Welcome message with gear icon */}
               <button
                 onClick={() => setShowSettings(true)}
                 className="hidden sm:flex items-center space-x-1.5 text-sm md:text-base text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer font-medium whitespace-nowrap"
@@ -622,39 +581,6 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
             </div>
           </div>
         </header>
-
-        {/* Cipher Key Error Message */}
-        {cipherKeyError && (
-          <div className="mx-6 mt-4 p-4 bg-yellow-900/30 border border-yellow-600 text-yellow-300 rounded-lg">
-            <div className="flex items-start">
-              <svg className="w-5 h-5 mr-2 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <div className="flex-1">
-                <p className="font-medium mb-1">Cipher Key Required</p>
-                <p className="text-sm">{cipherKeyError}</p>
-                <button
-                  onClick={() => {
-                    setSettingsInitialTab('cipher-key');
-                    setShowSettings(true);
-                  }}
-                  className="mt-2 text-sm text-yellow-400 hover:text-yellow-300 underline"
-                >
-                  Open Profile Settings
-                </button>
-              </div>
-              <button
-                onClick={() => setCipherKeyError('')}
-                className="ml-2 text-yellow-400 hover:text-yellow-300"
-                aria-label="Dismiss"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        )}
 
         <main 
           className="flex-1 overflow-y-auto p-6 relative"
@@ -748,11 +674,13 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                 : 'All Notes'}
             </h2>
             <button
-              onClick={handleNewNote}
-              disabled={checkingCipherKey}
-              className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm md:text-base whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={() => {
+                setEditingNote(null);
+                setShowForm(true);
+              }}
+              className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors text-sm md:text-base whitespace-nowrap"
             >
-              {checkingCipherKey ? 'Checking...' : 'Add Note'}
+              Add Note
             </button>
           </div>
 
@@ -840,12 +768,8 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
       {showSettings && (
         <UserSettings
           user={currentUser}
-          onClose={() => {
-            setShowSettings(false);
-            setSettingsInitialTab('profile'); // Reset to default tab when closing
-          }}
+          onClose={() => setShowSettings(false)}
           onUpdate={handleUserUpdate}
-          initialTab={settingsInitialTab}
         />
       )}
       </div>

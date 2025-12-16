@@ -3,15 +3,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { userAPI, weatherAPI } from '../services/api';
 import LoadingOverlay from './LoadingOverlay';
 
-function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
-  const [activeTab, setActiveTab] = useState(initialTab);
-  
-  // Update activeTab when initialTab prop changes
-  useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
-    }
-  }, [initialTab]);
+function UserSettings({ user, onClose, onUpdate }) {
+  const [activeTab, setActiveTab] = useState('profile');
   const [formData, setFormData] = useState({
     first_name: user?.first_name || '',
     last_name: user?.last_name || '',
@@ -34,14 +27,6 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [passwordErrors, setPasswordErrors] = useState([]);
-  const [passwordStrength, setPasswordStrength] = useState({ score: 0, label: '', color: '', percentage: 0 });
-  const [passwordRequirements, setPasswordRequirements] = useState({
-    length: false,
-    uppercase: false,
-    lowercase: false,
-    number: false,
-    special: false
-  });
   const [zipCodeLocation, setZipCodeLocation] = useState('');
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [cipherKeyData, setCipherKeyData] = useState({
@@ -51,15 +36,6 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
   });
   const [hasCipherKey, setHasCipherKey] = useState(false);
   const [loadingCipherKeyStatus, setLoadingCipherKeyStatus] = useState(false);
-  const [cipherKeyErrors, setCipherKeyErrors] = useState([]);
-  const [cipherKeyStrength, setCipherKeyStrength] = useState({ score: 0, label: '', color: '', percentage: 0 });
-  const [cipherKeyRequirements, setCipherKeyRequirements] = useState({
-    length: false,
-    uppercase: false,
-    lowercase: false,
-    number: false,
-    special: false
-  });
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmUsername, setDeleteConfirmUsername] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -289,115 +265,23 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
   }, [formData.dark_mode]);
 
   const validatePassword = (password) => {
-    const requirements = {
-      length: password.length >= 12,
-      uppercase: /[A-Z]/.test(password),
-      lowercase: /[a-z]/.test(password),
-      number: /[0-9]/.test(password),
-      special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
-    };
-    
     const errors = [];
-    if (!requirements.length) {
-      errors.push('At least 12 characters');
+    if (password.length < 8) {
+      errors.push('At least 8 characters');
     }
-    if (!requirements.uppercase) {
+    if (!/[A-Z]/.test(password)) {
       errors.push('One uppercase letter');
     }
-    if (!requirements.lowercase) {
+    if (!/[a-z]/.test(password)) {
       errors.push('One lowercase letter');
     }
-    if (!requirements.number) {
+    if (!/[0-9]/.test(password)) {
       errors.push('One number');
     }
-    if (!requirements.special) {
+    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
       errors.push('One special character');
     }
-    
-    const strength = calculatePasswordStrength(password);
-    
-    return { errors, requirements, strength };
-  };
-
-  const validateCipherKey = (cipherKey) => {
-    const requirements = {
-      length: cipherKey.length >= 12,
-      uppercase: /[A-Z]/.test(cipherKey),
-      lowercase: /[a-z]/.test(cipherKey),
-      number: /[0-9]/.test(cipherKey),
-      special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(cipherKey)
-    };
-    
-    const errors = [];
-    if (!requirements.length) {
-      errors.push('At least 12 characters');
-    }
-    if (!requirements.uppercase) {
-      errors.push('One uppercase letter');
-    }
-    if (!requirements.lowercase) {
-      errors.push('One lowercase letter');
-    }
-    if (!requirements.number) {
-      errors.push('One number');
-    }
-    if (!requirements.special) {
-      errors.push('One special character');
-    }
-    
-    const strength = calculatePasswordStrength(cipherKey);
-    
-    return { errors, requirements, strength };
-  };
-
-  const calculatePasswordStrength = (password) => {
-    if (!password) return { score: 0, label: '', color: '' };
-    
-    let score = 0;
-    
-    // Length scoring
-    if (password.length >= 8) score += 1;
-    if (password.length >= 12) score += 1;
-    if (password.length >= 16) score += 1;
-    
-    // Character variety scoring
-    if (/[a-z]/.test(password)) score += 1;
-    if (/[A-Z]/.test(password)) score += 1;
-    if (/[0-9]/.test(password)) score += 1;
-    if (/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) score += 1;
-    
-    // Bonus for mixed case and numbers
-    if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
-    if (/[0-9]/.test(password) && /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) score += 1;
-    
-    // Penalty for common patterns
-    if (/(.)\1{2,}/.test(password)) score -= 1; // Repeated characters
-    if (/123|abc|qwe|password/i.test(password)) score -= 2; // Common sequences
-    
-    // Clamp score between 0 and 10
-    score = Math.max(0, Math.min(10, score));
-    
-    let label = '';
-    let color = '';
-    
-    if (score <= 2) {
-      label = 'Very Weak';
-      color = 'bg-red-500';
-    } else if (score <= 4) {
-      label = 'Weak';
-      color = 'bg-orange-500';
-    } else if (score <= 6) {
-      label = 'Fair';
-      color = 'bg-yellow-500';
-    } else if (score <= 8) {
-      label = 'Good';
-      color = 'bg-blue-500';
-    } else {
-      label = 'Strong';
-      color = 'bg-green-500';
-    }
-    
-    return { score, label, color, percentage: (score / 10) * 100 };
+    return errors;
   };
 
   const handleProfileChange = (e) => {
@@ -420,20 +304,10 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
     
     // Validate password in real-time if it's the new password field
     if (name === 'newPassword') {
-      const validation = validatePassword(value);
-      setPasswordErrors(validation.errors);
-      setPasswordStrength(validation.strength);
-      setPasswordRequirements(validation.requirements);
+      const errors = validatePassword(value);
+      setPasswordErrors(errors);
     } else {
       setPasswordErrors([]);
-      setPasswordStrength({ score: 0, label: '', color: '', percentage: 0 });
-      setPasswordRequirements({
-        length: false,
-        uppercase: false,
-        lowercase: false,
-        number: false,
-        special: false
-      });
     }
   };
 
@@ -448,17 +322,6 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
         setPreviewUrl(null);
         return;
       }
-      
-      // Validate file type (only PNG and JPG)
-      const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg'];
-      if (!allowedTypes.includes(file.type)) {
-        setError('Only PNG and JPG files are allowed');
-        e.target.value = ''; // Reset file input
-        setSelectedFile(null);
-        setPreviewUrl(null);
-        return;
-      }
-      
       // Validate file size (max 20MB)
       if (file.size > 20 * 1024 * 1024) {
         setError('Image size must be less than 20MB');
@@ -472,30 +335,10 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
       setSuccess('');
       setSelectedFile(file);
       
-      // Create preview URL for display and check dimensions
+      // Create preview URL for display
       const reader = new FileReader();
-      reader.onloadend = (event) => {
-        const img = new Image();
-        img.onload = () => {
-          // Check image width
-          if (img.width > 1920) {
-            setError(`Image width (${img.width}px) exceeds maximum allowed width of 1920px. Please resize the image before uploading.`);
-            e.target.value = ''; // Reset file input
-            setSelectedFile(null);
-            setPreviewUrl(null);
-            return;
-          }
-          // Image is valid, set preview
-          setPreviewUrl(event.target.result);
-        };
-        img.onerror = () => {
-          console.error('Error loading image for dimension check');
-          setError('Error reading image file. Please try another image.');
-          e.target.value = '';
-          setSelectedFile(null);
-          setPreviewUrl(null);
-        };
-        img.src = event.target.result;
+      reader.onloadend = () => {
+        setPreviewUrl(reader.result);
       };
       reader.onerror = () => {
         console.error('FileReader error:', reader.error);
@@ -686,8 +529,7 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
     }
 
     const passwordValidation = validatePassword(passwordData.newPassword);
-    if (passwordValidation.errors.length > 0) {
-      setPasswordErrors(passwordValidation.errors);
+    if (passwordValidation.length > 0) {
       setError('Password does not meet requirements');
       return;
     }
@@ -703,7 +545,6 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
         confirmPassword: ''
       });
       setPasswordErrors([]);
-      setPasswordStrength({ score: 0, label: '', color: '', percentage: 0 });
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'An error occurred';
       const errorDetails = err.response?.data?.errors;
@@ -718,31 +559,13 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
     }
   };
 
-  const handleCipherKeyChange = async (e) => {
-    const { name, value } = e.target;
+  const handleCipherKeyChange = (e) => {
     setCipherKeyData({
       ...cipherKeyData,
-      [name]: value
+      [e.target.name]: e.target.value
     });
     setError('');
     setSuccess('');
-    
-    // Validate cipher key strength when typing in newCipherKey field
-    // Don't clear validation when typing in confirmCipherKey or oldCipherKey fields
-    if (name === 'newCipherKey') {
-      const validation = validateCipherKey(value);
-      setCipherKeyErrors(validation.errors);
-      setCipherKeyStrength(validation.strength);
-      setCipherKeyRequirements(validation.requirements);
-      
-      // Check if cipher key matches password (if password is available)
-      if (value && passwordData.currentPassword) {
-        // We can't check against the actual password without sending it to backend
-        // This will be handled in backend validation
-      }
-    }
-    // Removed the else clause that was clearing validation state
-    // This keeps the requirements checkboxes green when typing in confirm field
   };
 
   const handleCipherKeySubmit = async (e) => {
@@ -752,16 +575,6 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
 
     if (!cipherKeyData.newCipherKey.trim()) {
       setError('Cipher key is required');
-      return;
-    }
-
-    // Validate cipher key strength
-    const cipherKeyValidation = validateCipherKey(cipherKeyData.newCipherKey);
-    if (cipherKeyValidation.errors.length > 0) {
-      setCipherKeyErrors(cipherKeyValidation.errors);
-      setCipherKeyStrength(cipherKeyValidation.strength);
-      setCipherKeyRequirements(cipherKeyValidation.requirements);
-      setError('Cipher key does not meet requirements');
       return;
     }
 
@@ -782,16 +595,6 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
         confirmCipherKey: ''
       });
       setHasCipherKey(true);
-      // Clear validation state
-      setCipherKeyErrors([]);
-      setCipherKeyStrength({ score: 0, label: '', color: '', percentage: 0 });
-      setCipherKeyRequirements({
-        length: false,
-        uppercase: false,
-        lowercase: false,
-        number: false,
-        special: false
-      });
       // Reload status to ensure it's up to date
       await loadCipherKeyStatus();
     } catch (err) {
@@ -853,7 +656,7 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
-        window.location.href = '/login';
+        window.location.href = '/';
       }, 2000);
     } catch (err) {
       console.error('Delete account error:', err);
@@ -1207,7 +1010,7 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
                     cursor-pointer"
                 />
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Maximum file size: 20MB. Supported formats: JPG, PNG with a maximum width of 1920px.
+                  Maximum file size: 20MB. Supported formats: JPG, PNG, GIF, WebP
                 </p>
 
                 {formData.background_image && (
@@ -1524,76 +1327,13 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
                   minLength={8}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                 />
-                {passwordData.newPassword && (
-                  <div className="mt-2">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        Password Strength: <span className={`font-semibold ${passwordStrength.color.replace('bg-', 'text-')}`}>{passwordStrength.label || 'N/A'}</span>
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400">{passwordStrength.score}/10</span>
-                    </div>
-                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                      <div
-                        className={`h-2 rounded-full transition-all duration-300 ${passwordStrength.color}`}
-                        style={{ width: `${passwordStrength.percentage}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-                {passwordData.newPassword && (
-                  <div className="mt-2 text-xs">
-                    <p className="font-medium mb-2 text-gray-700 dark:text-gray-300">Password Requirements:</p>
-                    <ul className="space-y-1">
-                      <li className={`flex items-center ${passwordRequirements.length ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${passwordRequirements.length ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {passwordRequirements.length ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        At least 8 characters
-                      </li>
-                      <li className={`flex items-center ${passwordRequirements.uppercase ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${passwordRequirements.uppercase ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {passwordRequirements.uppercase ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        One uppercase letter (A-Z)
-                      </li>
-                      <li className={`flex items-center ${passwordRequirements.lowercase ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${passwordRequirements.lowercase ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {passwordRequirements.lowercase ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        One lowercase letter (a-z)
-                      </li>
-                      <li className={`flex items-center ${passwordRequirements.number ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${passwordRequirements.number ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {passwordRequirements.number ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        One number (0-9)
-                      </li>
-                      <li className={`flex items-center ${passwordRequirements.special ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${passwordRequirements.special ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {passwordRequirements.special ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        One special character (!@#$%^&*...)
-                      </li>
+                {passwordErrors.length > 0 && (
+                  <div className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                    <p className="font-medium mb-1">Password must contain:</p>
+                    <ul className="list-disc list-inside space-y-1">
+                      {passwordErrors.map((err, idx) => (
+                        <li key={idx} className="text-red-600 dark:text-red-400">{err}</li>
+                      ))}
                     </ul>
                   </div>
                 )}
@@ -1660,8 +1400,23 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
                         : 'text-blue-700 dark:text-blue-300'
                     }`}>
                       {hasCipherKey 
-                        ? 'Your notes are encrypted. You can change the cipher key at any time, which will re-encrypt all your notes with the new key. Keep your cipher key in a safe place externally, we will never display your key on any screen. You will need your current cipher key to change it in the future.'
-                        : 'Set a cipher key to start creating encrypted notes. This key will be used to encrypt and decrypt all your notes.'}
+                        ? 'Your notes are encrypted. You can change the cipher key at any time, which will re-encrypt all your notes with the new key. Only you will be able to see your encrypted notes, we never know your cipher key and can never see your encrypted notes. If you lose your cipher key, your notes will be lost forever. Store your cipher key in a safe location.'
+                        : 'Set a cipher key to start creating encrypted notes. This key will be used to encrypt and decrypt all your notes. Only you will be able to see your encrypted notes, we never know your cipher key and can never see your encrypted notes. If you lose your cipher key, your notes will be lost forever. Store your cipher key in a safe location.'}
+                    </p>
+                    <p className={`text-xs mt-2 ${
+                      hasCipherKey 
+                        ? 'text-green-700 dark:text-green-300' 
+                        : 'text-blue-700 dark:text-blue-300'
+                    }`}>
+                      <a 
+                        href="/privacy-policy#cipher-keys" 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="underline hover:text-blue-600 dark:hover:text-blue-400"
+                      >
+                        Learn more about cipher keys and how your notes are encrypted
+                      </a>
+                      .
                     </p>
                   </div>
                 </div>
@@ -1696,86 +1451,12 @@ function UserSettings({ user, onClose, onUpdate, initialTab = 'profile' }) {
                   value={cipherKeyData.newCipherKey}
                   onChange={handleCipherKeyChange}
                   required
-                  minLength={12}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                   placeholder="Enter cipher key"
                 />
-                {cipherKeyData.newCipherKey && (
-                  <div className="mt-2">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        Cipher Key Strength: <span className={`font-semibold ${cipherKeyStrength.color.replace('bg-', 'text-')}`}>{cipherKeyStrength.label || 'N/A'}</span>
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400">{cipherKeyStrength.score}/10</span>
-                    </div>
-                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                      <div
-                        className={`h-2 rounded-full transition-all duration-300 ${cipherKeyStrength.color}`}
-                        style={{ width: `${cipherKeyStrength.percentage}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-                {cipherKeyData.newCipherKey && (
-                  <div className="mt-2 text-xs">
-                    <p className="font-medium mb-2 text-gray-700 dark:text-gray-300">Cipher Key Requirements:</p>
-                    <ul className="space-y-1">
-                      <li className={`flex items-center ${cipherKeyRequirements.length ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.length ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {cipherKeyRequirements.length ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        At least 12 characters
-                      </li>
-                      <li className={`flex items-center ${cipherKeyRequirements.uppercase ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.uppercase ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {cipherKeyRequirements.uppercase ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        One uppercase letter (A-Z)
-                      </li>
-                      <li className={`flex items-center ${cipherKeyRequirements.lowercase ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.lowercase ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {cipherKeyRequirements.lowercase ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        One lowercase letter (a-z)
-                      </li>
-                      <li className={`flex items-center ${cipherKeyRequirements.number ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.number ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {cipherKeyRequirements.number ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        One number (0-9)
-                      </li>
-                      <li className={`flex items-center ${cipherKeyRequirements.special ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
-                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.special ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          {cipherKeyRequirements.special ? (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          ) : (
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                          )}
-                        </svg>
-                        One special character (!@#$%^&*...)
-                      </li>
-                    </ul>
-                    <p className="mt-2 text-gray-600 dark:text-gray-400 italic">
-                      Note: The cipher key must be different from your account password.
-                    </p>
-                  </div>
-                )}
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Choose a strong cipher key. This will be used to encrypt all your notes.
+                </p>
               </div>
 
               <div>

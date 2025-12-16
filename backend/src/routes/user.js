@@ -15,10 +15,6 @@ import SharedNote from '../models/SharedNote.js';
 import { decryptNote, decrypt } from '../utils/encryption.js';
 import { authenticateToken } from '../middleware/auth.js';
 import emailService from '../services/email.js';
-import { mfaVerificationLimiter } from '../middleware/rateLimiter.js';
-import { csrfProtection } from '../middleware/csrf.js';
-import { sanitizeError, sanitizeEmail } from '../utils/logSanitizer.js';
-import { validateImageFile, cleanupFile } from '../utils/fileValidator.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -27,8 +23,6 @@ const router = express.Router();
 
 // All routes require authentication
 router.use(authenticateToken);
-// Apply CSRF protection to all state-changing routes
-router.use(csrfProtection);
 
 // Configure multer for file uploads
 const uploadsDir = join(__dirname, '../../uploads/images');
@@ -52,16 +46,11 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-  // Accept only PNG and JPG files
-  const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/jpg'];
-  const allowedExtensions = ['.png', '.jpg', '.jpeg'];
-  
-  const ext = path.extname(file.originalname).toLowerCase();
-  
-  if (allowedMimeTypes.includes(file.mimetype) && allowedExtensions.includes(ext)) {
+  // Accept only image files
+  if (file.mimetype.startsWith('image/')) {
     cb(null, true);
   } else {
-    cb(new Error('Only PNG and JPG files are allowed'), false);
+    cb(new Error('Only image files are allowed'), false);
   }
 };
 
@@ -74,53 +63,16 @@ const upload = multer({
 });
 
 // Upload background image
-router.post('/upload-background-image', (req, res, next) => {
-  upload.single('background_image')(req, res, (err) => {
-    if (err) {
-      console.error('Multer upload error:', err.message, 'user_id:', req.user?.id);
-      if (err instanceof multer.MulterError) {
-        if (err.code === 'LIMIT_FILE_SIZE') {
-          return res.status(400).json({ message: 'File size exceeds 20MB limit' });
-        }
-        return res.status(400).json({ message: err.message || 'File upload error' });
-      }
-      return res.status(400).json({ message: err.message || 'File upload error' });
-    }
-    next();
-  });
-}, async (req, res) => {
+router.post('/upload-background-image', upload.single('background_image'), async (req, res) => {
   try {
     if (!req.file) {
-      console.error('Upload error: No file provided', 'user_id:', req.user?.id);
       return res.status(400).json({ message: 'No image file provided' });
-    }
-
-    console.log('File upload received:', {
-      filename: req.file.originalname,
-      mimetype: req.file.mimetype,
-      size: req.file.size,
-      path: req.file.path,
-      user_id: req.user?.id
-    });
-
-    // Comprehensive file validation
-    const validation = await validateImageFile(req.file, 1920);
-    if (!validation.valid) {
-      console.error('File validation failed:', validation.error, {
-        filename: req.file.originalname,
-        mimetype: req.file.mimetype,
-        size: req.file.size,
-        user_id: req.user?.id
-      });
-      cleanupFile(req.file.path);
-      return res.status(400).json({ message: validation.error || 'Invalid file' });
     }
 
     const user = await User.findById(req.user.id);
     if (!user) {
-      console.error('Upload error: User not found', 'user_id:', req.user.id);
       // Delete uploaded file if user not found
-      cleanupFile(req.file.path);
+      fs.unlinkSync(req.file.path);
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -131,7 +83,7 @@ router.post('/upload-background-image', (req, res, next) => {
         try {
           fs.unlinkSync(oldImagePath);
         } catch (err) {
-          console.error('Error deleting old image:', sanitizeError(err));
+          console.error('Error deleting old image:', err);
         }
       }
     }
@@ -139,18 +91,8 @@ router.post('/upload-background-image', (req, res, next) => {
     // Store the relative path to the image (will be served from /uploads/images/)
     const imagePath = `/uploads/images/${req.file.filename}`;
     
-    console.log('Updating user background image:', {
-      user_id: req.user.id,
-      image_path: imagePath
-    });
-    
     // Update user's background_image
     const updatedUser = await User.update(req.user.id, { background_image: imagePath });
-    
-    console.log('Background image uploaded successfully:', {
-      user_id: req.user.id,
-      image_path: updatedUser.background_image
-    });
     
     res.json({
       id: updatedUser.id,
@@ -165,19 +107,10 @@ router.post('/upload-background-image', (req, res, next) => {
       created_at: updatedUser.created_at
     });
   } catch (error) {
-    console.error('Error uploading background image:', sanitizeError(error), 'user_id:', req.user?.id);
-    console.error('Error details:', {
-      message: error.message,
-      stack: error.stack,
-      file: req.file ? {
-        originalname: req.file.originalname,
-        mimetype: req.file.mimetype,
-        size: req.file.size
-      } : 'No file'
-    });
+    console.error('Error uploading background image:', error);
     // Delete uploaded file on error
-    if (req.file) {
-      cleanupFile(req.file.path);
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
     }
     res.status(500).json({ message: 'Error uploading background image' });
   }
@@ -204,7 +137,7 @@ router.get('/profile', async (req, res) => {
       created_at: user.created_at
     });
   } catch (error) {
-    console.error('Error fetching profile:', sanitizeError(error), 'user_id:', req.user.id);
+    console.error('Error fetching profile:', error);
     res.status(500).json({ message: 'Error fetching profile' });
   }
 });
@@ -283,7 +216,7 @@ router.put('/profile', [
             email: newEmail
           });
         } catch (emailError) {
-          console.error('Error sending verification email:', sanitizeError(emailError), 'for email:', sanitizeEmail(user.pending_email));
+          console.error('Error sending verification email:', emailError);
           // Revert the pending email change
           db.prepare('UPDATE users SET pending_email = NULL, verification_code = NULL, verification_expires_at = NULL, is_verified = ? WHERE id = ?').run(user.is_verified ? 1 : 0, req.user.id);
           return res.status(500).json({ 
@@ -307,7 +240,7 @@ router.put('/profile', [
             try {
               fs.unlinkSync(oldImagePath);
             } catch (err) {
-              console.error('Error deleting old image:', sanitizeError(err));
+              console.error('Error deleting old image:', err);
             }
           }
         }
@@ -329,7 +262,7 @@ router.put('/profile', [
         created_at: updatedUser.created_at
       });
     } catch (error) {
-      console.error('Error updating profile:', sanitizeError(error), 'user_id:', req.user.id);
+      console.error('Error updating profile:', error);
       res.status(500).json({ message: 'Error updating profile' });
     }
   }
@@ -347,7 +280,7 @@ router.put('/password', [
     }
 
     try {
-      const user = User.findByIdWithPassword(req.user.id);
+      const user = User.findById(req.user.id);
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
@@ -355,16 +288,6 @@ router.put('/password', [
       // Verify current password
       if (!User.verifyPassword(user, req.body.currentPassword)) {
         return res.status(401).json({ message: 'Current password is incorrect' });
-      }
-
-      // Check if new password matches current password
-      if (User.verifyPassword(user, req.body.newPassword)) {
-        return res.status(400).json({ message: 'New password must be different from current password' });
-      }
-
-      // Check password history (prevent reuse of last 5 passwords)
-      if (User.checkPasswordHistory(req.user.id, req.body.newPassword, 5)) {
-        return res.status(400).json({ message: 'Password was recently used. Please choose a different password.' });
       }
 
       // Validate new password strength
@@ -379,7 +302,7 @@ router.put('/password', [
       User.updatePassword(req.user.id, req.body.newPassword);
       res.json({ message: 'Password updated successfully' });
     } catch (error) {
-      console.error('Error updating password:', sanitizeError(error), 'user_id:', req.user.id);
+      console.error('Error updating password:', error);
       res.status(500).json({ message: 'Error updating password' });
     }
   }
@@ -437,23 +360,6 @@ router.put('/notes-cipher-key', [
         return res.status(400).json({ message: 'Cipher key cannot be empty' });
       }
 
-      // Validate cipher key strength (same requirements as password)
-      const cipherKeyValidation = User.validatePasswordStrength(newCipherKey);
-      if (!cipherKeyValidation.isValid) {
-        return res.status(400).json({ 
-          message: 'Cipher key does not meet requirements',
-          errors: cipherKeyValidation.errors
-        });
-      }
-
-      // Verify cipher key is different from account password
-      const userWithPassword = User.findByIdWithPassword(req.user.id);
-      if (userWithPassword && User.verifyPassword(userWithPassword, newCipherKey)) {
-        return res.status(400).json({ 
-          message: 'Cipher key must be different from your account password'
-        });
-      }
-
       // If old cipher key is provided, re-encrypt all notes
       if (oldCipherKey) {
         const oldKey = User.getNotesCipherKey(req.user.id);
@@ -475,7 +381,8 @@ router.put('/notes-cipher-key', [
       User.setNotesCipherKey(req.user.id, newCipherKey);
       res.json({ message: 'Cipher key updated successfully' });
     } catch (error) {
-      console.error('Error updating cipher key:', sanitizeError(error), 'user_id:', req.user.id);
+      console.error('Error updating cipher key:', error);
+      console.error('Error stack:', error.stack);
       res.status(500).json({ 
         message: 'Error updating cipher key',
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
@@ -495,7 +402,7 @@ router.get('/notes-cipher-key', async (req, res) => {
     const hasKey = !!user.notes_cipher_key;
     res.json({ hasKey });
   } catch (error) {
-    console.error('Error checking cipher key:', sanitizeError(error), 'user_id:', req.user.id);
+    console.error('Error checking cipher key:', error);
     res.status(500).json({ message: 'Error checking cipher key' });
   }
 });
@@ -544,7 +451,7 @@ router.get('/export', async (req, res) => {
             noteData.content = '[Decryption failed - content unavailable]';
           }
         } catch (error) {
-          console.error(`Error decrypting note ${note.id}:`, sanitizeError(error), 'user_id:', req.user.id);
+          console.error(`Error decrypting note ${note.id}:`, error);
           noteData.content = '[Decryption error - content unavailable]';
         }
       } else if (note.encrypted_content) {
@@ -613,7 +520,7 @@ router.get('/export', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="lynx-export-${Date.now()}.json"`);
     res.json(exportData);
   } catch (error) {
-    console.error('Error exporting data:', sanitizeError(error), 'user_id:', req.user.id);
+    console.error('Error exporting data:', error);
     res.status(500).json({ message: 'Error exporting data', error: error.message });
   }
 });
@@ -662,7 +569,7 @@ router.delete('/account', [
 
       res.json({ message: 'Account deleted successfully' });
     } catch (error) {
-      console.error('Error deleting account:', sanitizeError(error), 'user_id:', req.user.id);
+      console.error('Error deleting account:', error);
       res.status(500).json({ message: 'Error deleting account', error: error.message });
     }
   }
@@ -679,7 +586,7 @@ router.get('/mfa/status', async (req, res) => {
     }
     res.json(status);
   } catch (error) {
-    console.error('Error getting MFA status:', sanitizeError(error), 'user_id:', req.user.id);
+    console.error('Error getting MFA status:', error);
     res.status(500).json({ message: 'Error getting MFA status' });
   }
 });
@@ -703,13 +610,13 @@ router.post('/mfa/setup', async (req, res) => {
       qrCodeUrl: result.qrCodeUrl
     });
   } catch (error) {
-    console.error('Error setting up MFA:', sanitizeError(error), 'user_id:', req.user.id);
+    console.error('Error setting up MFA:', error);
     res.status(500).json({ message: 'Error setting up MFA' });
   }
 });
 
 // Verify MFA setup code
-router.post('/mfa/verify-setup', mfaVerificationLimiter, [
+router.post('/mfa/verify-setup', [
   body('code')
     .notEmpty()
     .withMessage('MFA code is required')
@@ -732,14 +639,14 @@ router.post('/mfa/verify-setup', mfaVerificationLimiter, [
       
       res.json({ message: 'MFA setup verified successfully' });
     } catch (error) {
-      console.error('Error verifying MFA setup:', sanitizeError(error), 'user_id:', req.user.id);
+      console.error('Error verifying MFA setup:', error);
       res.status(500).json({ message: 'Error verifying MFA setup' });
     }
   }
 ]);
 
 // Enable MFA after verification
-router.post('/mfa/enable', mfaVerificationLimiter, [
+router.post('/mfa/enable', [
   body('code')
     .notEmpty()
     .withMessage('MFA code is required')
@@ -785,7 +692,7 @@ router.post('/mfa/enable', mfaVerificationLimiter, [
         status: status
       });
     } catch (error) {
-      console.error('Error enabling MFA:', sanitizeError(error), 'user_id:', req.user.id);
+      console.error('Error enabling MFA:', error);
       res.status(500).json({ message: 'Error enabling MFA' });
     }
   }
@@ -820,7 +727,7 @@ router.post('/mfa/disable', [
       User.disableMFA(req.user.id);
       res.json({ message: 'MFA disabled successfully' });
     } catch (error) {
-      console.error('Error disabling MFA:', sanitizeError(error), 'user_id:', req.user.id);
+      console.error('Error disabling MFA:', error);
       res.status(500).json({ message: 'Error disabling MFA' });
     }
   }
@@ -835,7 +742,7 @@ router.get('/mfa/backup-codes', async (req, res) => {
     }
     res.json(status);
   } catch (error) {
-    console.error('Error getting backup codes status:', sanitizeError(error), 'user_id:', req.user.id);
+    console.error('Error getting backup codes status:', error);
     res.status(500).json({ message: 'Error getting backup codes status' });
   }
 });
@@ -880,7 +787,7 @@ router.post('/mfa/regenerate-backup-codes', [
         status: status
       });
     } catch (error) {
-      console.error('Error regenerating backup codes:', sanitizeError(error), 'user_id:', req.user.id);
+      console.error('Error regenerating backup codes:', error);
       res.status(500).json({ message: 'Error regenerating backup codes' });
     }
   }

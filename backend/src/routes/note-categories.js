@@ -1,16 +1,12 @@
 import express from 'express';
-import { body, validationResult, param } from 'express-validator';
+import { body, validationResult } from 'express-validator';
 import NoteCategory from '../models/NoteCategory.js';
 import { authenticateToken } from '../middleware/auth.js';
-import { csrfProtection } from '../middleware/csrf.js';
-import { validateIdParam } from '../middleware/inputValidator.js';
 
 const router = express.Router();
 
 // All routes require authentication
 router.use(authenticateToken);
-// Apply CSRF protection to all state-changing routes
-router.use(csrfProtection);
 
 // Get all note categories
 router.get('/', (req, res) => {
@@ -67,7 +63,6 @@ router.post('/', [
 
 // Update note category
 router.put('/:id', [
-  validateIdParam(),
   body('name').optional().trim().notEmpty(),
   body('color').optional().matches(/^#[0-9A-F]{6}$/i),
   body('icon').optional().trim(),
@@ -79,7 +74,7 @@ router.put('/:id', [
     }
 
     try {
-      const category = NoteCategory.findById(req.params.id, req.user.id);
+      const category = NoteCategory.findById(parseInt(req.params.id), req.user.id);
       if (!category) {
         return res.status(404).json({ message: 'Note category not found' });
       }
@@ -90,7 +85,7 @@ router.put('/:id', [
       if (req.body.icon !== undefined) updates.icon = req.body.icon;
       if (req.body.order_index !== undefined) updates.order_index = req.body.order_index;
 
-      const updated = NoteCategory.update(req.params.id, req.user.id, updates);
+      const updated = NoteCategory.update(parseInt(req.params.id), req.user.id, updates);
       res.json(updated);
     } catch (error) {
       console.error('Error updating note category:', error);
@@ -100,27 +95,20 @@ router.put('/:id', [
 ]);
 
 // Delete note category
-router.delete('/:id', [
-  validateIdParam(),
-  (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const category = NoteCategory.findById(req.params.id, req.user.id);
-      if (!category) {
-        return res.status(404).json({ message: 'Note category not found' });
-      }
-      NoteCategory.delete(req.params.id, req.user.id);
-      res.json({ message: 'Note category deleted successfully' });
-    } catch (error) {
-      console.error('Error deleting note category:', error);
-      res.status(500).json({ message: 'Error deleting note category' });
+router.delete('/:id', (req, res) => {
+  try {
+    const category = NoteCategory.findById(parseInt(req.params.id), req.user.id);
+    if (!category) {
+      return res.status(404).json({ message: 'Note category not found' });
     }
+
+    NoteCategory.delete(parseInt(req.params.id), req.user.id);
+    res.json({ message: 'Note category deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting note category:', error);
+    res.status(500).json({ message: 'Error deleting note category' });
   }
-]);
+});
 
 // Update note category order
 router.post('/reorder', [

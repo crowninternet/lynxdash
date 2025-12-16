@@ -16,6 +16,7 @@ function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const [validating, setValidating] = useState(true);
   const [tokenValid, setTokenValid] = useState(false);
+  const [email, setEmail] = useState('');
 
   useEffect(() => {
     const validateToken = async () => {
@@ -29,6 +30,7 @@ function ResetPassword() {
       try {
         const response = await passwordResetAPI.verifyToken(token);
         setTokenValid(response.data.valid);
+        setEmail(response.data.email || '');
       } catch (err) {
         setTokenValid(false);
         const errorMessage = err.response?.data?.message || 'Invalid or expired reset token.';
@@ -174,6 +176,12 @@ function ResetPassword() {
           </div>
         ) : (
           <>
+            {email && (
+              <p className="mb-4 text-gray-600 text-sm text-center">
+                Resetting password for: <strong>{email}</strong>
+              </p>
+            )}
+
             {error && (
               <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded" role="alert">
                 {error}

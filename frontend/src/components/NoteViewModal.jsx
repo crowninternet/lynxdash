@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { notesAPI } from '../services/api';
 import { formatPhoenixDateSimple } from '../utils/dateFormat';
-import { sanitizeHtml, sanitizeSvg } from '../utils/sanitize';
 
 function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
   const [fullNote, setFullNote] = useState(null);
@@ -75,18 +74,18 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
             const copyButton = document.createElement('button');
             copyButton.className = 'copy-code-button';
             copyButton.dataset.codeId = `code-${index}`;
-            const checkIcon = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
-            const copyIcon = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>';
-            copyButton.innerHTML = sanitizeSvg(copiedCodeId === `code-${index}` ? checkIcon : copyIcon);
+            copyButton.innerHTML = copiedCodeId === `code-${index}` 
+              ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>'
+              : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>';
             copyButton.title = copiedCodeId === `code-${index}` ? 'Copied!' : 'Copy code';
             pre.style.position = 'relative';
             pre.appendChild(copyButton);
           } else {
             // Update existing button
             const existingButton = pre.querySelector('.copy-code-button');
-            const checkIcon = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
-            const copyIcon = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>';
-            existingButton.innerHTML = sanitizeSvg(copiedCodeId === `code-${index}` ? checkIcon : copyIcon);
+            existingButton.innerHTML = copiedCodeId === `code-${index}` 
+              ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>'
+              : '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>';
             existingButton.title = copiedCodeId === `code-${index}` ? 'Copied!' : 'Copy code';
           }
         });
@@ -168,7 +167,7 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
         <div className="flex-1 overflow-y-auto p-6">
           <div 
             className="note-content-view text-gray-800 dark:text-gray-100"
-            dangerouslySetInnerHTML={{ __html: sanitizeHtml(fullNote.content || '') }}
+            dangerouslySetInnerHTML={{ __html: fullNote.content || '' }}
           />
           <style>{`
             .note-content-view {

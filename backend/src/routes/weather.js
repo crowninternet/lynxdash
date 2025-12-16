@@ -15,7 +15,6 @@
  */
 
 import express from 'express';
-import { query, validationResult } from 'express-validator';
 import axios from 'axios';
 
 const router = express.Router();
@@ -139,21 +138,10 @@ async function geocodeZipCode(zipCode) {
  *   - data: { date, tempf, tempc, tempMaxF, tempMinF, humidity, feelsLike,
  *             windSpeed, windGust, windDir, pressure, weatherCode, weatherDescription }
  */
-router.get('/weather', [
-  query('zip_code')
-    .optional()
-    .trim()
-    .matches(/^[0-9]{5}$/)
-    .withMessage('Zip code must be 5 digits'),
-  async (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      // Get zip_code from query parameter or use default
-      const zipCode = req.query.zip_code || DEFAULT_ZIP;
+router.get('/weather', async (req, res) => {
+  try {
+    // Get zip_code from query parameter or use default
+    const zipCode = req.query.zip_code || DEFAULT_ZIP;
     
     // Check cache first to avoid unnecessary API calls
     // If cached data exists and is still fresh (less than TTL), return it immediately
@@ -327,8 +315,7 @@ router.get('/weather', [
       error: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
-  }
-]);
+});
 
 /**
  * Helper function to convert WMO weather code to human-readable description

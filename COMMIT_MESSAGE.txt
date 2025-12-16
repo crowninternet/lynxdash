@@ -1,145 +1,145 @@
-Cipher Key Requirements, UI Improvements, and Bug Fixes
+Admin Email Notifications, Privacy Policy Updates, UI Improvements, and Landing Page Restoration
 
 ## Major Features
 
-### Cipher Key Requirements & Validation
-- Applied same password strength requirements to cipher keys:
-  - Minimum 12 characters
-  - At least one uppercase letter (A-Z)
-  - At least one lowercase letter (a-z)
-  - At least one number (0-9)
-  - At least one special character (!@#$%^&*...)
-- Added password strength meter and requirements checklist to cipher key form
-- Backend validation ensures cipher key meets password strength requirements
-- Backend validation prevents cipher key from matching account password
-- Visual feedback matches password change form (strength meter, checkmarks/X marks)
-- Real-time validation as user types cipher key
+### Admin Email Notifications
+- Added email notification system for new user registrations
+- Admin receives email when someone applies for an account
+- Email includes: username, email, user ID, and registration date
+- Admin email configurable via ADMIN_EMAIL environment variable or database
+- Non-blocking: registration succeeds even if admin notification fails
+- Email service methods added:
+  - getAdminEmail() - Retrieves admin email from config or env
+  - setAdminEmail() - Stores admin email in database (encrypted)
+  - sendAdminNewUserNotification() - Sends formatted notification email
 
-### Cipher Key Requirement Enforcement
-- Users cannot create notes without a cipher key set
-- Pre-validation check before opening note creation modal
-- Clear error message directing users to set cipher key in profile settings
-- Error message includes link to open Cipher Key tab in settings
+## Privacy Policy Enhancements
+
+### Comprehensive Cipher Key Documentation
+- Added detailed section "2.2 Note Encryption and Cipher Keys" to privacy policy
+- Explains what a cipher key is (with safe key analogy)
+- Documents why cipher keys are needed (zero-knowledge architecture)
+- Step-by-step explanation of how cipher keys work (encryption/decryption process)
+- Clear statement of what we cannot see or do:
+  - Cannot see cipher key
+  - Cannot decrypt notes
+  - Cannot recover notes if key is lost
+  - Cannot see note content in transit
+  - Cannot access notes for support
+- Technical implementation details (AES-256-GCM, IVs, authentication tags)
+- Added anchor ID (#cipher-keys) for direct linking
+- Added scroll-to-anchor functionality when navigating with hash
 
 ## UI/UX Improvements
 
-### Landing Page Updates
-- Changed hero heading from "Your Secure Digital Workspace" to "Your Secure Digital Dashboard"
-- Updated footer description to match (workspace → dashboard)
-- Increased logo size to 250 pixels wide above H1 headline
+### User Settings - Cipher Key Tab
+- Added link to privacy policy cipher key section
+- Link opens in new tab and scrolls to cipher key section
+- Updated cipher key description text with privacy warnings:
+  - "Only you will be able to see your encrypted notes"
+  - "We never know your cipher key and can never see your encrypted notes"
+  - "If you lose your cipher key, your notes will be lost forever"
+  - "Store your cipher key in a safe location"
+- Applied same warnings to both states (cipher key set and not set)
 
-### Forgot Password Page
-- Added Lynx logo to match login page styling
-- Logo displayed at 200px width, centered above form
+### Bookmark Form
+- Added helper text under URL input field
+- Text: "http:// or https:// is required"
+- Styled with yellow color (#eab308) for visibility
+- Helps users understand URL format requirements
 
-### Cipher Key Settings
-- Updated description text to include security warnings:
-  - Reminder to store cipher key externally
-  - Note that key will never be displayed on screen
-  - Warning that current cipher key is needed to change it in future
-- Fixed validation state persistence when typing in confirm cipher key field
-- Requirements checkboxes now stay green when confirming cipher key (matches password behavior)
+### Logout Behavior
+- Changed logout redirect from /login to / (landing page)
+- Updated account deletion redirect to / instead of /login
+- Users now see landing page after logout instead of login screen
 
-### Password Validation
-- Updated frontend password validation to require 12 characters (was 8)
-- Aligns with backend password requirements
+## Landing Page Restoration
 
-## Bug Fixes
+### Restored Components
+- Restored LandingPage component (was deleted)
+- Restored AuthModal component (required by LandingPage)
+- Updated App.jsx routing to use LandingPage at / route
+- Landing page now displays when users are not logged in
+- Landing page includes:
+  - Hero section with logo and call-to-action
+  - Features section (bookmarks, notes, weather, etc.)
+  - Security features section
+  - Benefits section
+  - Footer with legal links
 
-### Username Validation
-- Fixed overly strict username blocking
-- Changed from substring matching to exact match only
-- Usernames like "infojohn" are now allowed (previously blocked because it contains "info")
-- Only exact matches like "info", "admin" are blocked
-
-### Weather Widget
-- Fixed weather widget not updating when zip code changes
-- Added zipCode to useEffect dependencies
-- Weather now automatically refreshes when user updates zip code in settings
-
-### Password Requirements Display
-- Fixed password requirements checkboxes turning grey when typing in confirm password field
-- Requirements now persist based on original password entry
-
-### Cipher Key Validation State
-- Fixed cipher key requirements checkboxes turning grey when typing in confirm cipher key field
-- Requirements now persist based on original cipher key entry
+### Routing Updates
+- Root route (/) shows LandingPage when user is null
+- Created dedicated /bookmarks route for Dashboard
+- Updated route guards to redirect to / instead of /login
+- Maintains proper navigation flow for logged-in users
 
 ## Backend Changes
 
-### User Model
-- Added User.delete() method for admin user deletion
-- Includes background image cleanup (preserves default image)
-- Fixed ES module imports (replaced require() with import statements)
-- Updated User.create() to set default zip_code to '10036' for new users
+### Email Service (backend/src/services/email.js)
+- Added getAdminEmail() method
+- Added setAdminEmail() method
+- Added sendAdminNewUserNotification() method
+- Admin email stored encrypted in database (app_config table)
+- Falls back to ADMIN_EMAIL environment variable
 
-### Notes Routes
-- Added cipher key validation before note creation
-- Returns CIPHER_KEY_REQUIRED error code if no cipher key set
-- Clear error message directing users to set cipher key
-
-### User Routes
-- Added cipher key strength validation (same as password requirements)
-- Added validation to ensure cipher key differs from account password
-- Uses User.validatePasswordStrength() for consistency
+### Auth Routes (backend/src/routes/auth.js)
+- Added admin notification email call after successful user registration
+- Non-blocking implementation (doesn't fail registration if email fails)
+- Logs warnings if admin email not configured
 
 ## Frontend Changes
 
-### NotesDashboard Component
-- Added cipher key check before opening note creation modal
-- Shows error banner if cipher key not set
-- Error banner includes link to open settings with Cipher Key tab active
-- Added handleNewNote() function to validate cipher key before opening form
+### PrivacyPolicy Component
+- Added comprehensive cipher key documentation section
+- Added anchor ID for direct linking
+- Added useEffect hook for scroll-to-anchor functionality
+- Technical but accessible explanations
 
 ### UserSettings Component
-- Added cipher key strength validation state and visual feedback
-- Added validateCipherKey() function matching password validation
-- Added password strength meter and requirements checklist to cipher key form
-- Updated handleCipherKeyChange() to validate in real-time
-- Updated handleCipherKeySubmit() to validate before submission
-- Added note about password difference requirement
-- Updated cipher key description with security warnings
-- Added initialTab prop to allow opening specific tab (used for cipher key error link)
+- Added privacy policy link in cipher key tab
+- Updated cipher key description text with warnings
+- Applied warnings to both cipher key states
 
-### AuthModal Component
-- Added password strength meter and requirements checklist for registration
-- Fixed password requirements persisting when typing in confirm password field
-- Requirements checkboxes stay green based on original password entry
+### BookmarkForm Component
+- Added helper text under URL input
+- Yellow color styling for visibility
 
-### ForgotPassword Component
-- Added Lynx logo import and display
-- Logo matches login page styling (200px width, centered)
+### App.jsx
+- Added LandingPage import
+- Updated root route to show LandingPage
+- Created /bookmarks route for Dashboard
+- Updated logout redirect to /
+- Updated route guards
 
-### LandingPage Component
-- Updated hero heading text
-- Updated footer description text
-- Increased logo size to 250px width
+### LandingPage Component (restored)
+- Full marketing landing page
+- AuthModal integration for login/signup
+- Responsive design with dark theme
+- Features and security sections
 
-### PrivacyPolicy Component
-- Comprehensive update to include all new security features:
-  - Multi-Factor Authentication (MFA) section
-  - Input Validation and XSS Prevention section
-  - Security Headers section
-  - Password Security Requirements section
-  - Logging and Monitoring section
-  - Expanded Encryption and Data Protection section
-  - Enhanced Authentication and Session Security section
+### AuthModal Component (restored)
+- Modal-based authentication
+- Login and signup modes
+- Password strength validation
+- MFA support
 
 ## Files Changed
 
 Backend:
-- backend/src/models/User.js (delete method, default zip_code, ES module imports)
-- backend/src/routes/user.js (cipher key validation, password difference check)
-- backend/src/routes/notes.js (cipher key requirement check)
-- backend/src/routes/admin.js (uses User.delete())
-- backend/src/utils/blockedUsernames.js (exact match only validation)
+- backend/src/services/email.js (admin email methods)
+- backend/src/routes/auth.js (admin notification call)
 
 Frontend:
-- frontend/src/components/UserSettings.jsx (cipher key validation, visual feedback, updated text)
-- frontend/src/components/NotesDashboard.jsx (cipher key check, error banner)
-- frontend/src/components/AuthModal.jsx (password requirements display)
-- frontend/src/components/ForgotPassword.jsx (logo addition)
-- frontend/src/components/LandingPage.jsx (text updates, logo size)
-- frontend/src/components/PrivacyPolicy.jsx (comprehensive security features documentation)
-- frontend/src/components/NoteForm.jsx (cipher key error handling)
-- frontend/src/components/WeatherWidget.jsx (zipCode dependency fix)
+- frontend/src/components/PrivacyPolicy.jsx (cipher key documentation, anchor scroll)
+- frontend/src/components/UserSettings.jsx (privacy link, updated text)
+- frontend/src/components/BookmarkForm.jsx (URL helper text)
+- frontend/src/components/LandingPage.jsx (restored)
+- frontend/src/components/AuthModal.jsx (restored)
+- frontend/src/App.jsx (routing updates, logout redirect)
+
+## Bug Fixes
+
+- Fixed missing landing page after routing changes
+- Fixed anchor link scrolling in privacy policy
+- Restored deleted LandingPage and AuthModal components
+

@@ -134,10 +134,16 @@ export function isUsernameBlocked(username) {
   // Convert to lowercase for case-insensitive matching
   const lowerUsername = username.toLowerCase().trim();
   
-  // Check exact match only (not substring matches)
-  // This allows usernames like "infojohn" while still blocking "info"
+  // Check exact match
   if (blockedUsernames.has(lowerUsername)) {
     return true;
+  }
+  
+  // Check if username contains any blocked word
+  for (const blockedWord of blockedUsernames) {
+    if (lowerUsername.includes(blockedWord)) {
+      return true;
+    }
   }
   
   return false;

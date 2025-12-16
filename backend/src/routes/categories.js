@@ -1,16 +1,12 @@
 import express from 'express';
-import { body, validationResult, param } from 'express-validator';
+import { body, validationResult } from 'express-validator';
 import Category from '../models/Category.js';
 import { authenticateToken } from '../middleware/auth.js';
-import { csrfProtection } from '../middleware/csrf.js';
-import { validateIdParam } from '../middleware/inputValidator.js';
 
 const router = express.Router();
 
 // All routes require authentication
 router.use(authenticateToken);
-// Apply CSRF protection to all state-changing routes
-router.use(csrfProtection);
 
 // Get all categories
 router.get('/', (req, res) => {
@@ -24,26 +20,18 @@ router.get('/', (req, res) => {
 });
 
 // Get single category
-router.get('/:id', [
-  validateIdParam(),
-  (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const category = Category.findById(req.params.id, req.user.id);
-      if (!category) {
-        return res.status(404).json({ message: 'Category not found' });
-      }
-      res.json(category);
-    } catch (error) {
-      console.error('Error fetching category:', error);
-      res.status(500).json({ message: 'Error fetching category' });
+router.get('/:id', (req, res) => {
+  try {
+    const category = Category.findById(parseInt(req.params.id), req.user.id);
+    if (!category) {
+      return res.status(404).json({ message: 'Category not found' });
     }
+    res.json(category);
+  } catch (error) {
+    console.error('Error fetching category:', error);
+    res.status(500).json({ message: 'Error fetching category' });
   }
-]);
+});
 
 // Create category
 router.post('/', [
@@ -75,7 +63,6 @@ router.post('/', [
 
 // Update category
 router.put('/:id', [
-  validateIdParam(),
   body('name').optional().trim().notEmpty(),
   body('color').optional().matches(/^#[0-9A-F]{6}$/i),
   body('icon').optional().trim(),
@@ -87,7 +74,7 @@ router.put('/:id', [
     }
 
     try {
-      const category = Category.findById(req.params.id, req.user.id);
+      const category = Category.findById(parseInt(req.params.id), req.user.id);
       if (!category) {
         return res.status(404).json({ message: 'Category not found' });
       }
@@ -98,7 +85,7 @@ router.put('/:id', [
       if (req.body.icon !== undefined) updates.icon = req.body.icon;
       if (req.body.order_index !== undefined) updates.order_index = req.body.order_index;
 
-      const updated = Category.update(req.params.id, req.user.id, updates);
+      const updated = Category.update(parseInt(req.params.id), req.user.id, updates);
       res.json(updated);
     } catch (error) {
       console.error('Error updating category:', error);
@@ -108,27 +95,20 @@ router.put('/:id', [
 ]);
 
 // Delete category
-router.delete('/:id', [
-  validateIdParam(),
-  (req, res) => {
-    try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      
-      const category = Category.findById(req.params.id, req.user.id);
-      if (!category) {
-        return res.status(404).json({ message: 'Category not found' });
-      }
-      Category.delete(req.params.id, req.user.id);
-      res.json({ message: 'Category deleted successfully' });
-    } catch (error) {
-      console.error('Error deleting category:', error);
-      res.status(500).json({ message: 'Error deleting category' });
+router.delete('/:id', (req, res) => {
+  try {
+    const category = Category.findById(parseInt(req.params.id), req.user.id);
+    if (!category) {
+      return res.status(404).json({ message: 'Category not found' });
     }
+
+    Category.delete(parseInt(req.params.id), req.user.id);
+    res.json({ message: 'Category deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting category:', error);
+    res.status(500).json({ message: 'Error deleting category' });
   }
-]);
+});
 
 // Update category order
 router.post('/reorder', [

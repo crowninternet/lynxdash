@@ -58,8 +58,6 @@ function WeatherWidget({ zipCode }) {
    * - Falls back to generic error message if error type is unknown
    */
   const fetchWeather = useCallback(async () => {
-    if (!zipCode) return; // Don't fetch if no zip code
-    
     try {
       setLoading(true);
       setError(null);
@@ -101,7 +99,7 @@ function WeatherWidget({ zipCode }) {
       // Always set loading to false, regardless of success or failure
       setLoading(false);
     }
-  }, [zipCode]);
+  }, []);
 
   /**
    * useEffect - Component lifecycle and auto-refresh logic
@@ -150,7 +148,7 @@ function WeatherWidget({ zipCode }) {
       mounted = false; // Prevent state updates after unmount
       clearInterval(interval); // Clear the refresh interval
     };
-  }, [fetchWeather, zipCode]);
+  }, [fetchWeather]);
 
   /**
    * formatTime - Formats an ISO date string to a readable time format
