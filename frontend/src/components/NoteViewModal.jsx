@@ -96,7 +96,7 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
   if (loading) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50">
-        <div className="bg-white dark:bg-gray-800 rounded-lg p-6">
+        <div className="bg-white dark:bg-gray-800 rounded-lg p-6 mx-5 sm:mx-0">
           <div className="text-center">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
             <p className="text-gray-600 dark:text-gray-400">Loading note...</p>
@@ -109,7 +109,7 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
   if (error || !fullNote) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50">
-        <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-4xl">
+        <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-4xl mx-5 sm:mx-0">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Error</h3>
             <button
@@ -129,7 +129,7 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50">
-      <div className="bg-white dark:bg-gray-800 rounded-lg w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div className="bg-white dark:bg-gray-800 rounded-lg w-full max-w-4xl max-h-[90vh] flex flex-col mx-5 sm:mx-0">
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
             {fullNote.title}

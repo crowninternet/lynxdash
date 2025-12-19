@@ -471,12 +471,13 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
       )}
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
-          <div className="px-4 md:px-6 py-4 flex items-center justify-between">
-            <div className="flex items-center space-x-2 md:space-x-4">
+        <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 relative">
+          <div className="px-2 sm:px-4 md:px-6 py-4 flex items-center gap-2 relative">
+            {/* Left side - can shrink */}
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                className="md:hidden p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
                 aria-label="Toggle menu"
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -487,13 +488,14 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </svg>
               </button>
-              <img src={lynxLogo} alt="Lynx" className="h-[50px] w-auto dark:hidden" />
-              <img src={lynxLogoWhite} alt="Lynx" className="h-[50px] w-auto hidden dark:block" />
-              <div className="hidden sm:block">
+              <img src={lynxLogo} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto dark:hidden flex-shrink-0" />
+              <img src={lynxLogoWhite} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto hidden dark:block flex-shrink-0" />
+              <div className="hidden sm:block min-w-0">
                 <WeatherWidget zipCode={currentUser?.zip_code} />
               </div>
             </div>
-            <div className="flex items-center space-x-2 md:space-x-4 flex-1 justify-end">
+            {/* Right side - always visible, never shrinks */}
+            <div className="flex items-center gap-1 sm:gap-2 md:gap-4 flex-shrink-0">
               {/* Search input - Desktop */}
               <div className="hidden md:block mx-4" style={{ minWidth: '200px', maxWidth: '400px', flex: '1 1 auto' }}>
                 <div className="relative w-full">
@@ -522,13 +524,27 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </div>
               </div>
+              {/* Mobile gear icon - visible on small screens only */}
               <button
                 onClick={() => setShowSettings(true)}
-                className="hidden sm:flex items-center space-x-1.5 text-sm md:text-base text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer font-medium whitespace-nowrap"
+                className="flex sm:hidden p-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0 relative z-10 items-center justify-center"
+                title="User Settings"
+                aria-label="User Settings"
+                style={{ minWidth: '2.5rem', minHeight: '2.5rem' }}
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+              {/* Desktop settings button with text - visible on sm and larger screens */}
+              <button
+                onClick={() => setShowSettings(true)}
+                className="hidden sm:flex items-center space-x-1.5 text-sm md:text-base text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer font-medium whitespace-nowrap flex-shrink-0"
                 title="User Settings"
               >
                 <span>Welcome, {currentUser.username}</span>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
@@ -544,7 +560,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                     setSaving(false);
                   }, 100);
                 }}
-                className="px-3 md:px-4 py-2 text-xs md:text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
+                className="px-2 sm:px-3 md:px-4 py-2 text-xs md:text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors disabled:opacity-50 flex-shrink-0 whitespace-nowrap"
                 disabled={saving}
               >
                 {saving ? 'Logging out...' : 'Logout'}
@@ -749,6 +765,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
             setEditingNote(null);
           }}
           onSave={editingNote ? handleNoteUpdated : handleNoteCreated}
+          onCategoryCreated={loadData}
         />
       )}
 

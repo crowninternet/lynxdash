@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { notesAPI } from '../services/api';
+import { notesAPI, noteCategoriesAPI } from '../services/api';
 import WysiwygEditor from './WysiwygEditor';
 import IconPicker from './IconPicker';
 
-function NoteForm({ note, categories, onClose, onSave }) {
+function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
   const [formData, setFormData] = useState({
     title: '',
     content: '',
@@ -14,6 +14,10 @@ function NoteForm({ note, categories, onClose, onSave }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [loadingNote, setLoadingNote] = useState(false);
+  const [showCreateCategory, setShowCreateCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryColor, setNewCategoryColor] = useState('#3B82F6');
+  const [creatingCategory, setCreatingCategory] = useState(false);
 
   useEffect(() => {
     if (note) {
@@ -79,10 +83,15 @@ function NoteForm({ note, categories, onClose, onSave }) {
         icon_url: formData.icon_url || null
       };
       
-      if (submitData.category_id === '' || submitData.category_id === 'null') {
+      // Ensure category_id is properly formatted
+      if (submitData.category_id === '' || submitData.category_id === 'null' || submitData.category_id === null || submitData.category_id === undefined) {
         submitData.category_id = null;
-      } else if (submitData.category_id) {
+      } else {
         submitData.category_id = parseInt(submitData.category_id);
+        // Ensure it's a valid number
+        if (isNaN(submitData.category_id)) {
+          submitData.category_id = null;
+        }
       }
       
       if (note) {
@@ -125,7 +134,7 @@ function NoteForm({ note, categories, onClose, onSave }) {
   if (loadingNote) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50">
-        <div className="bg-white dark:bg-gray-800 rounded-lg p-6">
+        <div className="bg-white dark:bg-gray-800 rounded-lg p-6 mx-5 sm:mx-0">
           <div className="text-center">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500 mb-4"></div>
             <p className="text-gray-600 dark:text-gray-400">Loading note...</p>
@@ -137,7 +146,7 @@ function NoteForm({ note, categories, onClose, onSave }) {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50">
-      <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto mx-5 sm:mx-0">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
             {note ? 'Edit Note' : 'New Note'}
@@ -186,23 +195,102 @@ function NoteForm({ note, categories, onClose, onSave }) {
           </div>
 
           <div>
-            <label htmlFor="category_id" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Category
-            </label>
-            <select
-              id="category_id"
-              name="category_id"
-              value={formData.category_id || ''}
-              onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-            >
-              <option value="">No Category</option>
-              {categories.map(cat => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="category_id" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Category
+              </label>
+              {!showCreateCategory && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateCategory(true)}
+                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  + Create New
+                </button>
+              )}
+            </div>
+            {showCreateCategory ? (
+              <div className="space-y-2 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg border border-gray-300 dark:border-gray-600">
+                <input
+                  type="text"
+                  placeholder="Category name"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={newCategoryColor}
+                    onChange={(e) => setNewCategoryColor(e.target.value)}
+                    className="h-10 w-20 border border-gray-300 dark:border-gray-600 rounded cursor-pointer"
+                  />
+                  <div className="flex-1 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!newCategoryName.trim()) {
+                          setError('Category name is required');
+                          return;
+                        }
+                        setCreatingCategory(true);
+                        setError('');
+                        try {
+                          const response = await noteCategoriesAPI.create({
+                            name: newCategoryName.trim(),
+                            color: newCategoryColor
+                          });
+                          const newCategoryId = parseInt(response.data.id);
+                          // Update form data with new category ID immediately
+                          setFormData(prev => ({ ...prev, category_id: newCategoryId }));
+                          setShowCreateCategory(false);
+                          setNewCategoryName('');
+                          setNewCategoryColor('#3B82F6');
+                          // Wait for parent to refresh categories list
+                          if (onCategoryCreated) {
+                            await onCategoryCreated();
+                          }
+                        } catch (err) {
+                          setError(err.response?.data?.message || 'Failed to create category');
+                        } finally {
+                          setCreatingCategory(false);
+                        }
+                      }}
+                      disabled={creatingCategory || !newCategoryName.trim()}
+                      className="flex-1 px-3 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 text-sm"
+                    >
+                      {creatingCategory ? 'Creating...' : 'Create'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCreateCategory(false);
+                        setNewCategoryName('');
+                        setNewCategoryColor('#3B82F6');
+                      }}
+                      className="px-3 py-2 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 text-sm"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <select
+                id="category_id"
+                name="category_id"
+                value={formData.category_id || ''}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              >
+                <option value="">No Category</option>
+                {categories.map(cat => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <IconPicker

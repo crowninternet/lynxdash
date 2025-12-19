@@ -291,7 +291,7 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
   if (mfaRequired) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50" onClick={onClose}>
-        <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-md p-8" onClick={(e) => e.stopPropagation()}>
+        <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-md p-8 mx-5 sm:mx-0" onClick={(e) => e.stopPropagation()}>
           <div className="flex justify-center mb-6">
             <img src={lynxLogoWhite} alt="Lynx" className="h-16 w-auto" />
           </div>
@@ -347,7 +347,7 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-md p-8" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-md p-8 mx-5 sm:mx-0" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-center mb-6">
           <img src={lynxLogoWhite} alt="Lynx" className="h-16 w-auto" />
         </div>
