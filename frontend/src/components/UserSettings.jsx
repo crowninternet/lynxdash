@@ -36,6 +36,14 @@ function UserSettings({ user, onClose, onUpdate }) {
   });
   const [hasCipherKey, setHasCipherKey] = useState(false);
   const [loadingCipherKeyStatus, setLoadingCipherKeyStatus] = useState(false);
+  const [cipherKeyErrors, setCipherKeyErrors] = useState([]);
+  const [cipherKeyRequirements, setCipherKeyRequirements] = useState({
+    length: false,
+    uppercase: false,
+    lowercase: false,
+    number: false,
+    special: false
+  });
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmUsername, setDeleteConfirmUsername] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -305,6 +313,35 @@ function UserSettings({ user, onClose, onUpdate }) {
       errors.push('One special character');
     }
     return errors;
+  };
+
+  const validateCipherKey = (cipherKey) => {
+    const requirements = {
+      length: cipherKey.length >= 12,
+      uppercase: /[A-Z]/.test(cipherKey),
+      lowercase: /[a-z]/.test(cipherKey),
+      number: /[0-9]/.test(cipherKey),
+      special: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(cipherKey)
+    };
+    
+    const errors = [];
+    if (!requirements.length) {
+      errors.push('At least 12 characters');
+    }
+    if (!requirements.uppercase) {
+      errors.push('One uppercase letter');
+    }
+    if (!requirements.lowercase) {
+      errors.push('One lowercase letter');
+    }
+    if (!requirements.number) {
+      errors.push('One number');
+    }
+    if (!requirements.special) {
+      errors.push('One special character');
+    }
+    
+    return { errors, requirements };
   };
 
   const handleProfileChange = (e) => {
@@ -607,12 +644,29 @@ function UserSettings({ user, onClose, onUpdate }) {
   };
 
   const handleCipherKeyChange = (e) => {
+    const { name, value } = e.target;
     setCipherKeyData({
       ...cipherKeyData,
-      [e.target.name]: e.target.value
+      [name]: value
     });
     setError('');
     setSuccess('');
+    
+    // Validate cipher key in real-time if it's the new cipher key field
+    if (name === 'newCipherKey') {
+      const validation = validateCipherKey(value);
+      setCipherKeyErrors(validation.errors);
+      setCipherKeyRequirements(validation.requirements);
+    } else {
+      setCipherKeyErrors([]);
+      setCipherKeyRequirements({
+        length: false,
+        uppercase: false,
+        lowercase: false,
+        number: false,
+        special: false
+      });
+    }
   };
 
   const handleCipherKeySubmit = async (e) => {
@@ -622,6 +676,13 @@ function UserSettings({ user, onClose, onUpdate }) {
 
     if (!cipherKeyData.newCipherKey.trim()) {
       setError('Cipher key is required');
+      return;
+    }
+
+    // Validate cipher key strength
+    const cipherKeyValidation = validateCipherKey(cipherKeyData.newCipherKey);
+    if (cipherKeyValidation.errors.length > 0) {
+      setError('Cipher key does not meet requirements');
       return;
     }
 
@@ -640,6 +701,14 @@ function UserSettings({ user, onClose, onUpdate }) {
         newCipherKey: '',
         oldCipherKey: '',
         confirmCipherKey: ''
+      });
+      setCipherKeyErrors([]);
+      setCipherKeyRequirements({
+        length: false,
+        uppercase: false,
+        lowercase: false,
+        number: false,
+        special: false
       });
       setHasCipherKey(true);
       // Reload status to ensure it's up to date
@@ -1524,12 +1593,72 @@ function UserSettings({ user, onClose, onUpdate }) {
                   value={cipherKeyData.newCipherKey}
                   onChange={handleCipherKeyChange}
                   required
+                  minLength={12}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                   placeholder="Enter cipher key"
                 />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Choose a strong cipher key. This will be used to encrypt all your notes.
-                </p>
+                {cipherKeyData.newCipherKey && (
+                  <div className="mt-2 text-xs">
+                    <p className="font-medium mb-2 text-gray-700 dark:text-gray-300">Cipher Key Requirements:</p>
+                    <ul className="space-y-1">
+                      <li className={`flex items-center ${cipherKeyRequirements.length ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.length ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          {cipherKeyRequirements.length ? (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          ) : (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          )}
+                        </svg>
+                        At least 12 characters
+                      </li>
+                      <li className={`flex items-center ${cipherKeyRequirements.uppercase ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.uppercase ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          {cipherKeyRequirements.uppercase ? (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          ) : (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          )}
+                        </svg>
+                        One uppercase letter (A-Z)
+                      </li>
+                      <li className={`flex items-center ${cipherKeyRequirements.lowercase ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.lowercase ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          {cipherKeyRequirements.lowercase ? (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          ) : (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          )}
+                        </svg>
+                        One lowercase letter (a-z)
+                      </li>
+                      <li className={`flex items-center ${cipherKeyRequirements.number ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.number ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          {cipherKeyRequirements.number ? (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          ) : (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          )}
+                        </svg>
+                        One number (0-9)
+                      </li>
+                      <li className={`flex items-center ${cipherKeyRequirements.special ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                        <svg className={`w-4 h-4 mr-2 ${cipherKeyRequirements.special ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          {cipherKeyRequirements.special ? (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          ) : (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          )}
+                        </svg>
+                        One special character (!@#$%^&*...)
+                      </li>
+                    </ul>
+                  </div>
+                )}
+                {!cipherKeyData.newCipherKey && (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Choose a strong cipher key. This will be used to encrypt all your notes.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1551,7 +1680,7 @@ function UserSettings({ user, onClose, onUpdate }) {
               <div className="flex space-x-2 pt-4">
                 <button
                   type="submit"
-                  disabled={loading || loadingCipherKeyStatus}
+                  disabled={loading || loadingCipherKeyStatus || cipherKeyErrors.length > 0}
                   className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   {loading ? (hasCipherKey ? 'Updating...' : 'Setting...') : (hasCipherKey ? 'Update Cipher Key' : 'Set Cipher Key')}

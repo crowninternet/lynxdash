@@ -467,6 +467,15 @@ router.put('/notes-cipher-key', [
         return res.status(400).json({ message: 'Cipher key cannot be empty' });
       }
 
+      // Validate cipher key strength (same requirements as password)
+      const cipherKeyValidation = User.validatePasswordStrength(newCipherKey);
+      if (!cipherKeyValidation.isValid) {
+        return res.status(400).json({ 
+          message: 'Cipher key does not meet strength requirements',
+          errors: cipherKeyValidation.errors
+        });
+      }
+
       // If old cipher key is provided, re-encrypt all notes
       if (oldCipherKey) {
         const oldKey = User.getNotesCipherKey(req.user.id);
