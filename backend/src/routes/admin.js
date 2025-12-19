@@ -401,19 +401,28 @@ router.post('/admin-email', [
 
     try {
       const { email } = req.body;
+      console.log(`[Admin Email API] Setting admin email to: ${email}`);
       const success = await emailService.setAdminEmail(email);
       
       if (success) {
+        // Verify it was saved by retrieving it
+        const verifyEmail = await emailService.getAdminEmail();
+        console.log(`[Admin Email API] Admin email configured successfully. Verified: ${verifyEmail}`);
         res.json({ 
           message: 'Admin email configured successfully.',
-          adminEmail: email
+          adminEmail: verifyEmail || email
         });
       } else {
-        res.status(500).json({ message: 'Error configuring admin email' });
+        console.error('[Admin Email API] Failed to configure admin email');
+        res.status(500).json({ message: 'Error configuring admin email. Please check server logs.' });
       }
     } catch (error) {
-      console.error('Error configuring admin email:', error);
-      res.status(500).json({ message: 'Error configuring admin email' });
+      console.error('[Admin Email API] Error configuring admin email:', error);
+      console.error('[Admin Email API] Error stack:', error.stack);
+      res.status(500).json({ 
+        message: 'Error configuring admin email',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
     }
   }
 ]);

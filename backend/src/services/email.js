@@ -755,7 +755,19 @@ class EmailService {
    */
   async setAdminEmail(email) {
     try {
-      const encrypted = encrypt(email);
+      if (!email || typeof email !== 'string' || email.trim().length === 0) {
+        console.error('[Admin Email] Invalid email provided:', email);
+        return false;
+      }
+      
+      const emailTrimmed = email.trim();
+      const encrypted = encrypt(emailTrimmed);
+      
+      if (!encrypted) {
+        console.error('[Admin Email] Failed to encrypt email');
+        return false;
+      }
+      
       const stmt = db.prepare(`
         INSERT INTO app_config (config_key, config_value, updated_at)
         VALUES (?, ?, CURRENT_TIMESTAMP)
@@ -764,9 +776,21 @@ class EmailService {
           updated_at = CURRENT_TIMESTAMP
       `);
       stmt.run('admin_email', encrypted);
-      return true;
+      
+      // Verify it was saved
+      const verifyStmt = db.prepare('SELECT config_value FROM app_config WHERE config_key = ?');
+      const verifyResult = verifyStmt.get('admin_email');
+      if (verifyResult && verifyResult.config_value) {
+        const decrypted = decrypt(verifyResult.config_value);
+        console.log(`[Admin Email] Successfully configured admin email: ${decrypted}`);
+        return true;
+      } else {
+        console.error('[Admin Email] Email was not saved correctly - verification failed');
+        return false;
+      }
     } catch (error) {
-      console.error('Error storing admin email:', error);
+      console.error('[Admin Email] Error storing admin email:', error);
+      console.error('[Admin Email] Error stack:', error.stack);
       return false;
     }
   }
