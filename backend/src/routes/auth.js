@@ -421,15 +421,21 @@ router.post('/suspended-user-action', [
         
         // Send admin notification email (non-blocking - don't fail request if this fails)
         try {
-          await emailService.sendAdminUnsuspendRequestNotification(
+          const emailSent = await emailService.sendAdminUnsuspendRequestNotification(
             user.username,
             user.email,
             user_id,
             request.id,
             request.requested_at || new Date().toISOString()
           );
+          if (!emailSent) {
+            console.warn(`[Unsuspend Request] Admin notification email was not sent for request ${request.id} from user ${user.username}`);
+          } else {
+            console.log(`[Unsuspend Request] Admin notification email sent successfully for request ${request.id} from user ${user.username}`);
+          }
         } catch (adminEmailError) {
-          console.error('Error sending admin notification email:', adminEmailError);
+          console.error('[Unsuspend Request] Error sending admin notification email:', adminEmailError);
+          console.error('[Unsuspend Request] Error stack:', adminEmailError.stack);
           // Continue even if email fails
         }
         

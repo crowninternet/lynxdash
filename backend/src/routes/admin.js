@@ -373,6 +373,51 @@ router.post('/test-sendgrid', [
   }
 ]);
 
+// Admin Email Configuration Routes
+
+// Get admin email
+router.get('/admin-email', async (req, res) => {
+  try {
+    const adminEmail = await emailService.getAdminEmail();
+    res.json({ 
+      adminEmail: adminEmail || null,
+      configured: !!adminEmail
+    });
+  } catch (error) {
+    console.error('Error retrieving admin email:', error);
+    res.status(500).json({ message: 'Error retrieving admin email' });
+  }
+});
+
+// Set admin email
+router.post('/admin-email', [
+  body('email').isEmail().normalizeEmail().withMessage('Valid email address is required'),
+  
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    try {
+      const { email } = req.body;
+      const success = await emailService.setAdminEmail(email);
+      
+      if (success) {
+        res.json({ 
+          message: 'Admin email configured successfully.',
+          adminEmail: email
+        });
+      } else {
+        res.status(500).json({ message: 'Error configuring admin email' });
+      }
+    } catch (error) {
+      console.error('Error configuring admin email:', error);
+      res.status(500).json({ message: 'Error configuring admin email' });
+    }
+  }
+]);
+
 // Suspend user
 router.post('/users/:id/suspend', async (req, res) => {
   try {

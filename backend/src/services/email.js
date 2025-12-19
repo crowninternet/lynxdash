@@ -778,21 +778,24 @@ class EmailService {
     await this.initialize();
 
     if (!this.initialized) {
-      console.warn('SendGrid not initialized. Cannot send admin notification.');
+      console.error('[Admin Notification] SendGrid not initialized. Cannot send admin notification.');
       return false;
     }
 
     const adminEmail = await this.getAdminEmail();
     if (!adminEmail) {
-      console.warn('Admin email not configured. Skipping admin notification.');
+      console.error('[Admin Notification] Admin email not configured. Skipping admin notification.');
+      console.error('[Admin Notification] Please configure admin email via admin dashboard or ADMIN_EMAIL environment variable.');
       return false;
     }
 
     const senderEmail = await this.getSendGridSenderEmail();
     if (!senderEmail) {
-      console.warn('SendGrid sender email not configured. Cannot send admin notification.');
+      console.error('[Admin Notification] SendGrid sender email not configured. Cannot send admin notification.');
       return false;
     }
+    
+    console.log(`[Admin Notification] Sending unsuspend request notification to admin: ${adminEmail}`);
 
     const requestDate = new Date(requestedAt).toLocaleString();
 
