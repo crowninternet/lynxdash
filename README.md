@@ -159,6 +159,28 @@ pm2 status
 pm2 logs dashy-backend
 ```
 
+### Log Rotation
+
+The application includes an automated log rotation system that runs every 15 days:
+
+- **Rotation Script**: `/root/dashy/scripts/rotate-logs.sh` - Rotates and compresses all log files
+- **Wrapper Script**: `/root/dashy/scripts/rotate-logs-wrapper.sh` - Tracks rotation dates and ensures 15-day intervals
+- **Cron Job**: Runs daily at 2:00 AM, but only performs rotation when 15 days have passed
+- **Rotated Logs**: All log files are compressed with gzip and given timestamp suffixes
+- **Retention**: Rotated logs older than 60 days are automatically cleaned up
+- **Log Files Rotated**:
+  - `backend.log`
+  - `frontend.log`
+  - `pm2-error.log`
+  - `pm2-out.log`
+
+The rotation system stores the last rotation timestamp in `/root/dashy/.last-log-rotation` to track when the next rotation should occur. Rotation logs are written to `/root/dashy/logs/log-rotation.log`.
+
+To manually trigger log rotation:
+```bash
+/root/dashy/scripts/rotate-logs-wrapper.sh
+```
+
 6. Stop the application:
 ```bash
 pm2 stop dashy-backend
