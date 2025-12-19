@@ -4,7 +4,7 @@
 
 LOG_DIR="/root/dashy/logs"
 DATE_SUFFIX=$(date +%Y%m%d_%H%M%S)
-RETENTION_DAYS=60  # Keep rotated logs for 60 days
+RETENTION_DAYS=0  # Delete rotated logs immediately (no retention)
 
 # Ensure log directory exists
 if [ ! -d "$LOG_DIR" ]; then
@@ -36,7 +36,10 @@ rotate_log() {
     # Compress the rotated log
     gzip "$rotated_file"
     
-    echo "Rotated and compressed: $logfile -> ${rotated_file}.gz"
+    # Delete the compressed log immediately (zero retention)
+    rm -f "${rotated_file}.gz"
+    
+    echo "Rotated, compressed, and deleted: $logfile -> ${rotated_file}.gz (deleted immediately)"
 }
 
 # Rotate all log files
@@ -48,11 +51,11 @@ rotate_log "${LOG_DIR}/frontend.log"
 rotate_log "${LOG_DIR}/pm2-error.log"
 rotate_log "${LOG_DIR}/pm2-out.log"
 
-# Clean up old rotated logs (older than RETENTION_DAYS)
+# Clean up any remaining rotated logs (zero retention - immediate deletion)
 echo ""
-echo "Cleaning up old rotated logs (older than ${RETENTION_DAYS} days)..."
-find "$LOG_DIR" -name "*.log.*.gz" -type f -mtime +${RETENTION_DAYS} -delete
-find "$LOG_DIR" -name "*.log.*" -type f -mtime +${RETENTION_DAYS} ! -name "*.gz" -delete
+echo "Cleaning up any remaining rotated logs (zero retention - immediate deletion)..."
+find "$LOG_DIR" -name "*.log.*.gz" -type f -delete
+find "$LOG_DIR" -name "*.log.*" -type f ! -name "*.gz" -delete
 
 echo ""
 echo "Log rotation completed at $(date)"

@@ -304,7 +304,7 @@ function PrivacyPolicy() {
                 <li>Account data is retained until you delete your account</li>
                 <li>Deleted accounts and associated data are permanently removed from the database</li>
                 <li>Shared note links expire based on the limits you set, or can be manually deleted</li>
-                <li>Log files are automatically rotated and compressed every 15 days, with old logs deleted after 60 days</li>
+                <li>Log files are automatically rotated and compressed every 15 days, with rotated logs deleted immediately (zero retention)</li>
               </ul>
               
               <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
@@ -317,12 +317,12 @@ function PrivacyPolicy() {
                 <li><strong>Automatic Rotation:</strong> All application log files are automatically rotated every 15 days</li>
                 <li><strong>Compression:</strong> Rotated log files are compressed using gzip to save storage space</li>
                 <li><strong>Timestamped Archives:</strong> Each rotated log file is given a timestamp suffix (e.g., backend.log.20251219_104156.gz) for easy identification</li>
-                <li><strong>Retention Period:</strong> Rotated log files are retained for 60 days before automatic deletion</li>
+                <li><strong>Retention Period:</strong> Rotated log files are deleted immediately after rotation (zero retention period)</li>
                 <li><strong>Log Files Managed:</strong> The system rotates backend.log, frontend.log, pm2-error.log, and pm2-out.log</li>
                 <li><strong>No Manual Intervention Required:</strong> The rotation process runs automatically via scheduled tasks and requires no user action</li>
               </ul>
               <p className="mb-4">
-                This automated log management ensures that log files do not consume excessive disk space while maintaining a reasonable history for troubleshooting and security auditing purposes.
+                This automated log management ensures that log files do not consume excessive disk space. Once logs are rotated, they are immediately deleted and there is no further reference to them on the server.
               </p>
             </section>
 

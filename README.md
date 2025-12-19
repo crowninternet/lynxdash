@@ -167,7 +167,7 @@ The application includes an automated log rotation system that runs every 15 day
 - **Wrapper Script**: `/root/dashy/scripts/rotate-logs-wrapper.sh` - Tracks rotation dates and ensures 15-day intervals
 - **Cron Job**: Runs daily at 2:00 AM, but only performs rotation when 15 days have passed
 - **Rotated Logs**: All log files are compressed with gzip and given timestamp suffixes
-- **Retention**: Rotated logs older than 60 days are automatically cleaned up
+- **Retention**: Rotated logs are deleted immediately after rotation (zero retention period)
 - **Log Files Rotated**:
   - `backend.log`
   - `frontend.log`

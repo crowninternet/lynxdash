@@ -134,12 +134,12 @@ function TermsOfUse() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li><strong>Automated Log Rotation:</strong> System log files are automatically rotated every 15 days to prevent excessive disk usage</li>
                 <li><strong>Log Compression:</strong> Rotated logs are compressed to minimize storage requirements</li>
-                <li><strong>Automatic Cleanup:</strong> Log files older than 60 days are automatically deleted</li>
+                <li><strong>Immediate Deletion:</strong> Rotated log files are deleted immediately after rotation (zero retention period)</li>
                 <li><strong>No Service Interruption:</strong> Log rotation occurs automatically in the background and does not interrupt service availability</li>
                 <li><strong>Maintenance Windows:</strong> Automated maintenance tasks run during low-traffic periods (2:00 AM server time) to minimize impact</li>
               </ul>
               <p className="mb-4">
-                These automated maintenance procedures ensure the service remains performant and secure without requiring manual intervention or causing service disruptions.
+                These automated maintenance procedures ensure the service remains performant and secure without requiring manual intervention or causing service disruptions. Once logs are rotated, they are immediately deleted and there is no further reference to them on the server.
               </p>
             </section>
 
