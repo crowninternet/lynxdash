@@ -239,6 +239,10 @@ router.delete('/users/:id', async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
     
+    if (isNaN(userId)) {
+      return res.status(400).json({ message: 'Invalid user ID' });
+    }
+    
     // Prevent admin from deleting themselves
     if (userId === req.user.id) {
       return res.status(400).json({ message: 'Cannot delete yourself' });
@@ -255,7 +259,11 @@ router.delete('/users/:id', async (req, res) => {
     res.json({ message: 'User deleted successfully' });
   } catch (error) {
     console.error('Error deleting user:', error);
-    res.status(500).json({ message: 'Error deleting user' });
+    console.error('Error stack:', error.stack);
+    res.status(500).json({ 
+      message: 'Error deleting user',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
   }
 });
 

@@ -4,6 +4,10 @@ import speakeasy from 'speakeasy';
 import Category from './Category.js';
 import Bookmark from './Bookmark.js';
 import { encrypt, decrypt } from '../utils/encryption.js';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
 
 // Strong password hashing with increased rounds (12 rounds = ~300ms, good balance)
 const BCRYPT_ROUNDS = 12;
@@ -523,6 +527,36 @@ class User {
     } catch (error) {
       return null;
     }
+  }
+
+  static delete(userId) {
+    const user = this.findById(userId);
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    // Delete user's background image if it exists
+    if (user.background_image) {
+      const __filename = fileURLToPath(import.meta.url);
+      const __dirname = dirname(__filename);
+      const uploadsDir = join(__dirname, '../../uploads/images');
+      const imagePath = join(uploadsDir, path.basename(user.background_image));
+      
+      if (fs.existsSync(imagePath)) {
+        try {
+          fs.unlinkSync(imagePath);
+        } catch (err) {
+          console.error('Error deleting background image:', err);
+          // Continue with account deletion even if image deletion fails
+        }
+      }
+    }
+
+    // Delete user account (cascade deletes will handle related data)
+    const stmt = db.prepare('DELETE FROM users WHERE id = ?');
+    stmt.run(userId);
+    
+    return true;
   }
 }
 
