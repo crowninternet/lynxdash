@@ -445,5 +445,31 @@ export const sharedNotesAPI = {
   delete: (token) => api.delete(`/api/shared-notes/${token}`),
 };
 
+export const noteAttachmentsAPI = {
+  upload: (noteId, file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post(`/api/notes/${noteId}/attachments`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      },
+      timeout: 120000, // 120 second timeout for large file uploads (100MB)
+      onUploadProgress: (progressEvent) => {
+        if (progressEvent.total) {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          console.log(`File upload progress: ${percentCompleted}%`);
+        }
+      }
+    });
+  },
+  getMetadata: (noteId) => api.get(`/api/notes/${noteId}/attachments`),
+  download: (noteId, attachmentId) => 
+    api.get(`/api/notes/${noteId}/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+      timeout: 120000 // 120 second timeout for large file downloads
+    }),
+  delete: (noteId, attachmentId) => api.delete(`/api/notes/${noteId}/attachments/${attachmentId}`),
+};
+
 export default api;
 

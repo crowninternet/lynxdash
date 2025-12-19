@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { notesAPI } from '../services/api';
+import { notesAPI, noteAttachmentsAPI } from '../services/api';
 import { formatPhoenixDateSimple } from '../utils/dateFormat';
 
 function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
@@ -7,6 +7,8 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copiedCodeId, setCopiedCodeId] = useState(null);
+  const [attachment, setAttachment] = useState(null);
+  const [downloadingFile, setDownloadingFile] = useState(false);
 
   useEffect(() => {
     if (note) {
@@ -16,6 +18,19 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
         .then(response => {
           setFullNote(response.data);
           setLoading(false);
+          
+          // Fetch attachment metadata if it exists
+          noteAttachmentsAPI.getMetadata(note.id)
+            .then(attachmentResponse => {
+              setAttachment(attachmentResponse.data);
+            })
+            .catch(err => {
+              // No attachment found, ignore error
+              if (err.response?.status !== 404) {
+                console.error('Error fetching attachment:', err);
+              }
+              setAttachment(null);
+            });
         })
         .catch(err => {
           console.error('Error loading note:', err);
@@ -35,6 +50,39 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
       onDelete(note.id);
       onClose();
     }
+  };
+
+  const handleDownloadFile = async () => {
+    if (!attachment || !note) return;
+    
+    setDownloadingFile(true);
+    try {
+      const response = await noteAttachmentsAPI.download(note.id, attachment.id);
+      
+      // Create blob URL and trigger download
+      const blob = new Blob([response.data], { type: attachment.mime_type });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error downloading file:', err);
+      setError(err.response?.data?.message || 'Failed to download file');
+    } finally {
+      setDownloadingFile(false);
+    }
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
   };
 
   // Handle copy to clipboard for code blocks
@@ -165,6 +213,40 @@ function NoteViewModal({ note, categories, onClose, onEdit, onDelete }) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
+          {attachment && (
+            <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <svg className="w-8 h-8 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                  </svg>
+                  <div>
+                    <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{attachment.filename}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{formatFileSize(attachment.file_size)}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={handleDownloadFile}
+                  disabled={downloadingFile}
+                  className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+                >
+                  {downloadingFile ? (
+                    <>
+                      <div className="inline-block animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                      <span>Downloading...</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                      </svg>
+                      <span>Download</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
           <div 
             className="note-content-view text-gray-800 dark:text-gray-100"
             dangerouslySetInnerHTML={{ __html: fullNote.content || '' }}

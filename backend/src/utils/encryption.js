@@ -178,3 +178,73 @@ export function decryptNote(encryptedText, userMasterKey) {
   }
 }
 
+/**
+ * Encrypts binary data using a user's master cipher key
+ * @param {Buffer} buffer - Binary data to encrypt
+ * @param {string} userMasterKey - User's master cipher key
+ * @returns {string|null} - Encrypted hex string (format: iv:salt:tag:encrypted) or null if encryption fails
+ */
+export function encryptBinary(buffer, userMasterKey) {
+  if (!buffer || !userMasterKey) return null;
+  
+  try {
+    const iv = crypto.randomBytes(IV_LENGTH);
+    const salt = crypto.randomBytes(SALT_LENGTH);
+    
+    // Derive key from user's master key and salt
+    const key = crypto.pbkdf2Sync(userMasterKey, salt, 100000, 32, 'sha256');
+    
+    const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+    
+    // Encrypt binary data
+    let encrypted = cipher.update(buffer);
+    encrypted = Buffer.concat([encrypted, cipher.final()]);
+    
+    const tag = cipher.getAuthTag();
+    
+    // Return format: iv:salt:tag:encrypted (all as hex strings)
+    return `${iv.toString('hex')}:${salt.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+  } catch (error) {
+    console.error('Binary encryption error:', error);
+    return null;
+  }
+}
+
+/**
+ * Decrypts binary data using a user's master cipher key
+ * @param {string} encryptedHex - Encrypted hex string (format: iv:salt:tag:encrypted)
+ * @param {string} userMasterKey - User's master cipher key
+ * @returns {Buffer|null} - Decrypted binary data or null if decryption fails
+ */
+export function decryptBinary(encryptedHex, userMasterKey) {
+  if (!encryptedHex || !userMasterKey) return null;
+  
+  try {
+    const parts = encryptedHex.split(':');
+    if (parts.length !== 4) {
+      throw new Error('Invalid encrypted format');
+    }
+    
+    const [ivHex, saltHex, tagHex, encryptedDataHex] = parts;
+    
+    const iv = Buffer.from(ivHex, 'hex');
+    const salt = Buffer.from(saltHex, 'hex');
+    const tag = Buffer.from(tagHex, 'hex');
+    const encrypted = Buffer.from(encryptedDataHex, 'hex');
+    
+    // Derive key from user's master key and salt
+    const key = crypto.pbkdf2Sync(userMasterKey, salt, 100000, 32, 'sha256');
+    
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+    decipher.setAuthTag(tag);
+    
+    let decrypted = decipher.update(encrypted);
+    decrypted = Buffer.concat([decrypted, decipher.final()]);
+    
+    return decrypted;
+  } catch (error) {
+    console.error('Binary decryption error:', error);
+    return null;
+  }
+}
+

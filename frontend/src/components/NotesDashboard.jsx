@@ -8,7 +8,7 @@ import NoteViewModal from './NoteViewModal';
 import ShareNoteModal from './ShareNoteModal';
 import UserSettings from './UserSettings';
 import LoadingOverlay from './LoadingOverlay';
-import { notesAPI, noteCategoriesAPI, userAPI } from '../services/api';
+import { notesAPI, noteCategoriesAPI, userAPI, noteAttachmentsAPI } from '../services/api';
 import lynxLogoWhite from '../lynx-white.svg';
 import lynxLogo from '../lynx.svg';
 
@@ -30,6 +30,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   const [saving, setSaving] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notesWithAttachments, setNotesWithAttachments] = useState(new Set());
   const drawerRef = useRef(null);
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
@@ -156,6 +157,26 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
     }
   };
 
+  const checkNoteAttachments = async (notes) => {
+    // Check which notes have attachments in parallel
+    const attachmentChecks = notes.map(async (note) => {
+      try {
+        await noteAttachmentsAPI.getMetadata(note.id);
+        return note.id;
+      } catch (error) {
+        // 404 means no attachment, which is fine
+        if (error.response?.status !== 404) {
+          console.error(`Error checking attachment for note ${note.id}:`, error);
+        }
+        return null;
+      }
+    });
+
+    const results = await Promise.all(attachmentChecks);
+    const notesWithAttachmentsSet = new Set(results.filter(id => id !== null));
+    setNotesWithAttachments(notesWithAttachmentsSet);
+  };
+
   const loadData = async () => {
     try {
       const [notesRes, categoriesRes] = await Promise.all([
@@ -175,6 +196,9 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
       setNotes(notesRes.data);
       setAllNotes(notesRes.data); // Store all notes for search
       setCategories(sortedCategories);
+      
+      // Check which notes have attachments
+      await checkNoteAttachments(notesRes.data);
       
       if (selectedCategory === null && sortedCategories.length > 0 && !searchQuery) {
         setSelectedCategory(sortedCategories[0].id);
@@ -726,6 +750,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                     note={note}
                     index={index}
                     categoryColor={categoryColor}
+                    hasAttachment={notesWithAttachments.has(note.id)}
                     onView={handleViewNote}
                     onEdit={handleEditNote}
                     onDelete={handleNoteDeleted}

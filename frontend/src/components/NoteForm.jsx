@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { notesAPI, noteCategoriesAPI } from '../services/api';
+import { notesAPI, noteCategoriesAPI, noteAttachmentsAPI } from '../services/api';
 import WysiwygEditor from './WysiwygEditor';
 import IconPicker from './IconPicker';
 
@@ -18,6 +18,9 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryColor, setNewCategoryColor] = useState('#3B82F6');
   const [creatingCategory, setCreatingCategory] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [existingAttachment, setExistingAttachment] = useState(null);
 
   useEffect(() => {
     if (note) {
@@ -33,12 +36,28 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
             icon_url: response.data.icon_url || null
           });
           setLoadingNote(false);
+          
+          // Check for existing attachment
+          noteAttachmentsAPI.getMetadata(note.id)
+            .then(attachmentResponse => {
+              setExistingAttachment(attachmentResponse.data);
+            })
+            .catch(err => {
+              // No attachment found, ignore error
+              if (err.response?.status !== 404) {
+                console.error('Error fetching attachment:', err);
+              }
+            });
         })
         .catch(err => {
           console.error('Error loading note:', err);
           setError(err.response?.data?.message || 'Failed to load note');
           setLoadingNote(false);
         });
+    } else {
+      // Reset attachment state for new notes
+      setExistingAttachment(null);
+      setSelectedFile(null);
     }
   }, [note]);
 
@@ -56,6 +75,60 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
       content: content
     });
     setError('');
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+
+    // Validate file size (100MB = 104,857,600 bytes)
+    const maxSize = 100 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setError(`File size exceeds 100MB limit. Selected file is ${(file.size / (1024 * 1024)).toFixed(2)}MB`);
+      setSelectedFile(null);
+      e.target.value = ''; // Clear file input
+      return;
+    }
+
+    // Validate file type
+    const allowedTypes = [
+      'application/pdf',
+      'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError('File type not allowed. Allowed types: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel');
+      setSelectedFile(null);
+      e.target.value = ''; // Clear file input
+      return;
+    }
+
+    setSelectedFile(file);
+    setError('');
+  };
+
+  const handleRemoveFile = () => {
+    setSelectedFile(null);
+    // Clear file input
+    const fileInput = document.getElementById('file-upload');
+    if (fileInput) {
+      fileInput.value = '';
+    }
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
   };
 
   const handleSubmit = async (e) => {
@@ -94,11 +167,30 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
         }
       }
       
+      let savedNoteId;
       if (note) {
         await notesAPI.update(note.id, submitData);
+        savedNoteId = note.id;
       } else {
-        await notesAPI.create(submitData);
+        const response = await notesAPI.create(submitData);
+        savedNoteId = response.data.id;
       }
+
+      // Upload file if one is selected
+      if (selectedFile && savedNoteId) {
+        setUploadingFile(true);
+        try {
+          await noteAttachmentsAPI.upload(savedNoteId, selectedFile);
+          setSelectedFile(null);
+        } catch (fileErr) {
+          console.error('File upload error:', fileErr);
+          setError(fileErr.response?.data?.message || 'Note saved but file upload failed. You can try uploading again.');
+          // Don't prevent form submission - note is already saved
+        } finally {
+          setUploadingFile(false);
+        }
+      }
+
       onSave();
     } catch (err) {
       console.error('Note save error:', err);
@@ -312,6 +404,82 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
             />
           </div>
 
+          <div>
+            <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              File Attachment (Optional)
+            </label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              Max file size: 100MB. Supported: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel
+            </p>
+            {existingAttachment && !selectedFile && (
+              <div className="mb-2 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    <div>
+                      <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{existingAttachment.filename}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">{formatFileSize(existingAttachment.file_size)}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (window.confirm('Are you sure you want to remove this attachment?')) {
+                        try {
+                          await noteAttachmentsAPI.delete(note.id, existingAttachment.id);
+                          setExistingAttachment(null);
+                        } catch (err) {
+                          setError(err.response?.data?.message || 'Failed to remove attachment');
+                        }
+                      }
+                    }}
+                    className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300"
+                    title="Remove attachment"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            )}
+            {selectedFile && (
+              <div className="mb-2 p-3 bg-gray-50 dark:bg-gray-700/50 border border-gray-300 dark:border-gray-600 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    <div>
+                      <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{selectedFile.name}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">{formatFileSize(selectedFile.size)}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemoveFile}
+                    className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300"
+                    title="Remove file"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            )}
+            <input
+              type="file"
+              id="file-upload"
+              onChange={handleFileChange}
+              accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx,application/pdf,image/*,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              disabled={loading || uploadingFile}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-900/20 dark:file:text-blue-400 dark:hover:file:bg-blue-900/30 disabled:opacity-50 disabled:cursor-not-allowed"
+            />
+          </div>
+
           <div className="flex justify-end space-x-3 pt-4">
             <button
               type="button"
@@ -324,9 +492,9 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
             <button
               type="submit"
               className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors disabled:opacity-50"
-              disabled={loading || !formData.title.trim() || !formData.content.trim()}
+              disabled={loading || uploadingFile || !formData.title.trim() || !formData.content.trim()}
             >
-              {loading ? 'Saving...' : note ? 'Update Note' : 'Create Note'}
+              {uploadingFile ? 'Uploading file...' : loading ? 'Saving...' : note ? 'Update Note' : 'Create Note'}
             </button>
           </div>
         </form>

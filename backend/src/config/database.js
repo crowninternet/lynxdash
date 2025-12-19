@@ -175,6 +175,18 @@ try {
   }
 }
 
+// Run note attachments migration if table doesn't exist
+try {
+  const noteAttachmentsMigrationPath = join(__dirname, '../../migrations/add_note_attachments.sql');
+  const noteAttachmentsMigrationSQL = readFileSync(noteAttachmentsMigrationPath, 'utf8');
+  db.exec(noteAttachmentsMigrationSQL);
+} catch (error) {
+  // Table might already exist, ignore error
+  if (!error.message.includes('already exists')) {
+    console.warn('Note attachments migration warning:', error.message);
+  }
+}
+
 // Run shared notes migration if table doesn't exist
 try {
   const sharedNotesMigrationPath = join(__dirname, '../../migrations/add_shared_notes.sql');

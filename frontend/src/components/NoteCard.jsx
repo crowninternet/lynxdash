@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import * as HeroIcons from '@heroicons/react/24/outline';
 
-function NoteCard({ note, index, onView, onEdit, onDelete, onShare, onFavorite, onDragStart, onHover, categoryColor }) {
+function NoteCard({ note, index, onView, onEdit, onDelete, onShare, onFavorite, onDragStart, onHover, categoryColor, hasAttachment }) {
   const ref = useRef(null);
 
   const [{ isDragging }, drag] = useDrag({
@@ -164,6 +164,16 @@ function NoteCard({ note, index, onView, onEdit, onDelete, onShare, onFavorite, 
                 </svg>
               )}
             </button>
+            {hasAttachment && (
+              <div
+                className="p-1.5 text-gray-600 dark:text-gray-300"
+                title="Has attachment"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+              </div>
+            )}
             <button
               onClick={handleShare}
               className="p-1.5 text-gray-600 dark:text-gray-300 hover:text-green-600 dark:hover:text-green-400 transition-colors"
