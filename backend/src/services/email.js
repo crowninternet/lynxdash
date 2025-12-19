@@ -743,9 +743,31 @@ class EmailService {
           return decrypted;
         }
       }
-      return process.env.ADMIN_EMAIL || null;
+      
+      // Fallback to environment variable
+      if (process.env.ADMIN_EMAIL) {
+        return process.env.ADMIN_EMAIL;
+      }
+      
+      // Last resort: try to get admin user's email from database
+      try {
+        const adminUserStmt = db.prepare('SELECT email FROM users WHERE is_admin = 1 LIMIT 1');
+        const adminUser = adminUserStmt.get();
+        if (adminUser && adminUser.email) {
+          console.log(`[Admin Email] No admin email configured, using admin user email: ${adminUser.email}`);
+          // Auto-configure it for future use
+          this.setAdminEmail(adminUser.email).catch(err => {
+            console.error('[Admin Email] Failed to auto-configure admin email:', err);
+          });
+          return adminUser.email;
+        }
+      } catch (adminUserError) {
+        // Ignore errors when trying to get admin user email
+      }
+      
+      return null;
     } catch (error) {
-      console.error('Error retrieving admin email:', error);
+      console.error('[Admin Email] Error retrieving admin email:', error);
       return process.env.ADMIN_EMAIL || null;
     }
   }
