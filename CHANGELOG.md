@@ -38,6 +38,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed date/time display from note cards for cleaner UI
 
 ### Changed
+- **Mobile UI Improvements**: Enhanced mobile user experience with better visibility and spacing
+  - Fixed mobile gear icon visibility: Mobile gear icon button now properly hides on desktop screens (sm and larger) using Tailwind responsive classes
+  - Added 20px side margins to all modals on mobile devices to prevent edge-to-edge display
+    - Updated modals: AuthModal, NoteViewModal, ShareNoteModal, BookmarkForm, NoteForm, UserSettings, CategorySidebar, NoteCategorySidebar
+  - Improved header layout: Enhanced flex layout to ensure gear icon and logout button remain visible on all screen sizes
+    - Reduced mobile padding (px-2 on mobile, px-4 on sm, px-6 on md) for better space utilization
+    - Reduced logo size on mobile (h-[40px] on mobile, h-[50px] on sm+)
+    - Fixed flex-shrink properties to prevent right-side elements from being pushed off-screen
+  - Fixed duplicate gear icon issue: Mobile gear icon now properly hidden on desktop, desktop shows 'Welcome, {username}' with single gear icon on the right
 - **Email Link Security**: All email links now use HTTPS protocol instead of HTTP
   - Password reset links automatically normalized to use `https://`
   - Shared note links automatically normalized to use `https://`
