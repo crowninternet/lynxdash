@@ -175,7 +175,7 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
       if (!accessToken || !refreshTokenValue) {
         setError('Your session has expired. Please log in again.');
         setTimeout(() => {
-          window.location.href = '/login';
+          window.location.href = '/';
         }, 2000);
         return;
       }
@@ -268,7 +268,7 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           localStorage.removeItem('user');
-          window.location.href = '/login';
+          window.location.href = '/';
         }, 2000);
       } else {
         setError(err.response?.data?.message || err.message || 'An error occurred');

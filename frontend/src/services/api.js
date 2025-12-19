@@ -190,8 +190,8 @@ api.interceptors.response.use(
         localStorage.removeItem('user');
         
         // Redirect to login
-        if (window.location.pathname !== '/login') {
-          window.location.href = '/login';
+        if (window.location.pathname !== '/') {
+          window.location.href = '/';
         }
         return Promise.reject(new Error('Session expired. Please log in again.'));
       }

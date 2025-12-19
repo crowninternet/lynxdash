@@ -1,12 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import Login from './components/Login';
 import LandingPage from './components/LandingPage';
 import Dashboard from './components/Dashboard';
 import NotesDashboard from './components/NotesDashboard';
 import AdminDashboard from './components/AdminDashboard';
-import ForgotPassword from './components/ForgotPassword';
-import ResetPassword from './components/ResetPassword';
 import PublicNoteView from './components/PublicNoteView';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfUse from './components/TermsOfUse';
@@ -216,32 +213,6 @@ function App() {
   return (
     <Routes>
       <Route
-        path="/login"
-        element={
-          user ? (
-            user.is_admin === 1 || user.is_admin === true ? (
-              <Navigate to="/admin" replace />
-            ) : (
-              <Navigate to="/bookmarks" replace />
-            )
-          ) : (
-            <Login onLogin={handleLogin} />
-          )
-        }
-      />
-      <Route
-        path="/forgot-password"
-        element={
-          user ? <Navigate to="/" replace /> : <ForgotPassword />
-        }
-      />
-      <Route
-        path="/reset-password"
-        element={
-          user ? <Navigate to="/" replace /> : <ResetPassword />
-        }
-      />
-      <Route
         path="/shared-note/:token"
         element={<PublicNoteView />}
       />
@@ -263,7 +234,7 @@ function App() {
               <Navigate to="/" replace />
             )
           ) : (
-            <Navigate to="/login" replace />
+            <Navigate to="/" replace />
           )
         }
       />
@@ -277,7 +248,7 @@ function App() {
               <NotesDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
             )
           ) : (
-            <Navigate to="/login" replace />
+            <Navigate to="/" replace />
           )
         }
       />

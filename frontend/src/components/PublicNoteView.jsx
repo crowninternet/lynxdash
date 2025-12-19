@@ -167,7 +167,7 @@ function PublicNoteView() {
           <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">Error</h2>
           <p className="text-gray-600 dark:text-gray-400 mb-4">{error}</p>
           <button
-            onClick={() => navigate('/login')}
+            onClick={() => navigate('/')}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >
             Go to Login

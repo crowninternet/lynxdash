@@ -353,10 +353,10 @@ function PrivacyPolicy() {
 
             <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
               <Link 
-                to="/login" 
+                to="/" 
                 className="text-blue-600 dark:text-blue-400 hover:underline"
               >
-                ← Back to Login
+                ← Back to Home
               </Link>
             </div>
           </div>

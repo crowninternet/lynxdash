@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import lynxLogoWhite from '../lynx-white.svg';
 import AuthModal from './AuthModal';
 
 function LandingPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [showLoginModal, setShowLoginModal] = useState(false);
-  const [showSignupModal, setShowSignupModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login');
+  const [authInitialData, setAuthInitialData] = useState({});
 
   useEffect(() => {
     const checkLoginStatus = () => {
@@ -20,8 +21,17 @@ function LandingPage() {
     checkLoginStatus();
     // Check periodically in case user logs in/out in another tab
     const interval = setInterval(checkLoginStatus, 1000);
+    
+    // Check for reset password token in URL
+    const token = searchParams.get('token');
+    if (token && !isLoggedIn) {
+      setAuthMode('reset-password');
+      setAuthInitialData({ token });
+      setShowAuthModal(true);
+    }
+    
     return () => clearInterval(interval);
-  }, []);
+  }, [searchParams, isLoggedIn]);
 
   const handleLogout = () => {
     localStorage.removeItem('user');
@@ -48,12 +58,20 @@ function LandingPage() {
 
   const openLoginModal = () => {
     setAuthMode('login');
-    setShowLoginModal(true);
+    setAuthInitialData({});
+    setShowAuthModal(true);
   };
 
   const openSignupModal = () => {
     setAuthMode('signup');
-    setShowSignupModal(true);
+    setAuthInitialData({});
+    setShowAuthModal(true);
+  };
+  
+  const openForgotPasswordModal = () => {
+    setAuthMode('forgot-password');
+    setAuthInitialData({});
+    setShowAuthModal(true);
   };
 
   return (
@@ -575,17 +593,20 @@ function LandingPage() {
         }
       `}</style>
 
-      {/* Auth Modals */}
+      {/* Auth Modal */}
       <AuthModal
-        isOpen={showLoginModal}
-        onClose={() => setShowLoginModal(false)}
-        mode="login"
-        onLogin={handleLogin}
-      />
-      <AuthModal
-        isOpen={showSignupModal}
-        onClose={() => setShowSignupModal(false)}
-        mode="signup"
+        isOpen={showAuthModal}
+        onClose={() => {
+          setShowAuthModal(false);
+          setAuthMode('login');
+          setAuthInitialData({});
+          // Clear token from URL if reset password was shown
+          if (searchParams.get('token')) {
+            navigate('/', { replace: true });
+          }
+        }}
+        mode={authMode}
+        initialData={authInitialData}
         onLogin={handleLogin}
       />
     </div>
