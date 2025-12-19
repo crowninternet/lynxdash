@@ -47,6 +47,14 @@ router.post('/', [
 
     try {
       const { name, color, icon } = req.body;
+      
+      // Prevent creating a category named "Favorites" (case-insensitive)
+      if (name && name.trim().toLowerCase() === 'favorites') {
+        return res.status(400).json({ 
+          message: 'Cannot create a category named "Favorites". The Favorites category is automatically created when you favorite items.' 
+        });
+      }
+      
       const category = Category.create(
         req.user.id,
         name,
@@ -77,6 +85,13 @@ router.put('/:id', [
       const category = Category.findById(parseInt(req.params.id), req.user.id);
       if (!category) {
         return res.status(404).json({ message: 'Category not found' });
+      }
+
+      // Prevent renaming a category to "Favorites" (case-insensitive)
+      if (req.body.name && req.body.name.trim().toLowerCase() === 'favorites') {
+        return res.status(400).json({ 
+          message: 'Cannot rename a category to "Favorites". The Favorites category is automatically created when you favorite items.' 
+        });
       }
 
       const updates = {};

@@ -1,6 +1,7 @@
 import db from '../config/database.js';
 import crypto from 'crypto';
 import Note from './Note.js';
+import NoteAttachment from './NoteAttachment.js';
 import { decryptNote } from '../utils/encryption.js';
 
 class SharedNote {
@@ -14,7 +15,7 @@ class SharedNote {
   /**
    * Create a shared note link
    */
-  static create(noteId, userId, recipientEmail, expiresAfterVisits = null, expiresAfterTime = null) {
+  static create(noteId, userId, recipientEmail, expiresAfterVisits = null, expiresAfterTime = null, includeAttachment = false) {
     const shareToken = this.generateShareToken();
     
     // Calculate expiration timestamp if expiresAfterTime is provided (in seconds)
@@ -26,11 +27,11 @@ class SharedNote {
     }
 
     const stmt = db.prepare(`
-      INSERT INTO shared_notes (note_id, user_id, share_token, recipient_email, expires_after_visits, expires_after_time, expires_at, visit_count)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+      INSERT INTO shared_notes (note_id, user_id, share_token, recipient_email, expires_after_visits, expires_after_time, expires_at, visit_count, include_attachment)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
     `);
     
-    const result = stmt.run(noteId, userId, shareToken, recipientEmail, expiresAfterVisits, expiresAfterTime, expiresAt);
+    const result = stmt.run(noteId, userId, shareToken, recipientEmail, expiresAfterVisits, expiresAfterTime, expiresAt, includeAttachment ? 1 : 0);
     
     return {
       id: result.lastInsertRowid,
@@ -42,6 +43,7 @@ class SharedNote {
       expires_after_time: expiresAfterTime,
       expires_at: expiresAt,
       visit_count: 0,
+      include_attachment: includeAttachment,
       created_at: new Date().toISOString()
     };
   }
@@ -51,7 +53,7 @@ class SharedNote {
    */
   static findByToken(shareToken) {
     const stmt = db.prepare(`
-      SELECT id, note_id, user_id, share_token, recipient_email, expires_after_visits, expires_after_time, expires_at, visit_count, read_at, read_notification_sent, created_at
+      SELECT id, note_id, user_id, share_token, recipient_email, expires_after_visits, expires_after_time, expires_at, visit_count, read_at, read_notification_sent, include_attachment, created_at
       FROM shared_notes
       WHERE share_token = ?
     `);
@@ -136,6 +138,26 @@ class SharedNote {
       // Increment visit count and mark as read if first visit
       const { isFirstRead, readAt } = this.incrementVisitCount(shareToken);
       
+      // Get attachment info if include_attachment is true
+      let attachment = null;
+      if (sharedNote.include_attachment) {
+        try {
+          const attachmentMetadata = NoteAttachment.findByNoteId(sharedNote.note_id, sharedNote.user_id);
+          if (attachmentMetadata) {
+            attachment = {
+              id: attachmentMetadata.id,
+              filename: attachmentMetadata.filename,
+              mime_type: attachmentMetadata.mime_type,
+              file_size: attachmentMetadata.file_size,
+              created_at: attachmentMetadata.created_at
+            };
+          }
+        } catch (attachmentError) {
+          console.error('[SharedNote.getSharedNoteContent] Error fetching attachment:', attachmentError);
+          // Don't fail if attachment fetch fails, just continue without it
+        }
+      }
+      
       return {
         expired: false,
         note: {
@@ -154,8 +176,10 @@ class SharedNote {
           expires_after_visits: sharedNote.expires_after_visits,
           expires_at: sharedNote.expires_at,
           read_at: readAt || sharedNote.read_at,
-          is_first_read: isFirstRead
-        }
+          is_first_read: isFirstRead,
+          include_attachment: sharedNote.include_attachment === 1 || sharedNote.include_attachment === true
+        },
+        attachment: attachment
       };
     } catch (error) {
       console.error('[SharedNote.getSharedNoteContent] Error decrypting note:', error);
@@ -168,7 +192,7 @@ class SharedNote {
    */
   static findAllByUserId(userId) {
     const stmt = db.prepare(`
-      SELECT id, note_id, user_id, share_token, recipient_email, expires_after_visits, expires_after_time, expires_at, visit_count, read_at, read_notification_sent, created_at
+      SELECT id, note_id, user_id, share_token, recipient_email, expires_after_visits, expires_after_time, expires_at, visit_count, read_at, read_notification_sent, include_attachment, created_at
       FROM shared_notes
       WHERE user_id = ?
       ORDER BY created_at DESC

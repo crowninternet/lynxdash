@@ -67,12 +67,30 @@ function LandingPage() {
             </Link>
             <div className="flex items-center space-x-4">
               {isLoggedIn ? (
-                <button
-                  onClick={handleLogout}
-                  className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
-                >
-                  Log Out
-                </button>
+                <>
+                  <span className="text-sm text-gray-400 hidden sm:inline">
+                    Welcome back, {(() => {
+                      try {
+                        const userData = JSON.parse(localStorage.getItem('user') || '{}');
+                        return userData.username || 'User';
+                      } catch {
+                        return 'User';
+                      }
+                    })()}
+                  </span>
+                  <Link
+                    to="/bookmarks"
+                    className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    Go to Dashboard
+                  </Link>
+                  <button
+                    onClick={handleLogout}
+                    className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
+                  >
+                    Log Out
+                  </button>
+                </>
               ) : (
                 <>
                   <button
@@ -158,8 +176,8 @@ function LandingPage() {
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             {/* Bookmark Management */}
-            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl">
-              <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center mb-4">
+            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl group">
+              <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-blue-500 transition-colors">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
                 </svg>
@@ -171,8 +189,8 @@ function LandingPage() {
             </div>
 
             {/* Encrypted Notes */}
-            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl">
-              <div className="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center mb-4">
+            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl group">
+              <div className="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-purple-500 transition-colors">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
@@ -184,8 +202,8 @@ function LandingPage() {
             </div>
 
             {/* Weather Widget */}
-            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl">
-              <div className="w-12 h-12 bg-green-600 rounded-lg flex items-center justify-center mb-4">
+            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl group">
+              <div className="w-12 h-12 bg-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-500 transition-colors">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
                 </svg>
@@ -197,8 +215,8 @@ function LandingPage() {
             </div>
 
             {/* Customizable Dashboard */}
-            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl">
-              <div className="w-12 h-12 bg-pink-600 rounded-lg flex items-center justify-center mb-4">
+            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl group">
+              <div className="w-12 h-12 bg-pink-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-pink-500 transition-colors">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
                 </svg>
@@ -210,8 +228,8 @@ function LandingPage() {
             </div>
 
             {/* Search & Organization */}
-            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl">
-              <div className="w-12 h-12 bg-yellow-600 rounded-lg flex items-center justify-center mb-4">
+            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl group">
+              <div className="w-12 h-12 bg-yellow-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-yellow-500 transition-colors">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
@@ -223,8 +241,8 @@ function LandingPage() {
             </div>
 
             {/* Drag & Drop */}
-            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl">
-              <div className="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center mb-4">
+            <div className="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-600 transition-all hover:shadow-xl group">
+              <div className="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-indigo-500 transition-colors">
                 <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
                 </svg>

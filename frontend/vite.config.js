@@ -8,10 +8,10 @@ export default defineConfig(({ mode }) => {
   // Load env file based on `mode` in the current working directory.
   const env = loadEnv(mode, process.cwd(), '');
   
-  // Default backend URL if not in .env
-  const apiUrl = env.VITE_API_URL || 'http://192.168.1.22:3001';
+  // Use VITE_API_URL if set, otherwise log that relative URLs will be used
+  const apiUrl = env.VITE_API_URL || '';
   
-  console.log('[Vite Config] VITE_API_URL:', apiUrl);
+  console.log('[Vite Config] VITE_API_URL:', apiUrl || '(using relative URLs)');
   
   return {
     plugins: [react()],

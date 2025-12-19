@@ -31,8 +31,8 @@ const getApiBaseUrl = () => {
     }
   }
   
-  // Last resort: use hardcoded IP (for remote access scenarios)
-  return 'http://192.168.1.22:3001';
+  // Default: use relative URLs for production domains
+  return '';
 };
 
 const API_BASE_URL = getApiBaseUrl();
@@ -371,6 +371,7 @@ export const userAPI = {
   disableMFA: (password) => api.post('/api/user/mfa/disable', { password }),
   getBackupCodesStatus: () => api.get('/api/user/mfa/backup-codes'),
   regenerateBackupCodes: (password) => api.post('/api/user/mfa/regenerate-backup-codes', { password }),
+  getStorageUsage: () => api.get('/api/user/storage-usage'),
 };
 
 export const passwordResetAPI = {

@@ -39,8 +39,79 @@ const FILE_SIGNATURES = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': [
     [0x50, 0x4B, 0x03, 0x04], // ZIP/Office Open XML
   ],
+  'application/vnd.ms-powerpoint': [
+    [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1], // MS Office (PPT)
+  ],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': [
+    [0x50, 0x4B, 0x03, 0x04], // ZIP/Office Open XML (PPTX)
+  ],
   'text/csv': [
     // CSV files don't have a standard magic byte, but we can check for text patterns
+  ],
+  // Video
+  'video/mp4': [
+    [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70], // MP4 variant 1
+    [0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70], // MP4 variant 2
+    [0x00, 0x00, 0x00, 0x1C, 0x66, 0x74, 0x79, 0x70], // MP4 variant 3
+  ],
+  'video/x-msvideo': [
+    [0x52, 0x49, 0x46, 0x46], // RIFF (AVI starts with RIFF, AVI identifier is at offset 8)
+  ],
+  'video/quicktime': [
+    [0x00, 0x00, 0x00, 0x14, 0x66, 0x74, 0x79, 0x70], // MOV variant 1
+    [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70], // MOV variant 2
+    [0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70], // MOV variant 3
+  ],
+  'video/x-matroska': [
+    [0x1A, 0x45, 0xDF, 0xA3], // MKV
+  ],
+  'video/webm': [
+    [0x1A, 0x45, 0xDF, 0xA3], // WebM (same as MKV, differentiated by MIME type)
+  ],
+  // Audio
+  'audio/mpeg': [
+    [0xFF, 0xFB], // MP3 variant 1
+    [0xFF, 0xF3], // MP3 variant 2
+    [0xFF, 0xF2], // MP3 variant 3
+    [0x49, 0x44, 0x33], // MP3 with ID3 tag
+  ],
+  'audio/wav': [
+    [0x52, 0x49, 0x46, 0x46], // RIFF (WAV starts with RIFF, WAVE identifier is at offset 8)
+  ],
+  'audio/x-wav': [
+    [0x52, 0x49, 0x46, 0x46], // RIFF (same as audio/wav)
+  ],
+  'audio/ogg': [
+    [0x4F, 0x67, 0x67, 0x53], // OGG
+  ],
+  'audio/webm': [
+    [0x1A, 0x45, 0xDF, 0xA3], // WebM audio (same as video/webm)
+  ],
+  'audio/flac': [
+    [0x66, 0x4C, 0x61, 0x43], // FLAC
+  ],
+  'audio/aac': [
+    [0xFF, 0xF1], // AAC ADTS variant 1
+    [0xFF, 0xF9], // AAC ADTS variant 2
+  ],
+  // Archives
+  'application/zip': [
+    [0x50, 0x4B, 0x03, 0x04], // ZIP variant 1
+    [0x50, 0x4B, 0x05, 0x06], // ZIP variant 2 (empty archive)
+    [0x50, 0x4B, 0x07, 0x08], // ZIP variant 3 (spanned archive)
+  ],
+  'application/x-rar-compressed': [
+    [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07], // RAR v4
+    [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00], // RAR v5
+  ],
+  'application/x-7z-compressed': [
+    [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C], // 7Z
+  ],
+  'application/x-tar': [
+    [0x75, 0x73, 0x74, 0x61, 0x72], // USTAR magic at offset 257
+  ],
+  'application/gzip': [
+    [0x1F, 0x8B], // GZIP
   ],
 };
 
@@ -98,11 +169,55 @@ function matchesFileSignature(buffer, mimeType) {
     }
     
     if (matches) {
-      // Special check for WebP: verify WEBP identifier at offset 8
+      // Special checks for container formats with offset identifiers
+      
+      // WebP: verify WEBP identifier at offset 8
       if (mimeType === 'image/webp' && buffer.length >= 12) {
         const hasWebp = buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50;
         return hasWebp;
       }
+      
+      // AVI: verify AVI identifier at offset 8
+      if (mimeType === 'video/x-msvideo' && buffer.length >= 12) {
+        const hasAvi = buffer[8] === 0x41 && buffer[9] === 0x56 && buffer[10] === 0x49 && buffer[11] === 0x20;
+        return hasAvi;
+      }
+      
+      // WAV: verify WAVE identifier at offset 8
+      if ((mimeType === 'audio/wav' || mimeType === 'audio/x-wav') && buffer.length >= 12) {
+        const hasWave = buffer[8] === 0x57 && buffer[9] === 0x41 && buffer[10] === 0x56 && buffer[11] === 0x45;
+        return hasWave;
+      }
+      
+      // MP3 with ID3 tag: verify ID3 header
+      if (mimeType === 'audio/mpeg' && signature[0] === 0x49 && buffer.length >= 3) {
+        // ID3 tag found, verify it's a valid MP3 by checking for MPEG sync word after ID3 header
+        // ID3v2 header is 10 bytes, check for MPEG sync at various offsets
+        if (buffer.length >= 20) {
+          // Check for MPEG sync word (0xFF followed by 0xE0-0xFF) after potential ID3 header
+          for (let offset = 10; offset < Math.min(buffer.length - 1, 100); offset++) {
+            if (buffer[offset] === 0xFF && (buffer[offset + 1] & 0xE0) === 0xE0) {
+              return true;
+            }
+          }
+        }
+        return true; // ID3 tag found, assume valid MP3
+      }
+      
+      // MP4/MOV: verify ftyp box structure
+      if ((mimeType === 'video/mp4' || mimeType === 'video/quicktime') && buffer.length >= 12) {
+        // Check for 'ftyp' at offset 4 (after size bytes)
+        const hasFtyp = buffer[4] === 0x66 && buffer[5] === 0x74 && buffer[6] === 0x79 && buffer[7] === 0x70;
+        return hasFtyp;
+      }
+      
+      // TAR: check for USTAR magic at offset 257
+      if (mimeType === 'application/x-tar' && buffer.length >= 262) {
+        const hasUstar = buffer[257] === 0x75 && buffer[258] === 0x73 && buffer[259] === 0x74 && 
+                         buffer[260] === 0x61 && buffer[261] === 0x72;
+        return hasUstar;
+      }
+      
       return true;
     }
   }
@@ -182,6 +297,186 @@ async function validateImage(buffer, mimeType) {
     }
     
     return { valid: true, metadata };
+  } catch (error) {
+    return { valid: false, error: error.message };
+  }
+}
+
+/**
+ * Validate video file
+ */
+function validateVideo(buffer, mimeType) {
+  try {
+    // Basic validation: check for valid container headers
+    if (buffer.length < 12) {
+      throw new Error('File too small to be a valid video');
+    }
+    
+    // For MP4/MOV, verify ftyp box
+    if (mimeType === 'video/mp4' || mimeType === 'video/quicktime') {
+      if (buffer.length >= 12) {
+        const hasFtyp = buffer[4] === 0x66 && buffer[5] === 0x74 && buffer[6] === 0x79 && buffer[7] === 0x70;
+        if (!hasFtyp) {
+          throw new Error('Invalid MP4/MOV container format');
+        }
+      }
+    }
+    
+    // For AVI, verify RIFF and AVI headers
+    if (mimeType === 'video/x-msvideo') {
+      if (buffer.length < 12) {
+        throw new Error('File too small to be a valid AVI');
+      }
+      const hasRiff = buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46;
+      const hasAvi = buffer[8] === 0x41 && buffer[9] === 0x56 && buffer[10] === 0x49 && buffer[11] === 0x20;
+      if (!hasRiff || !hasAvi) {
+        throw new Error('Invalid AVI container format');
+      }
+    }
+    
+    // For MKV/WebM, verify EBML header
+    if (mimeType === 'video/x-matroska' || mimeType === 'video/webm') {
+      if (buffer.length < 4) {
+        throw new Error('File too small to be a valid MKV/WebM');
+      }
+      const hasEbml = buffer[0] === 0x1A && buffer[1] === 0x45 && buffer[2] === 0xDF && buffer[3] === 0xA3;
+      if (!hasEbml) {
+        throw new Error('Invalid MKV/WebM container format');
+      }
+    }
+    
+    return { valid: true };
+  } catch (error) {
+    return { valid: false, error: error.message };
+  }
+}
+
+/**
+ * Validate audio file
+ */
+function validateAudio(buffer, mimeType) {
+  try {
+    // Basic validation: check for valid audio headers
+    if (buffer.length < 4) {
+      throw new Error('File too small to be a valid audio file');
+    }
+    
+    // For WAV, verify RIFF and WAVE headers
+    if (mimeType === 'audio/wav' || mimeType === 'audio/x-wav') {
+      if (buffer.length < 12) {
+        throw new Error('File too small to be a valid WAV');
+      }
+      const hasRiff = buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46;
+      const hasWave = buffer[8] === 0x57 && buffer[9] === 0x41 && buffer[10] === 0x56 && buffer[11] === 0x45;
+      if (!hasRiff || !hasWave) {
+        throw new Error('Invalid WAV format');
+      }
+    }
+    
+    // For MP3, verify MPEG sync word or ID3 tag
+    if (mimeType === 'audio/mpeg') {
+      const hasMpegSync = (buffer[0] === 0xFF && (buffer[1] & 0xE0) === 0xE0) || 
+                          (buffer[0] === 0x49 && buffer[1] === 0x44 && buffer[2] === 0x33);
+      if (!hasMpegSync && buffer.length >= 3) {
+        throw new Error('Invalid MP3 format');
+      }
+    }
+    
+    // For OGG, verify OggS header
+    if (mimeType === 'audio/ogg') {
+      const hasOgg = buffer[0] === 0x4F && buffer[1] === 0x67 && buffer[2] === 0x67 && buffer[3] === 0x53;
+      if (!hasOgg) {
+        throw new Error('Invalid OGG format');
+      }
+    }
+    
+    // For FLAC, verify FLAC header
+    if (mimeType === 'audio/flac') {
+      const hasFlac = buffer[0] === 0x66 && buffer[1] === 0x4C && buffer[2] === 0x61 && buffer[3] === 0x43;
+      if (!hasFlac) {
+        throw new Error('Invalid FLAC format');
+      }
+    }
+    
+    // For AAC, verify ADTS header
+    if (mimeType === 'audio/aac') {
+      const hasAac = buffer[0] === 0xFF && (buffer[1] === 0xF1 || buffer[1] === 0xF9);
+      if (!hasAac) {
+        throw new Error('Invalid AAC format');
+      }
+    }
+    
+    return { valid: true };
+  } catch (error) {
+    return { valid: false, error: error.message };
+  }
+}
+
+/**
+ * Validate archive file
+ */
+function validateArchive(buffer, mimeType) {
+  try {
+    // Basic validation: check for valid archive headers
+    if (buffer.length < 4) {
+      throw new Error('File too small to be a valid archive');
+    }
+    
+    // For ZIP, verify ZIP header
+    if (mimeType === 'application/zip') {
+      const hasZip = buffer[0] === 0x50 && buffer[1] === 0x4B && 
+                     (buffer[2] === 0x03 || buffer[2] === 0x05 || buffer[2] === 0x07) &&
+                     (buffer[3] === 0x04 || buffer[3] === 0x06 || buffer[3] === 0x08);
+      if (!hasZip) {
+        throw new Error('Invalid ZIP format');
+      }
+    }
+    
+    // For RAR, verify RAR header
+    if (mimeType === 'application/x-rar-compressed') {
+      if (buffer.length < 7) {
+        throw new Error('File too small to be a valid RAR');
+      }
+      const hasRar = buffer[0] === 0x52 && buffer[1] === 0x61 && buffer[2] === 0x72 && 
+                     buffer[3] === 0x21 && buffer[4] === 0x1A && buffer[5] === 0x07;
+      if (!hasRar) {
+        throw new Error('Invalid RAR format');
+      }
+    }
+    
+    // For 7Z, verify 7Z header
+    if (mimeType === 'application/x-7z-compressed') {
+      if (buffer.length < 6) {
+        throw new Error('File too small to be a valid 7Z');
+      }
+      const has7z = buffer[0] === 0x37 && buffer[1] === 0x7A && buffer[2] === 0xBC && 
+                    buffer[3] === 0xAF && buffer[4] === 0x27 && buffer[5] === 0x1C;
+      if (!has7z) {
+        throw new Error('Invalid 7Z format');
+      }
+    }
+    
+    // For TAR, verify USTAR magic at offset 257
+    if (mimeType === 'application/x-tar') {
+      if (buffer.length < 262) {
+        throw new Error('File too small to be a valid TAR');
+      }
+      const hasUstar = buffer[257] === 0x75 && buffer[258] === 0x73 && buffer[259] === 0x74 && 
+                       buffer[260] === 0x61 && buffer[261] === 0x72;
+      if (!hasUstar) {
+        throw new Error('Invalid TAR format');
+      }
+    }
+    
+    // For GZIP, verify GZIP header
+    if (mimeType === 'application/gzip') {
+      const hasGzip = buffer[0] === 0x1F && buffer[1] === 0x8B;
+      if (!hasGzip) {
+        throw new Error('Invalid GZIP format');
+      }
+    }
+    
+    return { valid: true };
   } catch (error) {
     return { valid: false, error: error.message };
   }
@@ -279,11 +574,16 @@ export async function scanFile(buffer, filename, mimeType, options = {}) {
       result.warnings.push(`File type ${mimeType} does not have a standard signature - relying on other checks`);
     }
     
-    // 3. Scan for malicious patterns
-    const patternIssues = scanForMaliciousPatterns(buffer, filename);
-    if (patternIssues.length > 0) {
-      result.safe = false;
-      result.issues.push(...patternIssues);
+    // 3. Scan for malicious patterns (skip for archive files - they're binary/compressed)
+    const isArchive = mimeType.includes('zip') || mimeType.includes('rar') || 
+                      mimeType.includes('7z') || mimeType.includes('tar') || 
+                      mimeType.includes('gzip');
+    if (!isArchive) {
+      const patternIssues = scanForMaliciousPatterns(buffer, filename);
+      if (patternIssues.length > 0) {
+        result.safe = false;
+        result.issues.push(...patternIssues);
+      }
     }
     
     // 4. Validate images specifically
@@ -294,6 +594,39 @@ export async function scanFile(buffer, filename, mimeType, options = {}) {
         result.issues.push(`Image validation failed: ${imageValidation.error}`);
       } else {
         result.metadata.image = imageValidation.metadata;
+      }
+    }
+    
+    // 4a. Validate video files
+    if (mimeType.startsWith('video/')) {
+      const videoValidation = validateVideo(buffer, mimeType);
+      if (!videoValidation.valid) {
+        result.safe = false;
+        result.issues.push(`Video validation failed: ${videoValidation.error}`);
+      }
+    }
+    
+    // 4b. Validate audio files
+    if (mimeType.startsWith('audio/')) {
+      const audioValidation = validateAudio(buffer, mimeType);
+      if (!audioValidation.valid) {
+        result.safe = false;
+        result.issues.push(`Audio validation failed: ${audioValidation.error}`);
+      }
+    }
+    
+    // 4c. Validate archive files
+    if (mimeType.includes('zip') || mimeType.includes('rar') || mimeType.includes('7z') || 
+        mimeType.includes('tar') || mimeType.includes('gzip')) {
+      const archiveValidation = validateArchive(buffer, mimeType);
+      if (!archiveValidation.valid) {
+        result.safe = false;
+        result.issues.push(`Archive validation failed: ${archiveValidation.error}`);
+      } else {
+        // Warn about potential zip bombs (archives with suspiciously high compression ratio)
+        if (buffer.length > 1024 * 1024) { // Only check files > 1MB
+          result.warnings.push('Large archive file detected - ensure archive is safe before extracting');
+        }
       }
     }
     
@@ -320,7 +653,7 @@ export async function scanFile(buffer, filename, mimeType, options = {}) {
     }
     
     // 6. Additional checks for Office documents
-    if (mimeType.includes('office') || mimeType.includes('msword') || mimeType.includes('spreadsheet')) {
+    if (mimeType.includes('office') || mimeType.includes('msword') || mimeType.includes('spreadsheet') || mimeType.includes('powerpoint')) {
       // Check for embedded macros (potential malware vector)
       const bufferString = buffer.slice(0, Math.min(buffer.length, 1024 * 1024)).toString('utf8', 0, Math.min(buffer.length, 1024 * 1024));
       if (bufferString.includes('VBA') || bufferString.includes('Macro') || bufferString.includes('AutoOpen')) {

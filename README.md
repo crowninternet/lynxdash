@@ -21,8 +21,15 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Bookmark Management**: Add, edit, delete, and organize bookmarks
 - **Notes System**: Rich text notes with encryption at rest using user-specific cipher keys
 - **WYSIWYG Editor**: Tiptap editor integration with rich text editing, HTML source editing, code blocks, and copy-to-clipboard functionality
+- **Note Attachments**: Attach files to notes with support for multiple file types
+  - **Documents**: PDF, Word (DOC, DOCX), Excel (XLS, XLSX), PowerPoint (PPT, PPTX), CSV
+  - **Images**: JPEG, PNG, GIF, WebP
+  - **Video**: MP4, AVI, MOV, MKV, WebM
+  - **Audio**: MP3, WAV, OGG, AAC, FLAC
+  - **Archives**: ZIP, RAR, 7Z, TAR, GZIP
+  - Files are encrypted and stored securely in the database
 - **Note Categories**: Separate category system for organizing notes independently from bookmarks
-- **Encryption at Rest**: All note content encrypted with user master cipher keys
+- **Encryption at Rest**: All note content and attachments encrypted with user master cipher keys
 - **Categories**: Organize bookmarks into custom categories with colors and icons
 - **Search**: Comprehensive search functionality for notes
   - Search across note titles, descriptions, and content
@@ -208,6 +215,13 @@ pm2 startup
 - `PUT /api/notes/:id` - Update note (content is re-encrypted)
 - `DELETE /api/notes/:id` - Delete note
 - `POST /api/notes/reorder` - Reorder notes
+
+### Note Attachments
+- `GET /api/notes/:noteId/attachments` - Get attachment metadata for a note
+- `POST /api/notes/:noteId/attachments` - Upload file attachment (multipart/form-data, max 100MB)
+- `GET /api/notes/:noteId/attachments/:attachmentId/download` - Download attachment (decrypted)
+- `DELETE /api/notes/:noteId/attachments/:attachmentId` - Delete attachment
+- Supported file types: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel, PowerPoint, CSV, Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), Archives (ZIP, RAR, 7Z, TAR, GZIP)
 
 ### Note Categories
 - `GET /api/note-categories` - Get all note categories
@@ -430,10 +444,11 @@ dashy/
 - `NODE_ENV` - Environment (development/production)
 
 ### Frontend (.env)
-- `VITE_API_URL` - Backend API URL (default: http://192.168.1.22:3001)
-  - For local development, set to your backend IP/port
-  - For production with Cloudflare tunnel, leave empty to use relative URLs
+- `VITE_API_URL` - Backend API URL (optional)
+  - **Production**: Leave empty or unset to use relative URLs automatically (recommended)
+  - **Local development**: Set to `http://localhost:3001` if needed for local testing
   - The app automatically detects hostname and uses relative URLs for production domains
+  - When accessing via domain name, relative URLs are used by default (no configuration needed)
 
 ## Security
 

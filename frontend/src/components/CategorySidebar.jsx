@@ -297,21 +297,6 @@ function CategorySidebar({
         >
           <span className="font-medium text-gray-700 dark:text-gray-200">All Bookmarks</span>
         </button>
-        {hasFavorites && (
-          <button
-            onClick={() => onSelectCategory('favorites')}
-            className={`w-full text-left px-4 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${
-              selectedCategory === 'favorites' ? 'bg-blue-50 dark:bg-blue-900/30 border-r-2 border-blue-600 dark:border-blue-500' : ''
-            }`}
-          >
-            <span className="font-medium text-gray-700 dark:text-gray-200 flex items-center">
-              <svg className="w-4 h-4 mr-2 text-yellow-500" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-              </svg>
-              Favorites
-            </span>
-          </button>
-        )}
 
         {categories.map((category, index) => (
           <CategoryItem
@@ -326,6 +311,28 @@ function CategorySidebar({
             onReorder={handleReorder}
           />
         ))}
+        
+        {hasFavorites && (
+          <div className={`group hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors relative ${
+            selectedCategory === 'favorites' ? 'bg-blue-50 dark:bg-blue-900/30 border-r-2 border-blue-600 dark:border-blue-500' : ''
+          }`}>
+            <div className="flex items-center justify-between px-4 py-1.5">
+              <button
+                onClick={() => onSelectCategory('favorites')}
+                className="flex-1 text-left flex items-center space-x-2 min-w-0 pointer-events-auto"
+              >
+                <div className="w-4 h-4 rounded flex-shrink-0 flex items-center justify-center">
+                  <svg className="w-4 h-4 text-yellow-500" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                  </svg>
+                </div>
+                <span className="font-medium text-gray-700 dark:text-gray-200 truncate">
+                  Favorites
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Footer Links */}

@@ -370,6 +370,8 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
     ? notes // Notes are already filtered by search API
     : selectedCategory === 'favorites'
     ? notes.filter(n => n.is_favorite === 1 || n.is_favorite === true)
+    : selectedCategory === 'files'
+    ? notes.filter(n => notesWithAttachments.has(n.id))
     : notes.filter(n => !selectedCategory || n.category_id === selectedCategory)
   ).sort((a, b) => {
     const aOrder = a.order_index && a.order_index > 0 ? a.order_index : null;
@@ -464,6 +466,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
           onCategoryDeleted={loadData}
           onCategoryReordered={loadData}
           hasFavorites={notes.some(n => n.is_favorite === 1 || n.is_favorite === true)}
+          hasAttachments={notesWithAttachments.size > 0}
         />
       </div>
 
@@ -483,6 +486,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
           onCategoryDeleted={loadData}
           onCategoryReordered={loadData}
           hasFavorites={notes.some(n => n.is_favorite === 1 || n.is_favorite === true)}
+          hasAttachments={notesWithAttachments.size > 0}
         />
       </div>
 
@@ -512,8 +516,17 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </svg>
               </button>
-              <img src={lynxLogo} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto dark:hidden flex-shrink-0" />
-              <img src={lynxLogoWhite} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto hidden dark:block flex-shrink-0" />
+              <button
+                onClick={() => {
+                  window.location.href = '/';
+                }}
+                className="flex-shrink-0 hover:opacity-80 transition-opacity"
+                title="Go to home page"
+                aria-label="Go to home page"
+              >
+                <img src={lynxLogo} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto dark:hidden" />
+                <img src={lynxLogoWhite} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto hidden dark:block" />
+              </button>
               <div className="hidden sm:block min-w-0">
                 <WeatherWidget zipCode={currentUser?.zip_code} />
               </div>
@@ -709,8 +722,10 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                 ? `Search Results: "${searchQuery}"`
                 : selectedCategory
                 ? selectedCategory === 'favorites'
-                ? 'Favorites'
-                : categories.find(c => c.id === selectedCategory)?.name || 'Notes'
+                  ? 'Favorites'
+                  : selectedCategory === 'files'
+                  ? 'Files'
+                  : categories.find(c => c.id === selectedCategory)?.name || 'Notes'
                 : 'All Notes'}
             </h2>
             <button

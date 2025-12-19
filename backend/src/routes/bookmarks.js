@@ -3,6 +3,7 @@ import { body, validationResult } from 'express-validator';
 import Bookmark from '../models/Bookmark.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { fetchFavicon } from '../utils/favicon.js';
+import { checkStorageAvailable } from '../utils/storage.js';
 
 const router = express.Router();
 
@@ -77,6 +78,17 @@ router.post('/', [
     }
 
     try {
+      // Check storage availability (bookmarks are ~500 bytes each)
+      const storageCheck = await checkStorageAvailable(req.user.id, 500);
+      if (!storageCheck.canAdd) {
+        return res.status(413).json({
+          message: 'Storage limit exceeded. Please free up space by removing files, notes, or bookmarks before creating new bookmarks.',
+          storageUsed: storageCheck.totalUsed,
+          storageLimit: storageCheck.maxStorage,
+          available: storageCheck.available
+        });
+      }
+
       const { title, url, description, category_id, icon_url } = req.body;
       
       // Normalize URL - add https:// if no protocol

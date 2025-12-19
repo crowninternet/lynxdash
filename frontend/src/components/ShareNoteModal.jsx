@@ -1,13 +1,36 @@
-import React, { useState } from 'react';
-import { sharedNotesAPI } from '../services/api';
+import React, { useState, useEffect } from 'react';
+import { sharedNotesAPI, noteAttachmentsAPI } from '../services/api';
 
 function ShareNoteModal({ note, onClose, onSuccess }) {
   const [email, setEmail] = useState('');
   const [expiresAfterVisits, setExpiresAfterVisits] = useState('');
   const [expiresAfterTime, setExpiresAfterTime] = useState('');
   const [timeUnit, setTimeUnit] = useState('hours'); // seconds, minutes, hours, days
+  const [includeAttachment, setIncludeAttachment] = useState(false);
+  const [hasAttachment, setHasAttachment] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [checkingAttachment, setCheckingAttachment] = useState(true);
   const [error, setError] = useState('');
+
+  // Check if note has an attachment
+  useEffect(() => {
+    const checkAttachment = async () => {
+      try {
+        await noteAttachmentsAPI.getMetadata(note.id);
+        setHasAttachment(true);
+      } catch (error) {
+        // 404 means no attachment, which is fine
+        if (error.response?.status !== 404) {
+          console.error('Error checking attachment:', error);
+        }
+        setHasAttachment(false);
+      } finally {
+        setCheckingAttachment(false);
+      }
+    };
+    
+    checkAttachment();
+  }, [note.id]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -59,7 +82,8 @@ function ShareNoteModal({ note, onClose, onSuccess }) {
       await sharedNotesAPI.share(note.id, {
         recipient_email: email,
         expires_after_visits: expiresAfterVisitsInt || undefined,
-        expires_after_time: expiresAfterTimeSeconds || undefined
+        expires_after_time: expiresAfterTimeSeconds || undefined,
+        include_attachment: includeAttachment && hasAttachment
       });
 
       if (onSuccess) {
@@ -171,6 +195,25 @@ function ShareNoteModal({ note, onClose, onSuccess }) {
                 </div>
               </div>
             </div>
+
+            {hasAttachment && (
+              <div className="mb-4">
+                <label className="flex items-center space-x-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeAttachment}
+                    onChange={(e) => setIncludeAttachment(e.target.checked)}
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">
+                    Include file attachment (recipient can download the file)
+                  </span>
+                </label>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-6">
+                  The recipient will be able to download the file when they visit the secure link
+                </p>
+              </div>
+            )}
 
             <div className="flex justify-end space-x-3 mt-6">
               <button

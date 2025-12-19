@@ -2,6 +2,7 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import Note from '../models/Note.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { checkStorageAvailable } from '../utils/storage.js';
 
 const router = express.Router();
 
@@ -74,6 +75,21 @@ router.post('/', [
     }
 
     try {
+      // Estimate note size (encrypted content will be larger than plain text)
+      // Estimate: plain text size * 1.5 for encryption overhead
+      const estimatedSize = Buffer.byteLength(req.body.content || '', 'utf8') * 1.5;
+      
+      // Check storage availability
+      const storageCheck = await checkStorageAvailable(req.user.id, estimatedSize);
+      if (!storageCheck.canAdd) {
+        return res.status(413).json({
+          message: 'Storage limit exceeded. Please free up space by removing files, notes, or bookmarks before creating new notes.',
+          storageUsed: storageCheck.totalUsed,
+          storageLimit: storageCheck.maxStorage,
+          available: storageCheck.available
+        });
+      }
+
       const { title, content, description, category_id, icon_url } = req.body;
       
       // Normalize category_id

@@ -64,11 +64,77 @@ const upload = multer({
   fileFilter: fileFilter
 });
 
+import { calculateStorageUsage, checkStorageAvailable } from '../utils/storage.js';
+
+// Error handling middleware for multer errors
+const handleMulterError = (err, req, res, next) => {
+  if (err) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        message: 'Image size rejected: File exceeds 20MB limit. Maximum allowed size is 20MB.',
+        reason: 'file_size_exceeded',
+        maxSize: '20MB'
+      });
+    }
+    if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+      return res.status(400).json({
+        message: 'Image upload rejected: Unexpected file field. Please use the "background_image" field name.',
+        reason: 'invalid_field_name'
+      });
+    }
+    // Handle fileFilter errors (file type rejection)
+    if (err.message && err.message.includes('Only image files')) {
+      return res.status(400).json({
+        message: 'Image type rejected: Only image files are allowed (JPEG, PNG, GIF, WebP, etc.)',
+        reason: 'file_type_rejected'
+      });
+    }
+    // Handle other multer errors
+    return res.status(400).json({
+      message: err.message || 'Image upload failed',
+      reason: 'upload_error'
+    });
+  }
+  next();
+};
+
 // Upload background image
-router.post('/upload-background-image', upload.single('background_image'), async (req, res) => {
+router.post('/upload-background-image', upload.single('background_image'), handleMulterError, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: 'No image file provided' });
+    }
+
+    // Check storage limit before upload
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      await fsPromises.unlink(req.file.path).catch(() => {});
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
+    // Calculate storage after upload (subtract old image if exists, add new)
+    const storageInfo = await calculateStorageUsage(req.user.id);
+    let storageAfterUpload = storageInfo.totalUsed;
+    if (user.background_image) {
+      const oldImagePath = join(uploadsDir, path.basename(user.background_image));
+      if (fs.existsSync(oldImagePath)) {
+        try {
+          const oldStats = await fsPromises.stat(oldImagePath);
+          storageAfterUpload -= oldStats.size;
+        } catch (err) {
+          // Ignore error
+        }
+      }
+    }
+    storageAfterUpload += req.file.size;
+    
+    if (storageAfterUpload > storageInfo.maxStorage) {
+      await fsPromises.unlink(req.file.path).catch(() => {});
+      return res.status(413).json({ 
+        message: 'Storage limit exceeded. Please free up space by removing files, notes, or bookmarks before uploading.',
+        storageUsed: storageInfo.totalUsed,
+        storageLimit: storageInfo.maxStorage
+      });
     }
 
     // Read file buffer for scanning
@@ -92,9 +158,20 @@ router.post('/upload-background-image', upload.single('background_image'), async
         filename: req.file.originalname,
         issues: scanResult.issues,
       });
+      
+      // Create detailed error message
+      let errorMessage = 'Image upload rejected: ';
+      if (scanResult.issues.length > 0) {
+        errorMessage += scanResult.issues.join('; ');
+      } else {
+        errorMessage += 'Security validation failed';
+      }
+      
       return res.status(400).json({
-        message: 'Image failed security scan',
+        message: errorMessage,
         issues: scanResult.issues,
+        filename: req.file.originalname,
+        reason: 'security_scan_failed'
       });
     }
 
@@ -105,12 +182,6 @@ router.post('/upload-background-image', upload.single('background_image'), async
       });
     }
 
-    const user = await User.findById(req.user.id);
-    if (!user) {
-      // Delete uploaded file if user not found
-      await fsPromises.unlink(req.file.path).catch(() => {});
-      return res.status(404).json({ message: 'User not found' });
-    }
 
     // Delete old background image if it exists
     if (user.background_image) {
@@ -828,6 +899,17 @@ router.post('/mfa/regenerate-backup-codes', [
     }
   }
 ]);
+
+// Get storage usage for current user
+router.get('/storage-usage', async (req, res) => {
+  try {
+    const storageInfo = await calculateStorageUsage(req.user.id);
+    res.json(storageInfo);
+  } catch (error) {
+    console.error('Error calculating storage usage:', error);
+    res.status(500).json({ message: 'Error calculating storage usage' });
+  }
+});
 
 export default router;
 

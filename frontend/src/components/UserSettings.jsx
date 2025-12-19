@@ -48,6 +48,16 @@ function UserSettings({ user, onClose, onUpdate }) {
   const [mfaRegeneratePassword, setMfaRegeneratePassword] = useState('');
   const [loadingMFAStatus, setLoadingMFAStatus] = useState(false);
   const [backupCodesStatus, setBackupCodesStatus] = useState(null);
+  const [storageUsage, setStorageUsage] = useState(null);
+  const [loadingStorageUsage, setLoadingStorageUsage] = useState(false);
+
+  const formatBytes = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+  };
 
   const loadProfile = async () => {
     try {
@@ -76,6 +86,7 @@ function UserSettings({ user, onClose, onUpdate }) {
     loadProfile();
     loadCipherKeyStatus();
     loadMFAStatus();
+    loadStorageUsage();
   }, []);
 
   const loadCipherKeyStatus = async () => {
@@ -88,6 +99,18 @@ function UserSettings({ user, onClose, onUpdate }) {
       setHasCipherKey(false);
     } finally {
       setLoadingCipherKeyStatus(false);
+    }
+  };
+
+  const loadStorageUsage = async () => {
+    try {
+      setLoadingStorageUsage(true);
+      const response = await userAPI.getStorageUsage();
+      setStorageUsage(response.data);
+    } catch (error) {
+      console.error('Error loading storage usage:', error);
+    } finally {
+      setLoadingStorageUsage(false);
     }
   };
 
@@ -443,6 +466,8 @@ function UserSettings({ user, onClose, onUpdate }) {
         try {
           const uploadResponse = await userAPI.uploadBackgroundImage(selectedFile);
           setSuccess('Background image uploaded successfully');
+          // Refresh storage usage
+          await loadStorageUsage();
           
           // Update formData with the new image path
           setFormData({
@@ -466,7 +491,29 @@ function UserSettings({ user, onClose, onUpdate }) {
           }
         } catch (uploadErr) {
           console.error('Image upload error:', uploadErr);
-          const errorMessage = uploadErr.response?.data?.message || uploadErr.message || 'An error occurred while uploading image';
+          let errorMessage = 'Image upload failed. ';
+          
+          if (uploadErr.response?.status === 413) {
+            // Storage limit exceeded
+            errorMessage = 'Storage limit exceeded. Please free up space by removing files, notes, or bookmarks before uploading.';
+            // Refresh storage usage to show current status
+            await loadStorageUsage();
+          } else if (uploadErr.response?.status === 400) {
+            // Security scan, validation failure, or multer error
+            const errorData = uploadErr.response?.data;
+            if (errorData?.issues && Array.isArray(errorData.issues) && errorData.issues.length > 0) {
+              // Security scan failure with specific issues
+              errorMessage = `Image rejected: ${errorData.issues.join('; ')}`;
+            } else if (errorData?.message) {
+              // Use the detailed error message from backend
+              errorMessage = errorData.message;
+            } else {
+              errorMessage = 'Image validation failed. Please check the file type and size, then try again.';
+            }
+          } else {
+            errorMessage = uploadErr.response?.data?.message || uploadErr.message || 'An error occurred while uploading image';
+          }
+          
           setError(errorMessage);
           setSaving(false);
           return;
@@ -769,6 +816,21 @@ function UserSettings({ user, onClose, onUpdate }) {
           >
             Account
           </button>
+          <button
+            onClick={() => {
+              setActiveTab('usage');
+              setError('');
+              setSuccess('');
+              loadStorageUsage();
+            }}
+            className={`flex-1 px-6 py-3 text-sm font-medium transition-colors ${
+              activeTab === 'usage'
+                ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+            }`}
+          >
+            Usage
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
@@ -958,8 +1020,19 @@ function UserSettings({ user, onClose, onUpdate }) {
                                   return ''; // Empty string = relative URLs (same domain)
                                 }
                               }
-                              // For local development, use VITE_API_URL if set, otherwise fallback to local IP
-                              return import.meta.env.VITE_API_URL || 'http://192.168.1.22:3001';
+                              // For local development, use VITE_API_URL if set, otherwise use localhost
+                              if (import.meta.env.VITE_API_URL) {
+                                return import.meta.env.VITE_API_URL;
+                              }
+                              // Check if on localhost for local development
+                              if (typeof window !== 'undefined') {
+                                const hostname = window.location.hostname;
+                                if (hostname === 'localhost' || hostname === '127.0.0.1') {
+                                  return 'http://localhost:3001';
+                                }
+                              }
+                              // Default: use relative URLs for production domains
+                              return '';
                             };
                             const API_BASE_URL = getApiBaseUrl();
                             const path = img.startsWith('/') ? img : `/${img}`;
@@ -1492,6 +1565,122 @@ function UserSettings({ user, onClose, onUpdate }) {
                 </button>
               </div>
             </form>
+          )}
+
+          {activeTab === 'usage' && (
+            <div className="space-y-6">
+              <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-700/50">
+                <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4">
+                  Storage Usage
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                  Each member is allocated 500MB of storage for notes, bookmarks, background images, and encrypted files combined.
+                </p>
+                
+                {loadingStorageUsage ? (
+                  <div className="text-center py-8">
+                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-gray-300 dark:border-gray-600 border-t-blue-600 dark:border-t-blue-500"></div>
+                    <p className="mt-4 text-gray-600 dark:text-gray-400">Loading storage usage...</p>
+                  </div>
+                ) : storageUsage ? (
+                  <div className="space-y-4">
+                    {/* Storage Usage Bar */}
+                    <div>
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                          {formatBytes(storageUsage.totalUsed)} / {formatBytes(storageUsage.maxStorage)}
+                        </span>
+                        <span className={`text-sm font-medium ${
+                          storageUsage.percentageUsed >= 90 
+                            ? 'text-red-600 dark:text-red-400' 
+                            : storageUsage.percentageUsed >= 75 
+                            ? 'text-yellow-600 dark:text-yellow-400' 
+                            : 'text-gray-600 dark:text-gray-400'
+                        }`}>
+                          {storageUsage.percentageUsed.toFixed(1)}% used
+                        </span>
+                      </div>
+                      {/* Horizontal Pill Chart */}
+                      <div className="w-full h-8 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            storageUsage.percentageUsed >= 90
+                              ? 'bg-red-500'
+                              : storageUsage.percentageUsed >= 75
+                              ? 'bg-yellow-500'
+                              : 'bg-blue-500'
+                          }`}
+                          style={{ width: `${Math.min(100, storageUsage.percentageUsed)}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between mt-1">
+                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                          {formatBytes(storageUsage.remaining)} remaining
+                        </span>
+                        {storageUsage.atLimit && (
+                          <span className="text-xs font-medium text-red-600 dark:text-red-400">
+                            Storage limit reached
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Storage Breakdown */}
+                    <div className="mt-6">
+                      <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+                        Storage Breakdown
+                      </h4>
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-gray-600 dark:text-gray-400">Notes</span>
+                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            {formatBytes(storageUsage.breakdown.notes)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-gray-600 dark:text-gray-400">File Attachments</span>
+                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            {formatBytes(storageUsage.breakdown.attachments)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-gray-600 dark:text-gray-400">Background Image</span>
+                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            {formatBytes(storageUsage.breakdown.backgroundImage)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-gray-600 dark:text-gray-400">Bookmarks</span>
+                          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            {formatBytes(storageUsage.breakdown.bookmarks)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Encryption Note */}
+                    <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                      <p className="text-xs text-blue-800 dark:text-blue-200">
+                        <strong>Note:</strong> Uploaded files are stored in the database as raw binaries, then encrypted, so the actual file size will increase due to the encryption methods, and therefore use more disk space than the file itself.
+                      </p>
+                    </div>
+
+                    {/* Warning Message */}
+                    {storageUsage.atLimit && (
+                      <div className="mt-4 p-3 bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700 rounded-lg">
+                        <p className="text-sm text-red-800 dark:text-red-200">
+                          <strong>Storage limit reached.</strong> You cannot upload additional files, add bookmarks, or create notes until you free up space by removing existing files, notes, or bookmarks.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-gray-600 dark:text-gray-400">
+                    Unable to load storage usage
+                  </div>
+                )}
+              </div>
+            </div>
           )}
 
           {activeTab === 'account' && (

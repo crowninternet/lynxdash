@@ -78,6 +78,8 @@ function TermsOfUse() {
                 <li>Shared note links can be set to expire after a certain number of visits or time period</li>
                 <li>You can revoke shared note access at any time by deleting the share link</li>
                 <li>Shared notes are accessible to anyone with the share link - use caution when sharing sensitive information</li>
+                <li>You can optionally include file attachments when sharing notes - if included, recipients can download files through the secure link</li>
+                <li>File attachments in shared notes are decrypted when accessed by recipients - ensure you trust recipients before including attachments</li>
                 <li>Lynx is not responsible for content shared outside the platform</li>
               </ul>
             </section>
@@ -88,9 +90,13 @@ function TermsOfUse() {
               </h2>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Note content is encrypted at rest using AES-256-GCM encryption</li>
+                <li>File attachments are encrypted at rest using AES-256-GCM encryption with the same master cipher key as notes</li>
+                <li>File attachments are stored as encrypted binary data (BLOBs) in the database - no separate file system storage is used</li>
+                <li>File names and file types are also encrypted to protect metadata</li>
                 <li>You are responsible for maintaining the security of your master cipher key</li>
-                <li>If you lose your cipher key, encrypted note content cannot be recovered</li>
-                <li>You can change your cipher key at any time, which will automatically re-encrypt all your notes</li>
+                <li>If you lose your cipher key, encrypted note content and file attachments cannot be recovered</li>
+                <li>You can change your cipher key at any time, which will automatically re-encrypt all your notes and file attachments</li>
+                <li>File attachments are limited to 100MB per file and support Documents (PDF, Word, Excel, PowerPoint, CSV), Images (JPEG, PNG, GIF, WebP), Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), and Archives (ZIP, RAR, 7Z, TAR, GZIP)</li>
                 <li>Passwords are hashed and cannot be recovered if forgotten - use password reset functionality</li>
               </ul>
             </section>

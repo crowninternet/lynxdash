@@ -283,17 +283,7 @@ function App() {
       />
       <Route
         path="/"
-        element={
-          user ? (
-            user.is_admin === 1 || user.is_admin === true ? (
-              <Navigate to="/admin" replace />
-            ) : (
-              <Navigate to="/bookmarks" replace />
-            )
-          ) : (
-            <LandingPage />
-          )
-        }
+        element={<LandingPage />}
       />
       <Route
         path="/bookmarks"

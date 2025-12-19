@@ -166,7 +166,7 @@ function NoteCard({ note, index, onView, onEdit, onDelete, onShare, onFavorite, 
             </button>
             {hasAttachment && (
               <div
-                className="p-1.5 text-gray-600 dark:text-gray-300"
+                className="p-1.5 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                 title="Has attachment"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>

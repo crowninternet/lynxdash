@@ -4,6 +4,7 @@ import NoteAttachment from '../models/NoteAttachment.js';
 import Note from '../models/Note.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { scanFile } from '../utils/fileSecurity.js';
+import { checkStorageAvailable } from '../utils/storage.js';
 
 const router = express.Router();
 
@@ -17,17 +18,40 @@ const storage = multer.memoryStorage();
 
 // File validation
 const allowedMimeTypes = [
+  // Documents
   'application/pdf', // PDF
-  'image/jpeg', 'image/png', 'image/gif', 'image/webp', // Images
   'application/msword', // Word .doc
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // Word .docx
   'application/vnd.ms-excel', // Excel .xls
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // Excel .xlsx
+  'application/vnd.ms-powerpoint', // PowerPoint .ppt
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation', // PowerPoint .pptx
   'text/csv', // CSV
   'application/csv', // CSV (alternative MIME type)
   'text/comma-separated-values', // CSV (alternative MIME type)
   'text/x-csv', // CSV (alternative MIME type)
-  'application/vnd.ms-excel' // Some systems report CSV as Excel MIME type
+  // Images
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp', // Images
+  // Video
+  'video/mp4', // MP4
+  'video/x-msvideo', // AVI
+  'video/quicktime', // MOV
+  'video/x-matroska', // MKV
+  'video/webm', // WebM
+  // Audio
+  'audio/mpeg', // MP3
+  'audio/wav', // WAV
+  'audio/x-wav', // WAV (alternative)
+  'audio/ogg', // OGG
+  'audio/webm', // WebM audio
+  'audio/aac', // AAC
+  'audio/flac', // FLAC
+  // Archives
+  'application/zip', // ZIP
+  'application/x-rar-compressed', // RAR
+  'application/x-7z-compressed', // 7Z
+  'application/x-tar', // TAR
+  'application/gzip', // GZIP
 ];
 
 const fileFilter = (req, file, cb) => {
@@ -59,7 +83,8 @@ const fileFilter = (req, file, cb) => {
       mimetype: file.mimetype,
       allowedTypes: allowedMimeTypes
     });
-    cb(new Error(`File type not allowed. Allowed types: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel, CSV. Received: ${file.mimetype || 'unknown'}`), false);
+    const fileType = file.mimetype || 'unknown';
+    cb(new Error(`File type rejected: "${fileType}" is not allowed. Supported types: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel, PowerPoint, CSV, Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), Archives (ZIP, RAR, 7Z, TAR, GZIP)`), false);
   }
 };
 
@@ -98,8 +123,40 @@ router.get('/:noteId/attachments', (req, res) => {
   }
 });
 
+// Error handling middleware for multer errors
+const handleMulterError = (err, req, res, next) => {
+  if (err) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        message: 'File size rejected: File exceeds 100MB limit. Maximum allowed size is 100MB.',
+        reason: 'file_size_exceeded',
+        maxSize: '100MB'
+      });
+    }
+    if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+      return res.status(400).json({
+        message: 'File upload rejected: Unexpected file field. Please use the "file" field name.',
+        reason: 'invalid_field_name'
+      });
+    }
+    // Handle fileFilter errors (file type rejection)
+    if (err.message && err.message.includes('File type rejected')) {
+      return res.status(400).json({
+        message: err.message,
+        reason: 'file_type_rejected'
+      });
+    }
+    // Handle other multer errors
+    return res.status(400).json({
+      message: err.message || 'File upload failed',
+      reason: 'upload_error'
+    });
+  }
+  next();
+};
+
 // Upload file attachment for a note
-router.post('/:noteId/attachments', upload.single('file'), async (req, res) => {
+router.post('/:noteId/attachments', upload.single('file'), handleMulterError, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: 'No file provided' });
@@ -112,6 +169,18 @@ router.post('/:noteId/attachments', upload.single('file'), async (req, res) => {
     const note = Note.findById(noteId, userId);
     if (!note) {
       return res.status(404).json({ message: 'Note not found' });
+    }
+
+    // Check storage limit before upload
+    const storageCheck = await checkStorageAvailable(userId, req.file.size);
+    if (!storageCheck.canAdd) {
+      return res.status(413).json({
+        message: 'Storage limit exceeded. Please free up space by removing files, notes, or bookmarks before uploading.',
+        storageUsed: storageCheck.totalUsed,
+        storageLimit: storageCheck.maxStorage,
+        fileSize: req.file.size,
+        available: storageCheck.available
+      });
     }
 
     // Convert file buffer to Buffer if needed
@@ -134,9 +203,20 @@ router.post('/:noteId/attachments', upload.single('file'), async (req, res) => {
         issues: scanResult.issues,
         warnings: scanResult.warnings,
       });
+      
+      // Create detailed error message
+      let errorMessage = 'File upload rejected: ';
+      if (scanResult.issues.length > 0) {
+        errorMessage += scanResult.issues.join('; ');
+      } else {
+        errorMessage += 'Security validation failed';
+      }
+      
       return res.status(400).json({
-        message: 'File failed security scan',
+        message: errorMessage,
         issues: scanResult.issues,
+        filename: req.file.originalname,
+        reason: 'security_scan_failed'
       });
     }
 

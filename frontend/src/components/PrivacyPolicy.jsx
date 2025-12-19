@@ -48,6 +48,7 @@ function PrivacyPolicy() {
                 <li><strong>Account Information:</strong> Username, email address, first name, last name (optional), and password (hashed)</li>
                 <li><strong>User Preferences:</strong> Dark mode preference, background image, background opacity, zip code for weather</li>
                 <li><strong>Content Data:</strong> Bookmarks, notes, categories, and associated metadata</li>
+                <li><strong>File Attachments:</strong> Files attached to notes (documents, images, videos, audio files, archives) are stored as encrypted binary data</li>
                 <li><strong>Usage Data:</strong> Last login timestamps, account creation dates</li>
               </ul>
             </section>
@@ -149,6 +150,72 @@ function PrivacyPolicy() {
                 <li><strong>Database Storage:</strong> Only encrypted ciphertext, IVs, and authentication tags are stored in our database. No key material is ever stored.</li>
               </ul>
               
+              <h3 id="file-attachments" className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                2.3 File Attachment Encryption and Storage
+              </h3>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                How File Attachments Are Encrypted
+              </h4>
+              <p className="mb-4">
+                File attachments to notes (including documents, images, videos, audio files, and archives) are protected with the same level of encryption as your note content:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Same Cipher Key:</strong> File attachments use your master cipher key (the same key used for note encryption) to encrypt the binary file data</li>
+                <li><strong>Binary Encryption:</strong> Files are encrypted as raw binary data using AES-256-GCM encryption, ensuring the entire file content is protected</li>
+                <li><strong>Metadata Encryption:</strong> File names and MIME types are also encrypted using your cipher key, so even file identifiers remain private</li>
+                <li><strong>Zero-Knowledge Storage:</strong> We cannot see file names, file types, or file contents - everything is encrypted before storage</li>
+              </ul>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                How Files Are Stored at Rest
+              </h4>
+              <p className="mb-4">
+                Encrypted file attachments are stored directly in our database:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Database Storage:</strong> Files are stored as encrypted BLOBs (Binary Large Objects) in the database - no separate file system storage is used</li>
+                <li><strong>Encrypted Format:</strong> The encrypted file data is stored as a hexadecimal string containing the initialization vector (IV), salt, authentication tag, and encrypted binary data</li>
+                <li><strong>One File Per Note:</strong> Each note can have one file attachment (uploading a new file replaces any existing attachment)</li>
+                <li><strong>Size Limits:</strong> File attachments are limited to 100MB per file to ensure system performance</li>
+                <li><strong>Supported Formats:</strong> Documents (PDF, Word .doc/.docx, Excel .xls/.xlsx, PowerPoint .ppt/.pptx, CSV), Images (JPEG, PNG, GIF, WebP), Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), Archives (ZIP, RAR, 7Z, TAR, GZIP)</li>
+              </ul>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                File Decryption and Access
+              </h4>
+              <p className="mb-4">
+                When you download a file attachment:
+              </p>
+              <ol className="list-decimal pl-6 mb-4 space-y-2">
+                <li><strong>Retrieval:</strong> The encrypted file data is retrieved from the database</li>
+                <li><strong>Decryption:</strong> Your cipher key is used to decrypt the file data using AES-256-GCM</li>
+                <li><strong>Client-Side Processing:</strong> Decryption happens entirely in your web browser - your cipher key never leaves your device</li>
+                <li><strong>Download:</strong> The decrypted file is provided to your browser for download</li>
+                <li><strong>No Temporary Storage:</strong> Decrypted files are never stored on our servers - they exist only in your browser's memory during the download process</li>
+              </ol>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                File Attachments in Shared Notes
+              </h4>
+              <p className="mb-4">
+                When you share a note via email, you have the option to include file attachments:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Optional Inclusion:</strong> You can choose whether to include file attachments when sharing a note - this is an explicit opt-in choice</li>
+                <li><strong>Secure Access:</strong> If included, recipients can download the file through the secure shared note link</li>
+                <li><strong>Same Encryption:</strong> Shared file attachments remain encrypted with your cipher key until the recipient accesses them</li>
+                <li><strong>Decryption on Access:</strong> Files are decrypted server-side when the recipient downloads them (using your cipher key stored in our encrypted database)</li>
+                <li><strong>Access Control:</strong> File downloads from shared notes respect the same expiration rules as the note itself (visit limits or time limits)</li>
+                <li><strong>No Email Attachment:</strong> Files are never sent as email attachments - recipients access them through the secure link</li>
+              </ul>
+              
+              <div className="bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 p-4 my-4">
+                <p className="text-sm text-blue-800 dark:text-blue-200">
+                  <strong>Important:</strong> When you include a file attachment in a shared note, the recipient will be able to download the file through the secure link. The file is decrypted using your cipher key when accessed. The recipient never sees or knows what your cipher is. The secure link is tied to your account and therefore uses your cipher to decode the file without the recipient ever having access to your cipher.
+                </p>
+              </div>
+              
               <p className="mb-4">
                 <strong>Password Security:</strong> User passwords are hashed using bcrypt with secure rounds before storage. Passwords are never stored in plain text and cannot be recovered by administrators.
               </p>
@@ -204,6 +271,9 @@ function PrivacyPolicy() {
                 <li>Shared notes can have expiration limits (by visits or time)</li>
                 <li>You can delete shared note links at any time</li>
                 <li>Shared notes are decrypted only when accessed via the share link</li>
+                <li>You can optionally include file attachments in shared notes - if included, recipients can download the file through the secure link</li>
+                <li>File attachments in shared notes are decrypted server-side when downloaded by the recipient (using your stored cipher key)</li>
+                <li>File downloads from shared notes respect the same expiration rules as the note view</li>
               </ul>
               <p className="mb-4">
                 <strong>Third-Party Services:</strong> We use SendGrid for email delivery. Email addresses and note titles are transmitted to SendGrid only for the purpose of sending shared note notifications. SendGrid's privacy policy applies to their handling of this data.
@@ -245,6 +315,8 @@ function PrivacyPolicy() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>All data transmission uses HTTPS encryption</li>
                 <li>Note content is encrypted at rest with AES-256-GCM</li>
+                <li>File attachments are encrypted at rest with AES-256-GCM using the same cipher key as notes</li>
+                <li>File attachments are stored as encrypted BLOBs in the database (no file system storage)</li>
                 <li>Passwords are hashed with bcrypt</li>
                 <li>JWT tokens are signed and validated on every request</li>
                 <li>SQL injection protection through parameterized queries</li>

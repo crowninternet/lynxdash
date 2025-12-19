@@ -17,7 +17,12 @@ All file uploads in the application are subject to comprehensive security scanni
 1. **Note Attachments** (`/api/notes/:noteId/attachments`)
    - Maximum file size: 100MB
    - Files are encrypted and stored in the database
-   - Supported types: PDF, Images (JPEG, PNG, GIF, WebP), Word documents, Excel spreadsheets, CSV files
+   - Supported types: 
+     - **Documents**: PDF, Word (DOC, DOCX), Excel (XLS, XLSX), PowerPoint (PPT, PPTX), CSV
+     - **Images**: JPEG, PNG, GIF, WebP
+     - **Video**: MP4, AVI, MOV, MKV, WebM
+     - **Audio**: MP3, WAV, OGG, AAC, FLAC
+     - **Archives**: ZIP, RAR, 7Z, TAR, GZIP
 
 2. **Background Images** (`/api/user/upload-background-image`)
    - Maximum file size: 20MB
@@ -36,13 +41,37 @@ All file uploads in the application are subject to comprehensive security scanni
 - If the signature doesn't match the declared MIME type, the upload is rejected
 
 **Supported Signatures**:
+
+**Images**:
 - **JPEG**: `FF D8 FF`
 - **PNG**: `89 50 4E 47 0D 0A 1A 0A`
 - **GIF**: `47 49 46 38 37 61` (GIF87a) or `47 49 46 38 39 61` (GIF89a)
 - **WebP**: `52 49 46 46` (RIFF) + `57 45 42 50` (WEBP at offset 8)
+
+**Documents**:
 - **PDF**: `25 50 44 46` (%PDF)
 - **MS Office (DOC/XLS/PPT)**: `D0 CF 11 E0 A1 B1 1A E1`
-- **Office Open XML (DOCX/XLSX)**: `50 4B 03 04` (ZIP format)
+- **Office Open XML (DOCX/XLSX/PPTX)**: `50 4B 03 04` (ZIP format)
+
+**Video**:
+- **MP4**: `00 00 00 18/20/1C 66 74 79 70` (ftyp box)
+- **AVI**: `52 49 46 46` (RIFF) + `41 56 49 20` (AVI at offset 8)
+- **MOV**: `00 00 00 14/18/20 66 74 79 70` (ftyp box)
+- **MKV/WebM**: `1A 45 DF A3` (EBML header)
+
+**Audio**:
+- **MP3**: `FF FB/F3/F2` (MPEG sync) or `49 44 33` (ID3 tag)
+- **WAV**: `52 49 46 46` (RIFF) + `57 41 56 45` (WAVE at offset 8)
+- **OGG**: `4F 67 67 53` (OggS)
+- **FLAC**: `66 4C 61 43` (fLaC)
+- **AAC**: `FF F1/F9` (ADTS header)
+
+**Archives**:
+- **ZIP**: `50 4B 03/05/07 04/06/08`
+- **RAR**: `52 61 72 21 1A 07` (v4) or `52 61 72 21 1A 07 00` (v5)
+- **7Z**: `37 7A BC AF 27 1C`
+- **TAR**: `75 73 74 61 72` (USTAR at offset 257)
+- **GZIP**: `1F 8B`
 
 **Implementation**: `backend/src/utils/fileSecurity.js` → `matchesFileSignature()`
 
@@ -95,6 +124,40 @@ All file uploads in the application are subject to comprehensive security scanni
 
 **Implementation**: `backend/src/utils/fileSecurity.js` → `validateImage()`
 
+### 4a. Video File Validation
+
+**Purpose**: Validates video container formats and prevents invalid video files.
+
+**Protections**:
+- **Container Header Validation**: Verifies MP4/MOV ftyp boxes, AVI RIFF headers, MKV/WebM EBML headers
+- **Format Integrity**: Ensures video files have valid container structure
+- **Size Checks**: Validates minimum file size requirements
+
+**Implementation**: `backend/src/utils/fileSecurity.js` → `validateVideo()`
+
+### 4b. Audio File Validation
+
+**Purpose**: Validates audio format headers and ensures file integrity.
+
+**Protections**:
+- **Format Header Validation**: Verifies WAV RIFF/WAVE headers, MP3 sync words, OGG headers, FLAC headers, AAC ADTS headers
+- **Format Integrity**: Ensures audio files have valid format structure
+- **Size Checks**: Validates minimum file size requirements
+
+**Implementation**: `backend/src/utils/fileSecurity.js` → `validateAudio()`
+
+### 4c. Archive File Validation
+
+**Purpose**: Validates archive formats and detects potential zip bombs.
+
+**Protections**:
+- **Archive Header Validation**: Verifies ZIP, RAR, 7Z, TAR, GZIP headers
+- **Format Integrity**: Ensures archive files have valid structure
+- **Zip Bomb Detection**: Warns about large archive files that may contain zip bombs
+- **Note**: Archives are validated but not extracted (prevents zip bomb attacks)
+
+**Implementation**: `backend/src/utils/fileSecurity.js` → `validateArchive()`
+
 ### 5. Office Document Macro Detection
 
 **Purpose**: Warns about potentially dangerous macros in Office documents.
@@ -102,6 +165,7 @@ All file uploads in the application are subject to comprehensive security scanni
 **Detection**:
 - Scans for VBA, Macro, and AutoOpen keywords
 - Generates warnings (not blocking) for documents containing macros
+- Applies to Word, Excel, and PowerPoint documents
 - Users should disable macros when opening Office documents
 
 **Implementation**: `backend/src/utils/fileSecurity.js` → `scanFile()`

@@ -47,6 +47,20 @@ router.post('/', [
 
     try {
       const { name, color, icon } = req.body;
+      
+      // Prevent creating a category named "Favorites" or "Files" (case-insensitive)
+      const normalizedName = name.trim().toLowerCase();
+      if (normalizedName === 'favorites') {
+        return res.status(400).json({ 
+          message: 'Cannot create a category named "Favorites". The Favorites category is automatically created when you favorite items.' 
+        });
+      }
+      if (normalizedName === 'files') {
+        return res.status(400).json({ 
+          message: 'Cannot create a category named "Files". The Files category is automatically created when you attach files to notes.' 
+        });
+      }
+      
       const category = NoteCategory.create(
         req.user.id,
         name,
@@ -77,6 +91,21 @@ router.put('/:id', [
       const category = NoteCategory.findById(parseInt(req.params.id), req.user.id);
       if (!category) {
         return res.status(404).json({ message: 'Note category not found' });
+      }
+
+      // Prevent renaming a category to "Favorites" or "Files" (case-insensitive)
+      if (req.body.name) {
+        const normalizedName = req.body.name.trim().toLowerCase();
+        if (normalizedName === 'favorites') {
+          return res.status(400).json({ 
+            message: 'Cannot rename a category to "Favorites". The Favorites category is automatically created when you favorite items.' 
+          });
+        }
+        if (normalizedName === 'files') {
+          return res.status(400).json({ 
+            message: 'Cannot rename a category to "Files". The Files category is automatically created when you attach files to notes.' 
+          });
+        }
       }
 
       const updates = {};

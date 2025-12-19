@@ -95,16 +95,48 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
 
     // Validate file type
     const allowedTypes = [
+      // Documents
       'application/pdf',
-      'image/jpeg', 'image/png', 'image/gif', 'image/webp',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'text/csv',
+      'application/csv',
+      'text/comma-separated-values',
+      'text/x-csv',
+      // Images
+      'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+      // Video
+      'video/mp4',
+      'video/x-msvideo',
+      'video/quicktime',
+      'video/x-matroska',
+      'video/webm',
+      // Audio
+      'audio/mpeg',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/ogg',
+      'audio/webm',
+      'audio/aac',
+      'audio/flac',
+      // Archives
+      'application/zip',
+      'application/x-rar-compressed',
+      'application/x-7z-compressed',
+      'application/x-tar',
+      'application/gzip'
     ];
 
-    if (!allowedTypes.includes(file.type)) {
-      setError('File type not allowed. Allowed types: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel');
+    // Also check file extension for CSV (browsers sometimes send different MIME types)
+    const fileExtension = file.name.toLowerCase().split('.').pop();
+    const isCsvByExtension = fileExtension === 'csv';
+
+    if (!allowedTypes.includes(file.type) && !isCsvByExtension) {
+      setError(`File type rejected: "${file.type}" is not allowed. Supported types: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel, PowerPoint, CSV, Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), Archives (ZIP, RAR, 7Z, TAR, GZIP)`);
       setSelectedFile(null);
       e.target.value = ''; // Clear file input
       return;
@@ -184,7 +216,30 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
           setSelectedFile(null);
         } catch (fileErr) {
           console.error('File upload error:', fileErr);
-          setError(fileErr.response?.data?.message || 'Note saved but file upload failed. You can try uploading again.');
+          let errorMessage = 'File upload failed. ';
+          
+          if (fileErr.response?.status === 413) {
+            // Storage limit exceeded
+            errorMessage = fileErr.response?.data?.message || 'Storage limit exceeded. Please free up space before uploading.';
+          } else if (fileErr.response?.status === 400) {
+            // Security scan, validation failure, or multer error
+            const errorData = fileErr.response?.data;
+            if (errorData?.issues && Array.isArray(errorData.issues) && errorData.issues.length > 0) {
+              // Security scan failure with specific issues
+              errorMessage = `File rejected: ${errorData.issues.join('; ')}`;
+            } else if (errorData?.message) {
+              // Use the detailed error message from backend
+              errorMessage = errorData.message;
+            } else {
+              errorMessage = 'File validation failed. Please check the file type and size, then try again.';
+            }
+          } else if (fileErr.response?.status === 404) {
+            errorMessage = 'Note not found. Please refresh and try again.';
+          } else {
+            errorMessage = fileErr.response?.data?.message || 'File upload failed. Please check the file and try again.';
+          }
+          
+          setError(errorMessage);
           // Don't prevent form submission - note is already saved
         } finally {
           setUploadingFile(false);
@@ -409,7 +464,7 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
               File Attachment (Optional)
             </label>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-              Max file size: 100MB. Supported: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel
+              Max file size: 100MB. Supported: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel, PowerPoint, CSV, Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), Archives (ZIP, RAR, 7Z, TAR, GZIP)
             </p>
             {existingAttachment && !selectedFile && (
               <div className="mb-2 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
@@ -474,7 +529,7 @@ function NoteForm({ note, categories, onClose, onSave, onCategoryCreated }) {
               type="file"
               id="file-upload"
               onChange={handleFileChange}
-              accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx,application/pdf,image/*,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.mp4,.avi,.mov,.mkv,.webm,.mp3,.wav,.ogg,.aac,.flac,.zip,.rar,.7z,.tar,.gz,application/pdf,image/*,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/csv,application/csv,video/*,audio/*,application/zip,application/x-rar-compressed,application/x-7z-compressed,application/x-tar,application/gzip"
               disabled={loading || uploadingFile}
               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-900/20 dark:file:text-blue-400 dark:hover:file:bg-blue-900/30 disabled:opacity-50 disabled:cursor-not-allowed"
             />

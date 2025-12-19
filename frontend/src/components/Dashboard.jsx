@@ -467,6 +467,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           onCategoryUpdated={loadData}
           onCategoryDeleted={loadData}
           onCategoryReordered={loadData}
+          hasFavorites={bookmarks.some(b => b.is_favorite === 1 || b.is_favorite === true)}
         />
       </div>
 
@@ -485,6 +486,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           onCategoryUpdated={loadData}
           onCategoryDeleted={loadData}
           onCategoryReordered={loadData}
+          hasFavorites={bookmarks.some(b => b.is_favorite === 1 || b.is_favorite === true)}
         />
       </div>
 
@@ -515,8 +517,17 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </svg>
               </button>
-              <img src={lynxLogo} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto dark:hidden flex-shrink-0" />
-              <img src={lynxLogoWhite} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto hidden dark:block flex-shrink-0" />
+              <button
+                onClick={() => {
+                  window.location.href = '/';
+                }}
+                className="flex-shrink-0 hover:opacity-80 transition-opacity"
+                title="Go to home page"
+                aria-label="Go to home page"
+              >
+                <img src={lynxLogo} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto dark:hidden" />
+                <img src={lynxLogoWhite} alt="Lynx" className="h-[40px] sm:h-[50px] w-auto hidden dark:block" />
+              </button>
               <div className="hidden sm:block min-w-0">
                 <WeatherWidget zipCode={currentUser?.zip_code} />
               </div>

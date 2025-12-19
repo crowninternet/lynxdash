@@ -187,6 +187,18 @@ try {
   }
 }
 
+// Run shared note include attachment migration if column doesn't exist
+try {
+  const sharedNoteIncludeAttachmentMigrationPath = join(__dirname, '../../migrations/add_shared_note_include_attachment.sql');
+  const sharedNoteIncludeAttachmentMigrationSQL = readFileSync(sharedNoteIncludeAttachmentMigrationPath, 'utf8');
+  db.exec(sharedNoteIncludeAttachmentMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Shared note include attachment migration warning:', error.message);
+  }
+}
+
 // Run shared notes migration if table doesn't exist
 try {
   const sharedNotesMigrationPath = join(__dirname, '../../migrations/add_shared_notes.sql');
