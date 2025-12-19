@@ -8,6 +8,13 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Multi-Factor Authentication (MFA)**: TOTP-based authenticator app support with QR code setup and backup codes
   - Available for both regular users and admin accounts
   - Admin Security tab in Admin Dashboard for MFA management
+- **File Upload Security**: Comprehensive security scanning for all file uploads
+  - Magic bytes validation (file signature verification)
+  - Malicious pattern detection (script injection, shell commands, SQL injection)
+  - Image validation with decompression bomb protection
+  - Optional ClamAV virus scanning integration
+  - Rate limiting (10 uploads per 15 minutes per IP)
+  - See [SECURITY.md](SECURITY.md) for detailed documentation
 - **Admin Dashboard**: Super user account system with comprehensive user management
 - **Secure Email Links**: All email links (password reset, shared notes) automatically use HTTPS protocol
 - **User Suspension System**: Suspend/unsuspend users with request workflow and email notifications
@@ -427,6 +434,18 @@ dashy/
   - For local development, set to your backend IP/port
   - For production with Cloudflare tunnel, leave empty to use relative URLs
   - The app automatically detects hostname and uses relative URLs for production domains
+
+## Security
+
+This application implements comprehensive security measures for file uploads and user data protection. For detailed information about security features, see [SECURITY.md](SECURITY.md).
+
+### Key Security Features
+
+- **File Upload Scanning**: All uploaded files are scanned for malware, malicious patterns, and file type validation
+- **Rate Limiting**: Upload endpoints are rate-limited to prevent abuse
+- **Encryption**: Note content is encrypted at rest using AES-256-GCM
+- **MFA Support**: Multi-factor authentication available for all users
+- **Security Headers**: HTTP security headers configured for protection against common attacks
 
 ## License
 
