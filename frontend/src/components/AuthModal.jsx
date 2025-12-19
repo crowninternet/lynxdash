@@ -27,6 +27,12 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
   const [mfaRequired, setMfaRequired] = useState(null);
   const [mfaCode, setMfaCode] = useState(['', '', '', '', '', '']);
   const mfaCodeRefs = useRef([]);
+  const [suspendedUser, setSuspendedUser] = useState(null); // { userId, username }
+  const [suspendedPassword, setSuspendedPassword] = useState('');
+  const [suspendedAction, setSuspendedAction] = useState(null); // 'delete' or 'request_unsuspend'
+  const [suspendedLoading, setSuspendedLoading] = useState(false);
+  const [suspendedError, setSuspendedError] = useState('');
+  const [suspendedSuccess, setSuspendedSuccess] = useState('');
 
   useEffect(() => {
     setIsRegister(mode === 'signup');
@@ -51,6 +57,11 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
       });
       setMfaRequired(null);
       setMfaCode(['', '', '', '', '', '']);
+      setSuspendedUser(null);
+      setSuspendedPassword('');
+      setSuspendedAction(null);
+      setSuspendedError('');
+      setSuspendedSuccess('');
     }
   }, [isOpen, mode]);
 
@@ -221,8 +232,10 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
         );
         
         if (response.data.code === 'ACCOUNT_SUSPENDED') {
-          navigate('/login', { state: { suspended: true, userId: response.data.user_id, username: formData.username } });
-          onClose();
+          setSuspendedUser({
+            userId: response.data.user_id,
+            username: formData.username
+          });
           return;
         }
         
@@ -253,8 +266,10 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
       }
 
       if (err.response?.status === 403 && err.response?.data?.code === 'ACCOUNT_SUSPENDED') {
-        navigate('/login', { state: { suspended: true, userId: err.response.data.user_id, username: formData.username } });
-        onClose();
+        setSuspendedUser({
+          userId: err.response.data.user_id,
+          username: formData.username
+        });
         return;
       }
 
@@ -285,7 +300,177 @@ function AuthModal({ isOpen, onClose, mode = 'login', onLogin }) {
     }
   };
 
+  const handleSuspendedSubmit = async (e) => {
+    e.preventDefault();
+    if (!suspendedAction) {
+      setSuspendedError('Please select an action');
+      return;
+    }
+
+    setSuspendedError('');
+    setSuspendedSuccess('');
+    setSuspendedLoading(true);
+
+    try {
+      await authAPI.suspendedUserAction(suspendedUser.userId, suspendedAction, suspendedPassword);
+      
+      if (suspendedAction === 'delete') {
+        setSuspendedSuccess('Your account has been deleted. Closing modal...');
+        setTimeout(() => {
+          onClose();
+          navigate('/');
+        }, 2000);
+      } else {
+        setSuspendedSuccess('Your unsuspend request has been submitted. An admin will review it and you will be notified via email when your account is unsuspended.');
+        setSuspendedPassword('');
+        setSuspendedAction(null);
+      }
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || 'An error occurred';
+      setSuspendedError(errorMessage);
+    } finally {
+      setSuspendedLoading(false);
+    }
+  };
+
   if (!isOpen) return null;
+
+  // Suspended User View
+  if (suspendedUser) {
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50" onClick={onClose}>
+        <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-md p-8 mx-5 sm:mx-0 relative" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+          
+          <div className="flex justify-center mb-6">
+            <img src={lynxLogoWhite} alt="Lynx" className="h-16 w-auto" />
+          </div>
+          
+          <div className="text-center mb-6">
+            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-yellow-900/30 mb-4">
+              <svg className="h-6 w-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <h2 className="text-2xl font-bold text-white">Account Suspended</h2>
+            <p className="mt-2 text-sm text-gray-400">
+              Your account ({suspendedUser.username}) has been suspended. Please choose an option below.
+            </p>
+          </div>
+
+          {suspendedError && (
+            <div className="mb-4 p-3 bg-red-900/30 border border-red-600 text-red-300 rounded" role="alert">
+              {suspendedError}
+            </div>
+          )}
+
+          {suspendedSuccess && (
+            <div className="mb-4 p-3 bg-green-900/30 border border-green-600 text-green-300 rounded" role="alert">
+              {suspendedSuccess}
+            </div>
+          )}
+
+          {!suspendedSuccess && (
+            <form onSubmit={handleSuspendedSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="suspendedPassword" className="block text-sm font-medium text-gray-300 mb-1">
+                  Verify Password
+                </label>
+                <input
+                  type="password"
+                  id="suspendedPassword"
+                  value={suspendedPassword}
+                  onChange={(e) => setSuspendedPassword(e.target.value)}
+                  required
+                  className="w-full px-4 py-2 border border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-700 text-white"
+                  placeholder="Enter your password"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Choose an action:
+                </label>
+                
+                <div className="space-y-2">
+                  <label className="flex items-start p-4 border border-gray-600 rounded-lg cursor-pointer hover:bg-gray-700/50 transition-colors">
+                    <input
+                      type="radio"
+                      name="suspendedAction"
+                      value="request_unsuspend"
+                      checked={suspendedAction === 'request_unsuspend'}
+                      onChange={(e) => setSuspendedAction(e.target.value)}
+                      className="mt-1 mr-3 h-4 w-4 text-blue-600 focus:ring-blue-500"
+                    />
+                    <div className="flex-1">
+                      <div className="font-medium text-white">Request Account Unsuspension</div>
+                      <div className="text-sm text-gray-400">
+                        Request an admin to review and unsuspend your account. You will be notified via email when your account is unsuspended.
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start p-4 border border-red-600 rounded-lg cursor-pointer hover:bg-red-900/20 transition-colors">
+                    <input
+                      type="radio"
+                      name="suspendedAction"
+                      value="delete"
+                      checked={suspendedAction === 'delete'}
+                      onChange={(e) => setSuspendedAction(e.target.value)}
+                      className="mt-1 mr-3 h-4 w-4 text-red-600 focus:ring-red-500"
+                    />
+                    <div className="flex-1">
+                      <div className="font-medium text-red-300">Delete My Account</div>
+                      <div className="text-sm text-red-400">
+                        Permanently delete your account and all associated data. This action cannot be undone.
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex justify-center gap-4 pt-4">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={suspendedLoading || !suspendedAction || !suspendedPassword}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {suspendedLoading ? 'Processing...' : 'Submit'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {suspendedSuccess && (
+            <div className="flex justify-center pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-sm font-medium text-gray-300 hover:text-white transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   // MFA Verification View
   if (mfaRequired) {
