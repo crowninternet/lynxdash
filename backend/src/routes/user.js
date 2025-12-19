@@ -3,6 +3,7 @@ import { body, validationResult } from 'express-validator';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import { promises as fsPromises } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import db from '../config/database.js';
@@ -15,6 +16,7 @@ import SharedNote from '../models/SharedNote.js';
 import { decryptNote, decrypt } from '../utils/encryption.js';
 import { authenticateToken } from '../middleware/auth.js';
 import emailService from '../services/email.js';
+import { scanFile } from '../utils/fileSecurity.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -69,10 +71,44 @@ router.post('/upload-background-image', upload.single('background_image'), async
       return res.status(400).json({ message: 'No image file provided' });
     }
 
+    // Read file buffer for scanning
+    const fileBuffer = await fsPromises.readFile(req.file.path);
+
+    // Security scan
+    const scanResult = await scanFile(
+      fileBuffer,
+      req.file.originalname,
+      req.file.mimetype,
+      {
+        enableVirusScan: process.env.ENABLE_VIRUS_SCAN === 'true',
+        strictMode: true,
+      }
+    );
+
+    if (!scanResult.safe) {
+      // Delete uploaded file if scan fails
+      await fsPromises.unlink(req.file.path).catch(() => {});
+      console.error('[ImageUpload] Security scan failed:', {
+        filename: req.file.originalname,
+        issues: scanResult.issues,
+      });
+      return res.status(400).json({
+        message: 'Image failed security scan',
+        issues: scanResult.issues,
+      });
+    }
+
+    if (scanResult.warnings.length > 0) {
+      console.warn('[ImageUpload] Security warnings:', {
+        filename: req.file.originalname,
+        warnings: scanResult.warnings,
+      });
+    }
+
     const user = await User.findById(req.user.id);
     if (!user) {
       // Delete uploaded file if user not found
-      fs.unlinkSync(req.file.path);
+      await fsPromises.unlink(req.file.path).catch(() => {});
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -81,7 +117,7 @@ router.post('/upload-background-image', upload.single('background_image'), async
       const oldImagePath = join(uploadsDir, path.basename(user.background_image));
       if (fs.existsSync(oldImagePath)) {
         try {
-          fs.unlinkSync(oldImagePath);
+          await fsPromises.unlink(oldImagePath);
         } catch (err) {
           console.error('Error deleting old image:', err);
         }
@@ -110,7 +146,7 @@ router.post('/upload-background-image', upload.single('background_image'), async
     console.error('Error uploading background image:', error);
     // Delete uploaded file on error
     if (req.file && fs.existsSync(req.file.path)) {
-      fs.unlinkSync(req.file.path);
+      await fsPromises.unlink(req.file.path).catch(() => {});
     }
     res.status(500).json({ message: 'Error uploading background image' });
   }
