@@ -48,6 +48,8 @@ function EmailVerification({ userId, email, onVerified }) {
     try {
       const response = await authAPI.verifyEmail(userId, code);
       onVerified(response.data.user, response.data.accessToken, response.data.refreshToken);
+      // Redirect to bookmarks dashboard after successful email verification
+      window.location.href = '/bookmarks';
     } catch (err) {
       console.error('Verification error:', err);
       const errorMessage = err.response?.data?.message || 'Invalid verification code. Please try again.';

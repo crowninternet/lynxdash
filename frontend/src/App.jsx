@@ -222,7 +222,7 @@ function App() {
             user.is_admin === 1 || user.is_admin === true ? (
               <Navigate to="/admin" replace />
             ) : (
-              <Navigate to="/" replace />
+              <Navigate to="/bookmarks" replace />
             )
           ) : (
             <Login onLogin={handleLogin} />
