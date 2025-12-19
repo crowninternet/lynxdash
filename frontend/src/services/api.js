@@ -413,6 +413,9 @@ export const adminAPI = {
     return api.post('/api/admin/configure-sendgrid', payload);
   },
   testSendGrid: (email) => api.post('/api/admin/test-sendgrid', { email }),
+  // Admin email configuration
+  getAdminEmail: () => api.get('/api/admin/admin-email'),
+  setAdminEmail: (email) => api.post('/api/admin/admin-email', { email }),
 };
 
 export const notesAPI = {

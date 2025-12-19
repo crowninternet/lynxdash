@@ -259,7 +259,7 @@ function AdminDashboard({ user, onLogout, onUserUpdate }) {
               }}
             />
           )}
-          {activeTab === 'sendgrid' && <SendGridSettings />}
+          {activeTab === 'sendgrid' && <SendGridSettings currentAdminEmail={currentUser?.email} />}
           {activeTab === 'security' && <AdminSecurity />}
         </main>
         <Footer />

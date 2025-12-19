@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { adminAPI } from '../services/api';
 import LoadingOverlay from './LoadingOverlay';
 
-function SendGridSettings() {
+function SendGridSettings({ currentAdminEmail }) {
   const [sendGridApiKey, setSendGridApiKey] = useState('');
   const [sendGridSenderEmail, setSendGridSenderEmail] = useState('');
   const [sendGridApiKeyMasked, setSendGridApiKeyMasked] = useState('');
@@ -12,6 +12,13 @@ function SendGridSettings() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  
+  // Admin email state
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminEmailLoading, setAdminEmailLoading] = useState(false);
+  const [adminEmailSaving, setAdminEmailSaving] = useState(false);
+  const [adminEmailError, setAdminEmailError] = useState('');
+  const [adminEmailSuccess, setAdminEmailSuccess] = useState('');
 
   const loadSendGridConfig = async () => {
     setLoading(true);
@@ -37,7 +44,55 @@ function SendGridSettings() {
 
   useEffect(() => {
     loadSendGridConfig();
+    loadAdminEmail();
   }, []);
+  
+  const loadAdminEmail = async () => {
+    setAdminEmailLoading(true);
+    setAdminEmailError('');
+    try {
+      const response = await adminAPI.getAdminEmail();
+      if (response.data && response.data.adminEmail) {
+        setAdminEmail(response.data.adminEmail);
+      } else if (currentAdminEmail) {
+        // If no admin email is configured, pre-populate with current admin user's email
+        setAdminEmail(currentAdminEmail);
+      }
+    } catch (error) {
+      console.error('Error loading admin email:', error);
+      setAdminEmailError('Failed to load admin email configuration');
+      // On error, still try to pre-populate with current admin email
+      if (currentAdminEmail) {
+        setAdminEmail(currentAdminEmail);
+      }
+    } finally {
+      setAdminEmailLoading(false);
+    }
+  };
+  
+  const handleAdminEmailSubmit = async (e) => {
+    e.preventDefault();
+    setAdminEmailError('');
+    setAdminEmailSuccess('');
+    setAdminEmailSaving(true);
+
+    try {
+      const response = await adminAPI.setAdminEmail(adminEmail.trim());
+      setAdminEmailSuccess('Admin email configured successfully! You will receive notifications at this address.');
+      await loadAdminEmail();
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || 'An error occurred';
+      const errorDetails = err.response?.data?.errors;
+      if (errorDetails && Array.isArray(errorDetails)) {
+        const detailsText = errorDetails.map(e => typeof e === 'string' ? e : e.msg || e.message || JSON.stringify(e)).join(', ');
+        setAdminEmailError(detailsText || errorMessage);
+      } else {
+        setAdminEmailError(errorMessage);
+      }
+    } finally {
+      setAdminEmailSaving(false);
+    }
+  };
 
   const handleSendGridSubmit = async (e) => {
     e.preventDefault();
@@ -252,6 +307,78 @@ function SendGridSettings() {
             )}
           </button>
         </div>
+      </div>
+
+      {/* Admin Email Configuration Section */}
+      <div className="pt-6 mt-6 border-t border-gray-200 dark:border-gray-700">
+        <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4">Admin Notification Email</h3>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+          Configure the email address where admin notifications will be sent. This includes notifications for new user registrations and unsuspend requests.
+        </p>
+
+        {adminEmailError && (
+          <div className="mb-4 p-3 bg-red-100 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 rounded" role="alert">
+            {adminEmailError}
+          </div>
+        )}
+
+        {adminEmailSuccess && (
+          <div className="mb-4 p-3 bg-green-100 dark:bg-green-900/30 border border-green-400 dark:border-green-600 text-green-700 dark:text-green-300 rounded" role="alert">
+            {adminEmailSuccess}
+          </div>
+        )}
+
+        {adminEmailLoading ? (
+          <div className="text-center py-4">
+            <div className="inline-block animate-spin rounded-full h-6 w-6 border-2 border-gray-300 border-t-blue-600"></div>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">Loading admin email configuration...</p>
+          </div>
+        ) : (
+          <form onSubmit={handleAdminEmailSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="adminEmail" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Admin Notification Email Address <span className="text-red-500">*</span>
+              </label>
+              {adminEmail && (
+                <div className="mb-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded text-xs text-green-700 dark:text-green-300">
+                  Current admin email: {adminEmail}
+                </div>
+              )}
+              {!adminEmail && (
+                <div className="mb-2 p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded text-xs text-yellow-700 dark:text-yellow-300">
+                  No admin email configured. Admin notifications will not be sent until this is configured.
+                </div>
+              )}
+              <input
+                type="email"
+                id="adminEmail"
+                name="adminEmail"
+                value={adminEmail}
+                onChange={(e) => {
+                  setAdminEmail(e.target.value);
+                  setAdminEmailError('');
+                  setAdminEmailSuccess('');
+                }}
+                placeholder="admin@yourdomain.com"
+                required
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+              />
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                This email will receive notifications for new user registrations and unsuspend requests.
+              </p>
+            </div>
+
+            <div className="flex space-x-2 pt-4">
+              <button
+                type="submit"
+                disabled={adminEmailSaving || !adminEmail.trim()}
+                className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {adminEmailSaving ? 'Saving...' : 'Save Admin Email'}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
