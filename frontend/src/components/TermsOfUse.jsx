@@ -116,7 +116,7 @@ function TermsOfUse() {
 
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                7. Service Availability
+                7. Service Availability and Maintenance
               </h2>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Lynx is provided "as is" without warranties of any kind</li>
@@ -124,6 +124,23 @@ function TermsOfUse() {
                 <li>Scheduled maintenance may temporarily interrupt service</li>
                 <li>We reserve the right to modify or discontinue the service at any time</li>
               </ul>
+              
+              <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                7.1 System Maintenance and Log Management
+              </h3>
+              <p className="mb-4">
+                To ensure optimal system performance and reliability, Lynx performs automated maintenance tasks:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Automated Log Rotation:</strong> System log files are automatically rotated every 15 days to prevent excessive disk usage</li>
+                <li><strong>Log Compression:</strong> Rotated logs are compressed to minimize storage requirements</li>
+                <li><strong>Automatic Cleanup:</strong> Log files older than 60 days are automatically deleted</li>
+                <li><strong>No Service Interruption:</strong> Log rotation occurs automatically in the background and does not interrupt service availability</li>
+                <li><strong>Maintenance Windows:</strong> Automated maintenance tasks run during low-traffic periods (2:00 AM server time) to minimize impact</li>
+              </ul>
+              <p className="mb-4">
+                These automated maintenance procedures ensure the service remains performant and secure without requiring manual intervention or causing service disruptions.
+              </p>
             </section>
 
             <section className="mb-8">
