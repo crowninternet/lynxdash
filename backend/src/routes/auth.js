@@ -418,6 +418,21 @@ router.post('/suspended-user-action', [
       } else if (action === 'request_unsuspend') {
         // Create unsuspend request
         const request = User.createUnsuspendRequest(user_id);
+        
+        // Send admin notification email (non-blocking - don't fail request if this fails)
+        try {
+          await emailService.sendAdminUnsuspendRequestNotification(
+            user.username,
+            user.email,
+            user_id,
+            request.id,
+            request.requested_at || new Date().toISOString()
+          );
+        } catch (adminEmailError) {
+          console.error('Error sending admin notification email:', adminEmailError);
+          // Continue even if email fails
+        }
+        
         res.json({ 
           message: 'Unsuspend request submitted. An admin will review your request.',
           request_id: request.id

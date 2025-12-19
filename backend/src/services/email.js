@@ -772,6 +772,106 @@ class EmailService {
   }
 
   /**
+   * Send admin notification email when a suspended user requests unsuspension
+   */
+  async sendAdminUnsuspendRequestNotification(username, email, userId, requestId, requestedAt) {
+    await this.initialize();
+
+    if (!this.initialized) {
+      console.warn('SendGrid not initialized. Cannot send admin notification.');
+      return false;
+    }
+
+    const adminEmail = await this.getAdminEmail();
+    if (!adminEmail) {
+      console.warn('Admin email not configured. Skipping admin notification.');
+      return false;
+    }
+
+    const senderEmail = await this.getSendGridSenderEmail();
+    if (!senderEmail) {
+      console.warn('SendGrid sender email not configured. Cannot send admin notification.');
+      return false;
+    }
+
+    const requestDate = new Date(requestedAt).toLocaleString();
+
+    const msg = {
+      to: adminEmail,
+      from: senderEmail,
+      subject: `Unsuspend Request: ${username}`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+            .info-box { background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin: 20px 0; }
+            .user-info { background-color: #f3f4f6; padding: 15px; border-radius: 5px; margin: 20px 0; }
+            .user-info p { margin: 8px 0; }
+            .button { display: inline-block; padding: 12px 24px; background-color: #3b82f6; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+            .footer { margin-top: 30px; font-size: 12px; color: #666; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            ${this.getEmailHeader()}
+            <h2>Unsuspend Request</h2>
+            <p>A suspended user has requested their account to be unsuspended:</p>
+            <div class="user-info">
+              <p><strong>Username:</strong> ${username}</p>
+              <p><strong>Email:</strong> ${email}</p>
+              <p><strong>User ID:</strong> ${userId}</p>
+              <p><strong>Request ID:</strong> ${requestId}</p>
+              <p><strong>Request Date:</strong> ${requestDate}</p>
+            </div>
+            <div class="info-box">
+              <p><strong>Action Required:</strong> Please review this request in the admin dashboard and approve or reject it.</p>
+            </div>
+            <p>You can view and manage this request from the admin dashboard.</p>
+            <div class="footer">
+              <p>This is an automated notification from Lynx.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `,
+      text: `
+        Unsuspend Request
+        
+        A suspended user has requested their account to be unsuspended:
+        
+        Username: ${username}
+        Email: ${email}
+        User ID: ${userId}
+        Request ID: ${requestId}
+        Request Date: ${requestDate}
+        
+        Action Required: Please review this request in the admin dashboard and approve or reject it.
+        
+        You can view and manage this request from the admin dashboard.
+        
+        This is an automated notification from Lynx.
+      `
+    };
+
+    try {
+      await sgMail.send(msg);
+      console.log(`Admin notification sent to ${adminEmail} for unsuspend request from user: ${username}`);
+      return true;
+    } catch (error) {
+      console.error('Error sending admin notification email:', error);
+      if (error.response) {
+        console.error('SendGrid error details:', error.response.body);
+      }
+      // Don't throw error - admin notification failure shouldn't break the request
+      return false;
+    }
+  }
+
+  /**
    * Send admin notification email when a new user registers
    */
   async sendAdminNewUserNotification(username, email, userId, createdAt) {
