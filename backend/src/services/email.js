@@ -886,12 +886,22 @@ class EmailService {
 
     try {
       await sgMail.send(msg);
-      console.log(`Admin notification sent to ${adminEmail} for unsuspend request from user: ${username}`);
+      console.log(`[Admin Notification] Email sent successfully to ${adminEmail} for unsuspend request from user: ${username}`);
       return true;
     } catch (error) {
-      console.error('Error sending admin notification email:', error);
+      console.error('[Admin Notification] Error sending admin notification email:', error);
+      console.error('[Admin Notification] Error message:', error.message);
       if (error.response) {
-        console.error('SendGrid error details:', error.response.body);
+        console.error('[Admin Notification] SendGrid error details:', JSON.stringify(error.response.body, null, 2));
+        if (error.response.body && error.response.body.errors) {
+          const errors = error.response.body.errors;
+          errors.forEach(err => {
+            console.error(`[Admin Notification] SendGrid error: ${err.message || err}`);
+          });
+        }
+      }
+      if (error.stack) {
+        console.error('[Admin Notification] Error stack:', error.stack);
       }
       // Don't throw error - admin notification failure shouldn't break the request
       return false;
