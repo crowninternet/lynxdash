@@ -71,7 +71,70 @@ function TermsOfUse() {
 
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                4. Note Sharing and Privacy
+                4. Chat System Usage
+              </h2>
+              <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                4.1 Chat Session Rules
+              </h3>
+              <p className="mb-4">When using the chat system, you agree to:</p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li>Use chat sessions only for lawful and appropriate communication</li>
+                <li>Respect the privacy and security of chat participants</li>
+                <li>Not attempt to intercept, decrypt, or access chat messages from sessions you are not a participant in</li>
+                <li>Not share chat session links or cipher keys with unauthorized parties</li>
+                <li>Understand that chat messages are disposed during chat sessions and cannot be recovered</li>
+                <li>Accept that terminated chat sessions permanently delete all data for all participants</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                4.2 Chat Security Responsibilities
+              </h3>
+              <p className="mb-4">
+                You are responsible for:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li>Maintaining the security of your master cipher key, which is required to decrypt chat session cipher keys</li>
+                <li>Understanding that if you lose your master cipher key, you cannot access any chat sessions (past or present)</li>
+                <li>Being aware that cipher key resets during a chat session will permanently clear all previous messages in that session</li>
+                <li>Understanding that chat messages are ephemeral and are disposed during active sessions</li>
+                <li>Recognizing that once a chat session is terminated, all data is permanently deleted and cannot be recovered</li>
+                <li>Not sharing sensitive information in chats if you require long-term retention of that information</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                4.3 Chat Content Responsibility
+              </h3>
+              <p className="mb-4">
+                You are solely responsible for all content you send in chat sessions:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li>You must not send illegal, harmful, or inappropriate content through chat</li>
+                <li>You must not use chat to harass, threaten, or harm other users</li>
+                <li>You are responsible for ensuring you have permission to communicate with chat recipients</li>
+                <li>Lynx cannot access or monitor chat message content due to end-to-end encryption</li>
+                <li>Lynx is not responsible for content exchanged in chat sessions</li>
+                <li>You understand that chat messages cannot be recovered once disposed or when a session is terminated</li>
+              </ul>
+              
+              <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                4.4 Chat Invitations and Privacy
+              </h3>
+              <p className="mb-4">
+                Regarding chat invitations:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li>You can control your visibility for chat invitations in your user preferences</li>
+                <li>Hidden users can still be invited if the initiator knows their username or email</li>
+                <li>You should only invite users who have consented to receive chat invitations</li>
+                <li>You are responsible for ensuring you have the correct username or email before sending an invitation</li>
+                <li>Chat invitations sent to hidden users will result in an email notification being sent</li>
+                <li>You can terminate a chat session at any time, which will notify all participants and permanently delete all data</li>
+              </ul>
+            </section>
+
+            <section className="mb-8">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
+                5. Note Sharing and Privacy
               </h2>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>When you share a note via email, you are responsible for ensuring the recipient is authorized to receive the content</li>
@@ -86,7 +149,7 @@ function TermsOfUse() {
 
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                5. Data Security and Encryption
+                6. Data Security and Encryption
               </h2>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Note content is encrypted at rest using AES-256-GCM encryption</li>
@@ -97,26 +160,32 @@ function TermsOfUse() {
                 <li>If you lose your cipher key, encrypted note content and file attachments cannot be recovered</li>
                 <li>You can change your cipher key at any time, which will automatically re-encrypt all your notes and file attachments</li>
                 <li>File attachments are limited to 100MB per file and support Documents (PDF, Word, Excel, PowerPoint, CSV), Images (JPEG, PNG, GIF, WebP), Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), and Archives (ZIP, RAR, 7Z, TAR, GZIP)</li>
+                <li>Chat messages are encrypted end-to-end using AES-256-GCM encryption with disposable session cipher keys</li>
+                <li>Each chat session uses a unique, randomly generated 256-bit cipher key that is used only for that specific session</li>
+                <li>Chat session cipher keys are encrypted with each participant's master cipher key before storage</li>
+                <li>Chat messages are disposed during active chat sessions and are not retained after disposal</li>
+                <li>Terminated chat sessions result in permanent deletion of all messages, session data, and cipher keys</li>
                 <li>Passwords are hashed and cannot be recovered if forgotten - use password reset functionality</li>
               </ul>
             </section>
 
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                6. Account Suspension and Termination
+                7. Account Suspension and Termination
               </h2>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Administrators reserve the right to suspend or terminate accounts that violate these Terms</li>
                 <li>Suspended users can request unsuspension through the provided process</li>
                 <li>You may delete your account at any time through the user settings</li>
-                <li>Upon account deletion, all associated data (bookmarks, notes, categories) will be permanently deleted</li>
+                <li>Upon account deletion, all associated data (bookmarks, notes, categories, chat sessions) will be permanently deleted</li>
                 <li>Shared note links created by deleted accounts will become invalid</li>
+                <li>Active chat sessions involving a deleted account will be automatically terminated, and all chat data will be permanently deleted</li>
               </ul>
             </section>
 
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                7. Service Availability and Maintenance
+                8. Service Availability and Maintenance
               </h2>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Lynx is provided "as is" without warranties of any kind</li>
@@ -126,7 +195,7 @@ function TermsOfUse() {
               </ul>
               
               <h3 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
-                7.1 System Maintenance and Log Management
+                8.1 System Maintenance and Log Management
               </h3>
               <p className="mb-4">
                 To ensure optimal system performance and reliability, Lynx performs automated maintenance tasks:
@@ -145,16 +214,26 @@ function TermsOfUse() {
 
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                8. Limitation of Liability
+                9. Limitation of Liability
               </h2>
               <p className="mb-4">
                 To the maximum extent permitted by law, Lynx and its administrators shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including but not limited to loss of data, loss of profits, or business interruption, arising from your use of the service.
               </p>
+              <p className="mb-4">
+                <strong>Chat-Specific Limitations:</strong> Lynx is not liable for:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li>Loss of chat messages due to disposal during active sessions or session termination</li>
+                <li>Inability to recover chat history after messages are disposed or sessions are terminated</li>
+                <li>Content exchanged in chat sessions, as we cannot access or monitor encrypted chat messages</li>
+                <li>Unauthorized access to chat sessions if your master cipher key is compromised</li>
+                <li>Interruptions to chat sessions due to network issues, browser problems, or service maintenance</li>
+              </ul>
             </section>
 
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                9. Changes to Terms
+                10. Changes to Terms
               </h2>
               <p className="mb-4">
                 We reserve the right to modify these Terms of Use at any time. Material changes will be communicated through the application or via email. Continued use of the service after changes constitutes acceptance of the modified terms.
@@ -163,7 +242,7 @@ function TermsOfUse() {
 
             <section className="mb-8">
               <h2 className="text-2xl font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                10. Contact Information
+                11. Contact Information
               </h2>
               <p className="mb-4">
                 For questions about these Terms of Use, please contact the administrator of this Lynx instance.

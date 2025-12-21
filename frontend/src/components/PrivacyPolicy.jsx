@@ -49,6 +49,7 @@ function PrivacyPolicy() {
                 <li><strong>User Preferences:</strong> Dark mode preference, background image, background opacity, zip code for weather</li>
                 <li><strong>Content Data:</strong> Bookmarks, notes, categories, and associated metadata</li>
                 <li><strong>File Attachments:</strong> Files attached to notes (documents, images, videos, audio files, archives) are stored as encrypted binary data</li>
+                <li><strong>Chat Data:</strong> Chat session information, encrypted chat messages, chat participant data, and chat visibility preferences</li>
                 <li><strong>Usage Data:</strong> Last login timestamps, account creation dates</li>
               </ul>
             </section>
@@ -222,6 +223,72 @@ function PrivacyPolicy() {
               <p className="mb-4">
                 <strong>Sensitive Configuration:</strong> System-level sensitive data (such as SendGrid API keys) are encrypted before storage in the database.
               </p>
+              
+              <h3 id="chat-encryption" className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                2.4 Chat Encryption and Security
+              </h3>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                Chat Session Encryption
+              </h4>
+              <p className="mb-4">
+                Chat messages are protected with end-to-end encryption using disposable cipher keys:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Disposable Cipher Keys:</strong> Each chat session uses a unique, randomly generated 256-bit cipher key that is used only for that specific chat session</li>
+                <li><strong>AES-256-GCM Encryption:</strong> All chat messages are encrypted using the same AES-256-GCM algorithm used for notes, ensuring military-grade security</li>
+                <li><strong>Session-Based Keys:</strong> Each chat session has its own independent cipher key - keys are never reused across different chat sessions</li>
+                <li><strong>Key Reset Capability:</strong> Chat participants can reset the cipher key during an active chat session, which generates a new key and clears all previous messages</li>
+                <li><strong>Key Storage:</strong> Session cipher keys are encrypted with each participant's master cipher key before storage, ensuring only authorized participants can decrypt messages</li>
+              </ul>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                Chat Message Disposal
+              </h4>
+              <p className="mb-4">
+                Chat messages are disposed during chat sessions for security and privacy:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Automatic Disposal:</strong> Messages are automatically deleted after a certain number of additional messages are received, ensuring old messages don't accumulate</li>
+                <li><strong>Permanent Deletion:</strong> Once messages are disposed, they are permanently removed from the database and cannot be recovered</li>
+                <li><strong>Session Termination:</strong> When a chat session is terminated, all messages, session data, and cipher keys are permanently deleted from the system</li>
+                <li><strong>No Message History:</strong> Chat messages are not retained after disposal or session termination - there is no recoverable chat history</li>
+                <li><strong>Ephemeral by Design:</strong> The chat system is designed to be ephemeral - messages exist only during active chat sessions</li>
+              </ul>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                Chat Privacy Controls
+              </h4>
+              <p className="mb-4">
+                Users have control over their chat visibility and participation:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>Visibility Settings:</strong> Users can choose to be visible or hidden from public chat invitations in their user preferences</li>
+                <li><strong>Hidden Users:</strong> Hidden users can still be invited to chats if the initiator knows their username or email address</li>
+                <li><strong>Email Notifications:</strong> Hidden users receive email notifications when invited to a chat session</li>
+                <li><strong>In-App Notifications:</strong> Online users receive real-time in-app notifications for chat invitations</li>
+                <li><strong>Session Access:</strong> Only chat participants can access and decrypt messages for their active chat sessions</li>
+              </ul>
+              
+              <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 mt-4">
+                What We Cannot See in Chats
+              </h4>
+              <p className="mb-4">
+                <strong>Critical Privacy Guarantee for Chats:</strong> Similar to notes, we want to be clear about chat message privacy:
+              </p>
+              <ul className="list-disc pl-6 mb-4 space-y-2">
+                <li><strong>We cannot see chat message content:</strong> All chat messages are encrypted with session-specific cipher keys that we cannot decrypt</li>
+                <li><strong>We cannot see session cipher keys:</strong> Session cipher keys are encrypted with each participant's master cipher key, which we cannot access</li>
+                <li><strong>We cannot decrypt chat messages:</strong> Without the session cipher key (which requires a participant's master cipher key), chat messages are mathematically impossible to decrypt</li>
+                <li><strong>We cannot recover terminated chats:</strong> Once a chat session is terminated, all data is permanently deleted and cannot be recovered</li>
+                <li><strong>We cannot access chat history:</strong> There is no chat history stored - messages are disposed during active sessions</li>
+              </ul>
+              
+              <div className="bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500 p-4 my-4">
+                <p className="text-sm text-blue-800 dark:text-blue-200">
+                  <strong>Important Chat Security Reminder:</strong> Chat sessions use disposable cipher keys that are unique to each session. If you reset the cipher key during a chat, all previous messages in that session will be permanently cleared. Once a chat session is terminated, all data is permanently deleted and cannot be recovered.
+                </p>
+              </div>
             </section>
 
             <section className="mb-8">
@@ -281,6 +348,9 @@ function PrivacyPolicy() {
               <p className="mb-4">
                 <strong>Weather Data:</strong> Weather information is fetched from Open-Meteo API using your zip code. Your zip code is sent to Open-Meteo for weather data retrieval.
               </p>
+              <p className="mb-4">
+                <strong>Chat Invitations:</strong> When you invite someone to a chat, their email address (if they are hidden) or username is used to send the invitation. Chat invitations are sent via email for hidden users or displayed as in-app notifications for online users. The chat session is created only when the recipient joins the chat.
+              </p>
             </section>
 
             <section className="mb-8">
@@ -290,8 +360,10 @@ function PrivacyPolicy() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li><strong>Access:</strong> You can access all your data through the application interface</li>
                 <li><strong>Modification:</strong> You can update your profile information, bookmarks, and notes at any time</li>
-                <li><strong>Deletion:</strong> You can delete your account, bookmarks, notes, and categories at any time</li>
+                <li><strong>Deletion:</strong> You can delete your account, bookmarks, notes, categories, and chat sessions at any time</li>
                 <li><strong>Encryption:</strong> You control your note encryption key and can change it at any time</li>
+                <li><strong>Chat Control:</strong> You can terminate chat sessions at any time, which permanently deletes all chat data for all participants</li>
+                <li><strong>Chat Visibility:</strong> You can control your visibility for chat invitations in your user preferences</li>
                 <li><strong>Data Export:</strong> You can view and export your data through the application interface</li>
               </ul>
             </section>
@@ -304,6 +376,8 @@ function PrivacyPolicy() {
                 <li>Account data is retained until you delete your account</li>
                 <li>Deleted accounts and associated data are permanently removed from the database</li>
                 <li>Shared note links expire based on the limits you set, or can be manually deleted</li>
+                <li>Chat messages are disposed during active chat sessions and are not retained after disposal</li>
+                <li>Terminated chat sessions are permanently deleted immediately - no chat history is retained</li>
                 <li>Log files are automatically rotated and compressed every 15 days, with rotated logs deleted immediately (zero retention)</li>
               </ul>
               
@@ -333,10 +407,13 @@ function PrivacyPolicy() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>All data transmission uses HTTPS encryption</li>
                 <li>Note content is encrypted at rest with AES-256-GCM</li>
+                <li>Chat messages are encrypted end-to-end with AES-256-GCM using disposable session cipher keys</li>
+                <li>Chat session cipher keys are encrypted with each participant's master cipher key</li>
                 <li>File attachments are encrypted at rest with AES-256-GCM using the same cipher key as notes</li>
                 <li>File attachments are stored as encrypted BLOBs in the database (no file system storage)</li>
                 <li>Passwords are hashed with bcrypt</li>
                 <li>JWT tokens are signed and validated on every request</li>
+                <li>WebSocket connections for chat are authenticated using JWT tokens</li>
                 <li>SQL injection protection through parameterized queries</li>
                 <li>Regular security updates and monitoring</li>
               </ul>
