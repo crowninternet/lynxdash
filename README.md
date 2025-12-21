@@ -33,8 +33,8 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Hover Effects**: Interactive bookmark/note cards with 2% scale transform and theme-aware background colors
 - **Secure Ephemeral Chat**: End-to-end encrypted chat system with disposable cipher keys
   - Real-time messaging via WebSocket
-  - One-line-at-a-time message reading with automatic disposal
-  - Cipher key reset capability during chat
+  - Messages disposed during chat session for security and privacy
+  - Cipher key reset capability by chat participants
   - Privacy controls for chat invitations
   - Email notifications for hidden users
   - Session termination with permanent data deletion

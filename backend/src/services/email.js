@@ -1079,9 +1079,8 @@ class EmailService {
               <p><strong>About this chat:</strong></p>
               <ul>
                 <li>Messages are encrypted end-to-end</li>
-                <li>Messages are disposed immediately after reading</li>
-                <li>Only one line of text is visible at a time</li>
-                <li>Each chat session uses a unique, disposable cipher key</li>
+                <li>Messages are disposed during chat session for security and privacy</li>
+                <li>Each chat session uses a unique, disposable cipher key that can be reset by the chat participants</li>
               </ul>
             </div>
             <p>Click the button below to join the chat:</p>
@@ -1106,9 +1105,8 @@ class EmailService {
         
         About this chat:
         - Messages are encrypted end-to-end
-        - Messages are disposed immediately after reading
-        - Only one line of text is visible at a time
-        - Each chat session uses a unique, disposable cipher key
+        - Messages are disposed during chat session for security and privacy
+        - Each chat session uses a unique, disposable cipher key that can be reset by the chat participants
         
         Click the link below to join the chat:
         

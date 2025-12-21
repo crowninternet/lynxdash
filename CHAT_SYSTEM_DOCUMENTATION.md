@@ -3,15 +3,14 @@
 ## Date: 2025-01-21
 
 ## Overview
-A complete end-to-end encrypted, ephemeral chat system that allows users to have secure, temporary conversations. Messages are automatically disposed of after being read, and each chat session uses disposable cipher keys for encryption.
+A complete end-to-end encrypted, ephemeral chat system that allows users to have secure, temporary conversations. Messages are disposed during chat sessions for security and privacy, and each chat session uses a unique, disposable cipher key that can be reset by the chat participants.
 
 ## Features
 
 ### Core Features
 - **End-to-End Encryption (E2EE)**: All messages encrypted with disposable cipher keys
-- **Disposable Cipher Keys**: Unique encryption key for each chat session, can be reset during chat
-- **Ephemeral Messages**: Messages are redacted and automatically deleted after being read
-- **One-Line-at-a-Time Reading**: Messages are displayed one line at a time, with unread lines redacted
+- **Disposable Cipher Keys**: Unique encryption key for each chat session that can be reset by the chat participants
+- **Ephemeral Messages**: Messages are disposed during chat session for security and privacy
 - **Real-Time Communication**: WebSocket-based instant messaging
 - **Chat Session Management**: Create, join, and terminate chat sessions
 - **User Privacy Controls**: Users can hide/show themselves from chat invitations
