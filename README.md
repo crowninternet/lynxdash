@@ -31,6 +31,13 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Location Name Display**: Real-time location lookup and display in profile settings when entering zip code
 - **Phoenix Timezone**: All timestamps displayed in America/Phoenix timezone (UTC-7, no DST)
 - **Hover Effects**: Interactive bookmark/note cards with 2% scale transform and theme-aware background colors
+- **Secure Ephemeral Chat**: End-to-end encrypted chat system with disposable cipher keys
+  - Real-time messaging via WebSocket
+  - One-line-at-a-time message reading with automatic disposal
+  - Cipher key reset capability during chat
+  - Privacy controls for chat invitations
+  - Email notifications for hidden users
+  - Session termination with permanent data deletion
 - **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS with swipeable category drawer
 - **Performance Optimized**: Client-side filtering, progressive loading, and optimized API calls
 
@@ -427,6 +434,12 @@ dashy/
   - For local development, set to your backend IP/port
   - For production with Cloudflare tunnel, leave empty to use relative URLs
   - The app automatically detects hostname and uses relative URLs for production domains
+
+## Documentation
+
+For detailed documentation on specific features:
+- **Chat System**: See [CHAT_SYSTEM_DOCUMENTATION.md](./CHAT_SYSTEM_DOCUMENTATION.md) for complete documentation on the secure ephemeral chat system
+- **Zip Code Default Behavior**: See [CHANGELOG_ZIP_CODE_FIX.md](./CHANGELOG_ZIP_CODE_FIX.md) for details on zip code default handling
 
 ## License
 
