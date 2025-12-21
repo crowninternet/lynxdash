@@ -8,28 +8,14 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
 - **Multi-Factor Authentication (MFA)**: TOTP-based authenticator app support with QR code setup and backup codes
   - Available for both regular users and admin accounts
   - Admin Security tab in Admin Dashboard for MFA management
-- **File Upload Security**: Comprehensive security scanning for all file uploads
-  - Magic bytes validation (file signature verification)
-  - Malicious pattern detection (script injection, shell commands, SQL injection)
-  - Image validation with decompression bomb protection
-  - Optional ClamAV virus scanning integration
-  - Rate limiting (10 uploads per 15 minutes per IP)
-  - See [SECURITY.md](SECURITY.md) for detailed documentation
 - **Admin Dashboard**: Super user account system with comprehensive user management
 - **Secure Email Links**: All email links (password reset, shared notes) automatically use HTTPS protocol
 - **User Suspension System**: Suspend/unsuspend users with request workflow and email notifications
 - **Bookmark Management**: Add, edit, delete, and organize bookmarks
 - **Notes System**: Rich text notes with encryption at rest using user-specific cipher keys
 - **WYSIWYG Editor**: Tiptap editor integration with rich text editing, HTML source editing, code blocks, and copy-to-clipboard functionality
-- **Note Attachments**: Attach files to notes with support for multiple file types
-  - **Documents**: PDF, Word (DOC, DOCX), Excel (XLS, XLSX), PowerPoint (PPT, PPTX), CSV
-  - **Images**: JPEG, PNG, GIF, WebP
-  - **Video**: MP4, AVI, MOV, MKV, WebM
-  - **Audio**: MP3, WAV, OGG, AAC, FLAC
-  - **Archives**: ZIP, RAR, 7Z, TAR, GZIP
-  - Files are encrypted and stored securely in the database
 - **Note Categories**: Separate category system for organizing notes independently from bookmarks
-- **Encryption at Rest**: All note content and attachments encrypted with user master cipher keys
+- **Encryption at Rest**: All note content encrypted with user master cipher keys
 - **Categories**: Organize bookmarks into custom categories with colors and icons
 - **Search**: Comprehensive search functionality for notes
   - Search across note titles, descriptions, and content
@@ -159,28 +145,6 @@ pm2 status
 pm2 logs dashy-backend
 ```
 
-### Log Rotation
-
-The application includes an automated log rotation system that runs every 15 days:
-
-- **Rotation Script**: `/root/dashy/scripts/rotate-logs.sh` - Rotates and compresses all log files
-- **Wrapper Script**: `/root/dashy/scripts/rotate-logs-wrapper.sh` - Tracks rotation dates and ensures 15-day intervals
-- **Cron Job**: Runs daily at 2:00 AM, but only performs rotation when 15 days have passed
-- **Rotated Logs**: All log files are compressed with gzip and given timestamp suffixes
-- **Retention**: Rotated logs are deleted immediately after rotation (zero retention period)
-- **Log Files Rotated**:
-  - `backend.log`
-  - `frontend.log`
-  - `pm2-error.log`
-  - `pm2-out.log`
-
-The rotation system stores the last rotation timestamp in `/root/dashy/.last-log-rotation` to track when the next rotation should occur. Rotation logs are written to `/root/dashy/logs/log-rotation.log`.
-
-To manually trigger log rotation:
-```bash
-/root/dashy/scripts/rotate-logs-wrapper.sh
-```
-
 6. Stop the application:
 ```bash
 pm2 stop dashy-backend
@@ -237,13 +201,6 @@ pm2 startup
 - `PUT /api/notes/:id` - Update note (content is re-encrypted)
 - `DELETE /api/notes/:id` - Delete note
 - `POST /api/notes/reorder` - Reorder notes
-
-### Note Attachments
-- `GET /api/notes/:noteId/attachments` - Get attachment metadata for a note
-- `POST /api/notes/:noteId/attachments` - Upload file attachment (multipart/form-data, max 100MB)
-- `GET /api/notes/:noteId/attachments/:attachmentId/download` - Download attachment (decrypted)
-- `DELETE /api/notes/:noteId/attachments/:attachmentId` - Delete attachment
-- Supported file types: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel, PowerPoint, CSV, Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), Archives (ZIP, RAR, 7Z, TAR, GZIP)
 
 ### Note Categories
 - `GET /api/note-categories` - Get all note categories
@@ -466,23 +423,10 @@ dashy/
 - `NODE_ENV` - Environment (development/production)
 
 ### Frontend (.env)
-- `VITE_API_URL` - Backend API URL (optional)
-  - **Production**: Leave empty or unset to use relative URLs automatically (recommended)
-  - **Local development**: Set to `http://localhost:3001` if needed for local testing
+- `VITE_API_URL` - Backend API URL (default: http://192.168.1.22:3001)
+  - For local development, set to your backend IP/port
+  - For production with Cloudflare tunnel, leave empty to use relative URLs
   - The app automatically detects hostname and uses relative URLs for production domains
-  - When accessing via domain name, relative URLs are used by default (no configuration needed)
-
-## Security
-
-This application implements comprehensive security measures for file uploads and user data protection. For detailed information about security features, see [SECURITY.md](SECURITY.md).
-
-### Key Security Features
-
-- **File Upload Scanning**: All uploaded files are scanned for malware, malicious patterns, and file type validation
-- **Rate Limiting**: Upload endpoints are rate-limited to prevent abuse
-- **Encryption**: Note content is encrypted at rest using AES-256-GCM
-- **MFA Support**: Multi-factor authentication available for all users
-- **Security Headers**: HTTP security headers configured for protection against common attacks
 
 ## License
 

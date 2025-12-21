@@ -36,9 +36,15 @@ class User {
       verificationExpiresAt = expiresAt.toISOString();
     }
     
+    // Default values for new users
+    const defaultBackgroundImage = '/uploads/images/bg_5_1766357566580_lynx_bkgrnd.jpg';
+    const defaultBackgroundOpacity = 50; // 50% opacity
+    const defaultDarkMode = 1; // Dark mode enabled by default
+    const defaultZipCode = '10036'; // Default zip code for weather
+    
     const stmt = db.prepare(`
-      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at) 
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (username, email, password_hash, is_admin, is_verified, verification_code, verification_expires_at, dark_mode, background_image, background_opacity, zip_code) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const result = stmt.run(
       username, 
@@ -47,7 +53,11 @@ class User {
       isAdmin ? 1 : 0,
       isAdmin ? 1 : (isVerified ? 1 : 0), // Admins always verified
       verificationCode,
-      verificationExpiresAt
+      verificationExpiresAt,
+      defaultDarkMode,
+      defaultBackgroundImage,
+      defaultBackgroundOpacity,
+      defaultZipCode
     );
     
     const user = this.findById(result.lastInsertRowid);
@@ -108,17 +118,17 @@ class User {
   }
 
   static findById(id) {
-    const stmt = db.prepare('SELECT id, username, email, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, created_at FROM users WHERE id = ?');
+    const stmt = db.prepare('SELECT id, username, email, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, chat_invite_visible, created_at FROM users WHERE id = ?');
     return stmt.get(id);
   }
 
   static findByUsername(username) {
-    const stmt = db.prepare('SELECT id, username, email, password_hash, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, created_at FROM users WHERE username = ?');
+    const stmt = db.prepare('SELECT id, username, email, password_hash, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, chat_invite_visible, created_at FROM users WHERE username = ?');
     return stmt.get(username);
   }
 
   static findByEmail(email) {
-    const stmt = db.prepare('SELECT id, username, email, password_hash, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, created_at FROM users WHERE email = ?');
+    const stmt = db.prepare('SELECT id, username, email, password_hash, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, verification_code, verification_expires_at, pending_email, last_login_at, notes_cipher_key, mfa_enabled, mfa_secret, mfa_backup_codes, chat_invite_visible, created_at FROM users WHERE email = ?');
     return stmt.get(email);
   }
 
@@ -137,15 +147,15 @@ class User {
   }
 
   static update(userId, updates) {
-    const allowedFields = ['username', 'email', 'first_name', 'last_name', 'dark_mode', 'background_image', 'background_opacity', 'zip_code', 'is_admin', 'is_suspended'];
+    const allowedFields = ['username', 'email', 'first_name', 'last_name', 'dark_mode', 'background_image', 'background_opacity', 'zip_code', 'is_admin', 'is_suspended', 'chat_invite_visible'];
     const fields = [];
     const values = [];
 
     Object.keys(updates).forEach(key => {
       if (allowedFields.includes(key)) {
         fields.push(`${key} = ?`);
-        // Convert boolean is_admin and is_suspended to integer
-        if (key === 'is_admin' || key === 'is_suspended') {
+        // Convert boolean is_admin, is_suspended, and chat_invite_visible to integer
+        if (key === 'is_admin' || key === 'is_suspended' || key === 'chat_invite_visible') {
           values.push(updates[key] ? 1 : 0);
         } else {
           values.push(updates[key]);
@@ -164,7 +174,7 @@ class User {
   }
 
   static getAll() {
-    const stmt = db.prepare('SELECT id, username, email, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, last_login_at, created_at FROM users ORDER BY created_at DESC');
+    const stmt = db.prepare('SELECT id, username, email, first_name, last_name, dark_mode, background_image, background_opacity, zip_code, is_admin, is_suspended, is_verified, last_login_at, chat_invite_visible, created_at FROM users ORDER BY created_at DESC');
     return stmt.all();
   }
 
@@ -535,8 +545,11 @@ class User {
       throw new Error('User not found');
     }
 
-    // Delete user's background image if it exists
-    if (user.background_image) {
+    // Default background image - never delete this file
+    const DEFAULT_BACKGROUND_IMAGE = '/uploads/images/bg_5_1766357566580_lynx_bkgrnd.jpg';
+
+    // Delete user's background image if it exists (but never delete the default background image)
+    if (user.background_image && user.background_image !== DEFAULT_BACKGROUND_IMAGE) {
       const __filename = fileURLToPath(import.meta.url);
       const __dirname = dirname(__filename);
       const uploadsDir = join(__dirname, '../../uploads/images');
@@ -545,11 +558,14 @@ class User {
       if (fs.existsSync(imagePath)) {
         try {
           fs.unlinkSync(imagePath);
+          console.log(`[User] Deleted user-uploaded background image on account deletion: ${user.background_image}`);
         } catch (err) {
           console.error('Error deleting background image:', err);
           // Continue with account deletion even if image deletion fails
         }
       }
+    } else if (user.background_image === DEFAULT_BACKGROUND_IMAGE) {
+      console.log(`[User] User account deleted with default background image, but default file is preserved: ${DEFAULT_BACKGROUND_IMAGE}`);
     }
 
     // Delete user account (cascade deletes will handle related data)

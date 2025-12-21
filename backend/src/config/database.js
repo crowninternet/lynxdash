@@ -271,6 +271,54 @@ try {
   }
 }
 
+// Run chat sessions migration if table doesn't exist
+try {
+  const chatSessionsMigrationPath = join(__dirname, '../../migrations/add_chat_sessions.sql');
+  const chatSessionsMigrationSQL = readFileSync(chatSessionsMigrationPath, 'utf8');
+  db.exec(chatSessionsMigrationSQL);
+} catch (error) {
+  // Table might already exist, ignore error
+  if (!error.message.includes('already exists')) {
+    console.warn('Chat sessions migration warning:', error.message);
+  }
+}
+
+// Run chat participants migration if table doesn't exist
+try {
+  const chatParticipantsMigrationPath = join(__dirname, '../../migrations/add_chat_participants.sql');
+  const chatParticipantsMigrationSQL = readFileSync(chatParticipantsMigrationPath, 'utf8');
+  db.exec(chatParticipantsMigrationSQL);
+} catch (error) {
+  // Table might already exist, ignore error
+  if (!error.message.includes('already exists')) {
+    console.warn('Chat participants migration warning:', error.message);
+  }
+}
+
+// Run chat messages migration if table doesn't exist
+try {
+  const chatMessagesMigrationPath = join(__dirname, '../../migrations/add_chat_messages.sql');
+  const chatMessagesMigrationSQL = readFileSync(chatMessagesMigrationPath, 'utf8');
+  db.exec(chatMessagesMigrationSQL);
+} catch (error) {
+  // Table might already exist, ignore error
+  if (!error.message.includes('already exists')) {
+    console.warn('Chat messages migration warning:', error.message);
+  }
+}
+
+// Run chat invite visibility migration if column doesn't exist
+try {
+  const chatInviteVisibilityMigrationPath = join(__dirname, '../../migrations/add_chat_invite_visibility.sql');
+  const chatInviteVisibilityMigrationSQL = readFileSync(chatInviteVisibilityMigrationPath, 'utf8');
+  db.exec(chatInviteVisibilityMigrationSQL);
+} catch (error) {
+  // Column might already exist, ignore error
+  if (!error.message.includes('duplicate column')) {
+    console.warn('Chat invite visibility migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

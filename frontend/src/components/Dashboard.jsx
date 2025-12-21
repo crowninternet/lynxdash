@@ -1,22 +1,26 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDrop } from 'react-dnd';
+import { useNavigate } from 'react-router-dom';
 import CategorySidebar from './CategorySidebar';
 import WeatherWidget from './WeatherWidget';
 import BookmarkCard from './BookmarkCard';
 import BookmarkForm from './BookmarkForm';
 import UserSettings from './UserSettings';
 import LoadingOverlay from './LoadingOverlay';
+import ChatInviteModal from './ChatInviteModal';
 import { bookmarksAPI, categoriesAPI, userAPI } from '../services/api';
 import lynxLogoWhite from '../lynx-white.svg';
 import lynxLogo from '../lynx.svg';
 
 function Dashboard({ user, onLogout, onUserUpdate }) {
+  const navigate = useNavigate();
   const [bookmarks, setBookmarks] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showChatInvite, setShowChatInvite] = useState(false);
   const [editingBookmark, setEditingBookmark] = useState(null);
   const [currentUser, setCurrentUser] = useState(user);
   const [loading, setLoading] = useState(false); // Start as false - render immediately
@@ -43,6 +47,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     }
     return null;
   });
+  const [backgroundImageError, setBackgroundImageError] = useState(false);
 
   useEffect(() => {
     // Load data on mount - but don't block rendering
@@ -64,6 +69,14 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       loadUserProfile();
     }
   }, [user]); // Run when user prop changes
+
+  // Reload user profile when settings modal closes to ensure zip_code is updated
+  useEffect(() => {
+    if (!showSettings) {
+      // Settings modal just closed - reload profile to get latest zip_code and other updates
+      loadUserProfile();
+    }
+  }, [showSettings]);
 
   // Store background image path in sessionStorage to track when image changes
   // Only use timestamp for cache busting when image was recently updated
@@ -152,12 +165,19 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       sessionStorage.removeItem('bgImagePath');
     }
     
+    console.log('[Dashboard] handleUserUpdate called with zip_code:', updatedUser.zip_code);
+    
     const updatedUserWithTimestamp = {
       ...currentUser,
       ...updatedUser,
       background_image_updated_at: imageChanged ? newTimestamp : (updatedUser.background_image_updated_at || newTimestamp)
     };
     setCurrentUser(updatedUserWithTimestamp);
+    console.log('[Dashboard] Updated currentUser, new zip_code:', updatedUserWithTimestamp.zip_code);
+    
+    // Reload full profile to ensure we have latest data including zip_code
+    loadUserProfile();
+    
     if (onUserUpdate) {
       onUserUpdate(updatedUserWithTimestamp);
     }
@@ -534,6 +554,17 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             </div>
             {/* Right side - always visible, never shrinks */}
             <div className="flex items-center gap-1 sm:gap-2 md:gap-4 flex-shrink-0">
+              {/* Chat invite button */}
+              <button
+                onClick={() => setShowChatInvite(true)}
+                className="p-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0 relative z-10"
+                title="Start Chat"
+                aria-label="Start Chat"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+              </button>
               {/* Mobile gear icon - visible on small screens only */}
               <button
                 onClick={() => setShowSettings(true)}
@@ -591,6 +622,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           className="flex-1 overflow-y-auto p-6 relative"
           style={useMemo(() => {
             const getBackgroundImageUrl = () => {
+              // Don't show background if there was an error loading it
+              if (backgroundImageError) return undefined;
+              
               if (!currentUser?.background_image) return undefined;
               
               const bgImg = currentUser.background_image;
@@ -645,8 +679,35 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
               backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
               backgroundBlendMode: 'normal'
             };
-          }, [currentUser?.background_image, currentUser?.background_image_updated_at, currentUser?.dark_mode, backgroundImageTimestamp])}
+          }, [currentUser?.background_image, currentUser?.background_image_updated_at, currentUser?.dark_mode, backgroundImageTimestamp, backgroundImageError])}
         >
+          {/* Hidden image element to detect load errors */}
+          {currentUser?.background_image && !backgroundImageError && !currentUser.background_image.startsWith('data:image/') && (
+            <img
+              src={(() => {
+                const bgImg = currentUser.background_image;
+                if (bgImg.startsWith('http://') || bgImg.startsWith('https://')) {
+                  return bgImg;
+                }
+                const path = bgImg.startsWith('/') ? bgImg : `/${bgImg}`;
+                if (currentUser?.background_image_updated_at) {
+                  const timestamp = currentUser.background_image_updated_at;
+                  const separator = path.includes('?') ? '&' : '?';
+                  return `${path}${separator}_t=${timestamp}`;
+                }
+                return path;
+              })()}
+              alt=""
+              style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}
+              onError={() => {
+                console.warn('[Dashboard] Background image failed to load:', currentUser.background_image);
+                setBackgroundImageError(true);
+              }}
+              onLoad={() => {
+                setBackgroundImageError(false);
+              }}
+            />
+          )}
           {/* Wrapper to ensure overlay matches full scrollable content height */}
           <div className="relative -m-6">
             {/* Opacity overlay - covers only the bookmarks panel, spans full scrollable height */}
@@ -758,6 +819,15 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           user={currentUser}
           onClose={() => setShowSettings(false)}
           onUpdate={handleUserUpdate}
+        />
+      )}
+      {showChatInvite && (
+        <ChatInviteModal
+          onClose={() => setShowChatInvite(false)}
+          onInviteSent={() => {
+            setShowChatInvite(false);
+            navigate('/chat');
+          }}
         />
       )}
       </div>

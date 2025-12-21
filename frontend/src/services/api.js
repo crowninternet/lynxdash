@@ -475,5 +475,20 @@ export const noteAttachmentsAPI = {
   delete: (noteId, attachmentId) => api.delete(`/api/notes/${noteId}/attachments/${attachmentId}`),
 };
 
+export const chatsAPI = {
+  invite: (identifier) => api.post('/api/chats/invite', { identifier }),
+  getSessions: () => api.get('/api/chats/sessions'),
+  getSession: (sessionId) => api.get(`/api/chats/${sessionId}`),
+  joinSession: (sessionId) => api.post(`/api/chats/${sessionId}/join`),
+  sendMessage: (sessionId, message, cipherKey) => 
+    api.post(`/api/chats/${sessionId}/messages`, { message, cipherKey }),
+  getMessages: (sessionId) => api.get(`/api/chats/${sessionId}/messages`),
+  resetCipher: (sessionId) => api.post(`/api/chats/${sessionId}/reset-cipher`),
+  acknowledgeCipher: (sessionId) => api.post(`/api/chats/${sessionId}/acknowledge-cipher`),
+  markMessageRead: (sessionId, messageId) => 
+    api.post(`/api/chats/${sessionId}/messages/${messageId}/read`),
+  closeSession: (sessionId) => api.post(`/api/chats/${sessionId}/close`),
+};
+
 export default api;
 

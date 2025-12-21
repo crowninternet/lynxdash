@@ -1028,6 +1028,113 @@ class EmailService {
   }
 
   /**
+   * Send chat invite email
+   * @param {string} toEmail - Recipient's email address
+   * @param {string} recipientUsername - Recipient's username
+   * @param {string} initiatorUsername - Initiator's username
+   * @param {string} chatUrl - URL to join the chat
+   * @param {number} sessionId - Chat session ID
+   */
+  async sendChatInviteEmail(toEmail, recipientUsername, initiatorUsername, chatUrl, sessionId) {
+    await this.initialize();
+
+    if (!this.initialized) {
+      throw new Error('SendGrid not initialized. Please configure API key.');
+    }
+
+    const senderEmail = await this.getSendGridSenderEmail();
+    if (!senderEmail) {
+      throw new Error('SendGrid sender email not configured. Please configure a verified sender email address.');
+    }
+
+    // Ensure chatUrl uses https://
+    chatUrl = this.normalizeToHttps(chatUrl);
+
+    const msg = {
+      to: toEmail,
+      from: senderEmail,
+      subject: `Chat Invitation from ${initiatorUsername}`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+            .button { display: inline-block; padding: 12px 24px; background-color: #3b82f6; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+            .button:hover { background-color: #2563eb; }
+            .info-box { background-color: #f3f4f6; border-left: 4px solid #3b82f6; padding: 15px; margin: 20px 0; }
+            .footer { margin-top: 30px; font-size: 12px; color: #666; }
+            .url-box { word-break: break-all; background-color: #f9fafb; padding: 10px; border-radius: 4px; margin: 10px 0; font-family: monospace; font-size: 12px; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            ${this.getEmailHeader()}
+            <h2>Chat Invitation</h2>
+            <p>Hello ${recipientUsername},</p>
+            <p><strong>${initiatorUsername}</strong> has invited you to a secure, end-to-end encrypted chat session.</p>
+            <div class="info-box">
+              <p><strong>About this chat:</strong></p>
+              <ul>
+                <li>Messages are encrypted end-to-end</li>
+                <li>Messages are disposed immediately after reading</li>
+                <li>Only one line of text is visible at a time</li>
+                <li>Each chat session uses a unique, disposable cipher key</li>
+              </ul>
+            </div>
+            <p>Click the button below to join the chat:</p>
+            <a href="${chatUrl}" class="button">Join Chat</a>
+            <p>Or copy and paste this link into your browser:</p>
+            <div class="url-box">${chatUrl}</div>
+            <p>If you're already logged in, you'll see a notification in your dashboard.</p>
+            <p>If you weren't expecting this invitation, you can safely ignore this email.</p>
+            <div class="footer">
+              <p>This is an automated message from Lynx.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `,
+      text: `
+        Chat Invitation
+        
+        Hello ${recipientUsername},
+        
+        ${initiatorUsername} has invited you to a secure, end-to-end encrypted chat session.
+        
+        About this chat:
+        - Messages are encrypted end-to-end
+        - Messages are disposed immediately after reading
+        - Only one line of text is visible at a time
+        - Each chat session uses a unique, disposable cipher key
+        
+        Click the link below to join the chat:
+        
+        ${chatUrl}
+        
+        If you're already logged in, you'll see a notification in your dashboard.
+        
+        If you weren't expecting this invitation, you can safely ignore this email.
+        
+        This is an automated message from Lynx.
+      `
+    };
+
+    try {
+      await sgMail.send(msg);
+      return true;
+    } catch (error) {
+      console.error('Error sending chat invite email:', error);
+      if (error.response) {
+        console.error('SendGrid error details:', error.response.body);
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Format time in seconds to human-readable format
    */
   formatTime(seconds) {

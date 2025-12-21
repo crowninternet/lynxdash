@@ -13,7 +13,8 @@ function UserSettings({ user, onClose, onUpdate }) {
     dark_mode: !!(user?.dark_mode === 1 || user?.dark_mode === true),
     background_image: user?.background_image || null,
     background_opacity: user?.background_opacity || 10,
-    zip_code: user?.zip_code || '85142'
+    zip_code: user?.zip_code || '',
+    chat_invite_visible: !!(user?.chat_invite_visible === 1 || user?.chat_invite_visible === true)
   });
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -82,7 +83,8 @@ function UserSettings({ user, onClose, onUpdate }) {
         dark_mode: darkModeValue,
         background_image: response.data.background_image || null,
         background_opacity: response.data.background_opacity || 10,
-        zip_code: response.data.zip_code || '85142'
+        zip_code: response.data.zip_code || '',
+        chat_invite_visible: !!(response.data.chat_invite_visible === 1 || response.data.chat_invite_visible === true)
       });
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -564,7 +566,7 @@ function UserSettings({ user, onClose, onUpdate }) {
         last_name: formData.last_name || null,
         email: formData.email, // This will trigger verification if changed
         background_opacity: formData.background_opacity,
-        zip_code: formData.zip_code
+        zip_code: formData.zip_code && formData.zip_code.trim() !== '' ? formData.zip_code.trim() : null
       };
       
       const response = await userAPI.updateProfile(updateData);
@@ -1808,6 +1810,140 @@ function UserSettings({ user, onClose, onUpdate }) {
                     Unable to load storage usage
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'chat' && (
+            <div className="space-y-6">
+              <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-700/50">
+                <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-2">
+                  Chat Invite Visibility
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                  Control whether other users can see you in chat invite lists. If hidden, users can still invite you if they know your username or email address.
+                </p>
+                <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
+                  <div>
+                    <label htmlFor="chat_invite_visible" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Show in Chat Invite List
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Allow others to see you when searching for users to invite</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      id="chat_invite_visible"
+                      checked={!!formData.chat_invite_visible}
+                      onChange={async (e) => {
+                        const newValue = e.target.checked;
+                        setFormData({
+                          ...formData,
+                          chat_invite_visible: newValue
+                        });
+                        setError('');
+                        setSuccess('');
+                        setSaving(true);
+
+                        try {
+                          const response = await userAPI.updateProfile({ chat_invite_visible: newValue });
+                          setSuccess('Chat invite visibility updated');
+                          if (onUpdate) {
+                            onUpdate(response.data);
+                          }
+                        } catch (err) {
+                          const errorMessage = err.response?.data?.message || 'An error occurred';
+                          setError(errorMessage);
+                          // Revert toggle on error
+                          setFormData({
+                            ...formData,
+                            chat_invite_visible: !newValue
+                          });
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                      className="sr-only peer"
+                      disabled={loading}
+                    />
+                    <div className={`w-11 h-6 rounded-full peer peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 transition-colors ${
+                      formData.chat_invite_visible 
+                        ? 'bg-blue-600 dark:bg-blue-500' 
+                        : 'bg-gray-200 dark:bg-gray-600'
+                    }`}>
+                      <div className={`absolute top-[2px] left-[2px] bg-white border border-gray-300 dark:border-gray-600 rounded-full h-5 w-5 transition-transform ${
+                        formData.chat_invite_visible ? 'translate-x-full' : 'translate-x-0'
+                      }`}></div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'chat' && (
+            <div className="space-y-6">
+              <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-700/50">
+                <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-2">
+                  Chat Invite Visibility
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                  Control whether other users can see you in chat invite lists. If hidden, users can still invite you if they know your username or email address.
+                </p>
+                <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
+                  <div>
+                    <label htmlFor="chat_invite_visible" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Show in Chat Invite List
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Allow others to see you when searching for users to invite</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      id="chat_invite_visible"
+                      checked={!!formData.chat_invite_visible}
+                      onChange={async (e) => {
+                        const newValue = e.target.checked;
+                        setFormData({
+                          ...formData,
+                          chat_invite_visible: newValue
+                        });
+                        setError('');
+                        setSuccess('');
+                        setSaving(true);
+
+                        try {
+                          const response = await userAPI.updateProfile({ chat_invite_visible: newValue });
+                          setSuccess('Chat invite visibility updated');
+                          if (onUpdate) {
+                            onUpdate(response.data);
+                          }
+                        } catch (err) {
+                          const errorMessage = err.response?.data?.message || 'An error occurred';
+                          setError(errorMessage);
+                          // Revert toggle on error
+                          setFormData({
+                            ...formData,
+                            chat_invite_visible: !newValue
+                          });
+                        } finally {
+                          setSaving(false);
+                        }
+                      }}
+                      className="sr-only peer"
+                      disabled={loading}
+                    />
+                    <div className={`w-11 h-6 rounded-full peer peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 transition-colors ${
+                      formData.chat_invite_visible 
+                        ? 'bg-blue-600 dark:bg-blue-500' 
+                        : 'bg-gray-200 dark:bg-gray-600'
+                    }`}>
+                      <div className={`absolute top-[2px] left-[2px] bg-white border border-gray-300 dark:border-gray-600 rounded-full h-5 w-5 transition-transform ${
+                        formData.chat_invite_visible ? 'translate-x-full' : 'translate-x-0'
+                      }`}></div>
+                    </div>
+                  </label>
+                </div>
               </div>
             </div>
           )}

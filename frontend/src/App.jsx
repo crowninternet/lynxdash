@@ -7,6 +7,9 @@ import AdminDashboard from './components/AdminDashboard';
 import PublicNoteView from './components/PublicNoteView';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import TermsOfUse from './components/TermsOfUse';
+import ChatWindow from './components/ChatWindow';
+import ChatSessionList from './components/ChatSessionList';
+import ChatNotificationManager from './components/ChatNotificationManager';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -211,11 +214,13 @@ function App() {
   }
 
   return (
-    <Routes>
-      <Route
-        path="/shared-note/:token"
-        element={<PublicNoteView />}
-      />
+    <>
+      {user && <ChatNotificationManager user={user} />}
+      <Routes>
+        <Route
+          path="/shared-note/:token"
+          element={<PublicNoteView />}
+        />
       <Route
         path="/privacy-policy"
         element={<PrivacyPolicy />}
@@ -247,6 +252,26 @@ function App() {
             ) : (
               <NotesDashboard user={user} onLogout={handleLogout} onUserUpdate={handleUserUpdate} />
             )
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+      <Route
+        path="/chat"
+        element={
+          user ? (
+            <ChatSessionList />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+      <Route
+        path="/chat/:sessionId"
+        element={
+          user ? (
+            <ChatWindow />
           ) : (
             <Navigate to="/" replace />
           )
@@ -285,6 +310,7 @@ function App() {
         }
       />
     </Routes>
+    </>
   );
 }
 

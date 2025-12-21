@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDrop } from 'react-dnd';
+import { useNavigate } from 'react-router-dom';
 import NoteCategorySidebar from './NoteCategorySidebar';
 import WeatherWidget from './WeatherWidget';
 import NoteCard from './NoteCard';
@@ -8,11 +9,13 @@ import NoteViewModal from './NoteViewModal';
 import ShareNoteModal from './ShareNoteModal';
 import UserSettings from './UserSettings';
 import LoadingOverlay from './LoadingOverlay';
+import ChatInviteModal from './ChatInviteModal';
 import { notesAPI, noteCategoriesAPI, userAPI, noteAttachmentsAPI } from '../services/api';
 import lynxLogoWhite from '../lynx-white.svg';
 import lynxLogo from '../lynx.svg';
 
 function NotesDashboard({ user, onLogout, onUserUpdate }) {
+  const navigate = useNavigate();
   const [notes, setNotes] = useState([]);
   const [allNotes, setAllNotes] = useState([]); // Store all notes for search
   const [categories, setCategories] = useState([]);
@@ -22,6 +25,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   const [showViewModal, setShowViewModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showChatInvite, setShowChatInvite] = useState(false);
   const [editingNote, setEditingNote] = useState(null);
   const [viewingNote, setViewingNote] = useState(null);
   const [sharingNote, setSharingNote] = useState(null);
@@ -49,6 +53,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
     }
     return null;
   });
+  const [backgroundImageError, setBackgroundImageError] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -95,6 +100,11 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
       sessionStorage.removeItem('bgImagePath');
     }
   }, [currentUser?.background_image, currentUser?.background_image_updated_at]);
+
+  // Reset error state when background image changes
+  useEffect(() => {
+    setBackgroundImageError(false);
+  }, [currentUser?.background_image]);
 
   useEffect(() => {
     const updateOverlayHeight = () => {
@@ -561,6 +571,17 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                   )}
                 </div>
               </div>
+              {/* Chat invite button */}
+              <button
+                onClick={() => setShowChatInvite(true)}
+                className="p-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
+                title="Start Chat"
+                aria-label="Start Chat"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+              </button>
               {/* Mobile gear icon - visible on small screens only */}
               <button
                 onClick={() => setShowSettings(true)}
@@ -639,6 +660,9 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
           className="flex-1 overflow-y-auto p-6 relative"
           style={useMemo(() => {
             const getBackgroundImageUrl = () => {
+              // Don't show background if there was an error loading it
+              if (backgroundImageError) return undefined;
+              
               if (!currentUser?.background_image) return undefined;
               
               const bgImg = currentUser.background_image;
@@ -687,8 +711,35 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
               backgroundColor: currentUser?.dark_mode ? 'rgb(17, 24, 39)' : 'rgb(249, 250, 251)',
               backgroundBlendMode: 'normal'
             };
-          }, [currentUser?.background_image, currentUser?.background_image_updated_at, currentUser?.dark_mode, backgroundImageTimestamp])}
+          }, [currentUser?.background_image, currentUser?.background_image_updated_at, currentUser?.dark_mode, backgroundImageTimestamp, backgroundImageError])}
         >
+          {/* Hidden image element to detect load errors */}
+          {currentUser?.background_image && !backgroundImageError && !currentUser.background_image.startsWith('data:image/') && (
+            <img
+              src={(() => {
+                const bgImg = currentUser.background_image;
+                if (bgImg.startsWith('http://') || bgImg.startsWith('https://')) {
+                  return bgImg;
+                }
+                const path = bgImg.startsWith('/') ? bgImg : `/${bgImg}`;
+                if (currentUser?.background_image_updated_at) {
+                  const timestamp = currentUser.background_image_updated_at;
+                  const separator = path.includes('?') ? '&' : '?';
+                  return `${path}${separator}_t=${timestamp}`;
+                }
+                return path;
+              })()}
+              alt=""
+              style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}
+              onError={() => {
+                console.warn('[NotesDashboard] Background image failed to load:', currentUser.background_image);
+                setBackgroundImageError(true);
+              }}
+              onLoad={() => {
+                setBackgroundImageError(false);
+              }}
+            />
+          )}
           <div className="relative -m-6">
             <div
               ref={overlayRef}
@@ -827,6 +878,15 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
           user={currentUser}
           onClose={() => setShowSettings(false)}
           onUpdate={handleUserUpdate}
+        />
+      )}
+      {showChatInvite && (
+        <ChatInviteModal
+          onClose={() => setShowChatInvite(false)}
+          onInviteSent={() => {
+            setShowChatInvite(false);
+            navigate('/chat');
+          }}
         />
       )}
       </div>

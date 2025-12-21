@@ -26,6 +26,9 @@ const router = express.Router();
 // All routes require authentication
 router.use(authenticateToken);
 
+// Default background image - never delete this file
+const DEFAULT_BACKGROUND_IMAGE = '/uploads/images/bg_5_1766357566580_lynx_bkgrnd.jpg';
+
 // Configure multer for file uploads
 const uploadsDir = join(__dirname, '../../uploads/images');
 // Ensure uploads directory exists
@@ -183,8 +186,8 @@ router.post('/upload-background-image', upload.single('background_image'), handl
     }
 
 
-    // Delete old background image if it exists
-    if (user.background_image) {
+    // Delete old background image if it exists (but never delete the default background image)
+    if (user.background_image && user.background_image !== DEFAULT_BACKGROUND_IMAGE) {
       const oldImagePath = join(uploadsDir, path.basename(user.background_image));
       if (fs.existsSync(oldImagePath)) {
         try {
@@ -210,7 +213,7 @@ router.post('/upload-background-image', upload.single('background_image'), handl
       dark_mode: updatedUser.dark_mode || 0,
       background_image: updatedUser.background_image || null,
       background_opacity: updatedUser.background_opacity || 10,
-      zip_code: updatedUser.zip_code || '85142',
+      zip_code: updatedUser.zip_code || null,
       created_at: updatedUser.created_at
     });
   } catch (error) {
@@ -239,7 +242,7 @@ router.get('/profile', async (req, res) => {
       dark_mode: user.dark_mode || 0,
       background_image: user.background_image || null,
       background_opacity: user.background_opacity || 10,
-      zip_code: user.zip_code || '85142',
+      zip_code: user.zip_code || null,
       is_admin: user.is_admin || 0,
       created_at: user.created_at
     });
@@ -337,19 +340,27 @@ router.put('/profile', [
       if (req.body.last_name !== undefined) updates.last_name = req.body.last_name || null;
       if (req.body.dark_mode !== undefined) updates.dark_mode = req.body.dark_mode ? 1 : 0;
       if (req.body.background_opacity !== undefined) updates.background_opacity = req.body.background_opacity;
-      if (req.body.zip_code !== undefined) updates.zip_code = req.body.zip_code;
+      if (req.body.zip_code !== undefined) {
+        // Convert empty string to null, otherwise use the provided value
+        updates.zip_code = req.body.zip_code === '' || req.body.zip_code === null ? null : req.body.zip_code;
+      }
       
       // Handle background_image removal (set to null)
+      // Never delete the default background image file - users can remove it from their profile but the file stays on server
       if (req.body.remove_background_image === true) {
-        if (user.background_image) {
+        if (user.background_image && user.background_image !== DEFAULT_BACKGROUND_IMAGE) {
+          // Only delete user-uploaded images, not the default
           const oldImagePath = join(uploadsDir, path.basename(user.background_image));
           if (fs.existsSync(oldImagePath)) {
             try {
               fs.unlinkSync(oldImagePath);
+              console.log(`[User] Deleted user-uploaded background image: ${user.background_image}`);
             } catch (err) {
               console.error('Error deleting old image:', err);
             }
           }
+        } else if (user.background_image === DEFAULT_BACKGROUND_IMAGE) {
+          console.log(`[User] User removed default background image from profile, but file is preserved: ${DEFAULT_BACKGROUND_IMAGE}`);
         }
         updates.background_image = null;
       }
@@ -364,7 +375,7 @@ router.put('/profile', [
         dark_mode: updatedUser.dark_mode || 0,
         background_image: updatedUser.background_image || null,
         background_opacity: updatedUser.background_opacity || 10,
-        zip_code: updatedUser.zip_code || '85142',
+        zip_code: updatedUser.zip_code || null,
         is_admin: updatedUser.is_admin || 0,
         created_at: updatedUser.created_at
       });
@@ -666,17 +677,20 @@ router.delete('/account', [
         return res.status(400).json({ message: 'Username confirmation does not match' });
       }
 
-      // Delete user's background image if it exists
-      if (user.background_image) {
+      // Delete user's background image if it exists (but never delete the default background image)
+      if (user.background_image && user.background_image !== DEFAULT_BACKGROUND_IMAGE) {
         const imagePath = join(uploadsDir, path.basename(user.background_image));
         if (fs.existsSync(imagePath)) {
           try {
             fs.unlinkSync(imagePath);
+            console.log(`[User] Deleted user-uploaded background image on account deletion: ${user.background_image}`);
           } catch (err) {
             console.error('Error deleting background image:', err);
             // Continue with account deletion even if image deletion fails
           }
         }
+      } else if (user.background_image === DEFAULT_BACKGROUND_IMAGE) {
+        console.log(`[User] User account deleted with default background image, but default file is preserved: ${DEFAULT_BACKGROUND_IMAGE}`);
       }
 
       // Delete user account (cascade deletes will handle related data)

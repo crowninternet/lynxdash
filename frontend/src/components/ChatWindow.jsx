@@ -1,0 +1,848 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { chatsAPI } from '../services/api';
+import chatWebSocket from '../services/chatWebSocket';
+
+function ChatWindow() {
+  const { sessionId } = useParams();
+  const navigate = useNavigate();
+  const [session, setSession] = useState(null);
+  const [cipherKey, setCipherKey] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [cipherResetPending, setCipherResetPending] = useState(false);
+  const [cipherResetAcknowledged, setCipherResetAcknowledged] = useState(false);
+  const [cipherResetRequestedBy, setCipherResetRequestedBy] = useState(null);
+  const [readLines, setReadLines] = useState(new Map()); // messageId -> Set of read line indices
+  const [wsConnected, setWsConnected] = useState(false);
+  const [isTerminating, setIsTerminating] = useState(false);
+  const [terminationHandled, setTerminationHandled] = useState(false);
+  const isTerminatingRef = useRef(false); // Use ref to track termination status immediately
+  const messagesEndRef = useRef(null);
+  const accessToken = localStorage.getItem('accessToken');
+
+  // Define handlers with useCallback to ensure stable references
+  const handleNewMessage = useCallback((wsMessage) => {
+    console.log('[ChatWindow] Received new message:', wsMessage);
+    // Add new message to state (message comes decrypted from WebSocket)
+    if (wsMessage.message && wsMessage.message.id) {
+      setMessages(prev => {
+        // Check if message already exists (avoid duplicates)
+        const exists = prev.some(m => m.id === wsMessage.message.id);
+        if (exists) {
+          console.log('[ChatWindow] Message already exists, skipping (maintaining sync)');
+          return prev;
+        }
+        console.log('[ChatWindow] Adding new message to state:', wsMessage.message);
+        
+        // If deletion info is included with the message, apply it immediately for perfect sync
+        let updated = [...prev, wsMessage.message];
+        if (wsMessage.deletedMessageIds && Array.isArray(wsMessage.deletedMessageIds) && wsMessage.deletedMessageIds.length > 0) {
+          console.log(`[ChatWindow] Removing ${wsMessage.deletedMessageIds.length} deleted message(s) included with new message`);
+          updated = updated.filter(m => !wsMessage.deletedMessageIds.includes(m.id));
+        }
+        
+        // Sort messages by message_order to ensure correct order and perfect sync
+        return updated.sort((a, b) => {
+          if (a.message_order && b.message_order) {
+            return a.message_order - b.message_order;
+          }
+          return new Date(a.created_at) - new Date(b.created_at);
+        });
+      });
+      
+      // If deletion info was included, also update readLines
+      if (wsMessage.deletedMessageIds && Array.isArray(wsMessage.deletedMessageIds) && wsMessage.deletedMessageIds.length > 0) {
+        setReadLines(prev => {
+          const newMap = new Map(prev);
+          wsMessage.deletedMessageIds.forEach(id => newMap.delete(id));
+          return newMap;
+        });
+      }
+      
+      // Scroll to bottom when new message arrives
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    }
+  }, [sessionId]);
+
+  const handleMessageSent = useCallback((wsMessage) => {
+    console.log('[ChatWindow] Message sent confirmation:', wsMessage);
+    // Message was sent successfully - replace temp message with real one
+    if (wsMessage.message && wsMessage.message.id) {
+      setMessages(prev => prev.map(m => 
+        m.id.toString().startsWith('temp-') 
+          ? wsMessage.message
+          : m
+      ));
+    } else if (wsMessage.messageId) {
+      // Fallback: just update the ID
+      setMessages(prev => prev.map(m => 
+        m.id.toString().startsWith('temp-') 
+          ? { ...m, id: wsMessage.messageId }
+          : m
+      ));
+    }
+  }, []);
+
+  const handleCipherReset = useCallback(async (message) => {
+    console.log('[ChatWindow] Cipher reset event received:', message);
+    setCipherResetPending(true);
+    setCipherResetAcknowledged(false);
+    setCipherResetRequestedBy(message.requestedBy);
+    
+    // Clear all existing messages - cipher reset means all previous messages are terminated and chat starts over
+    setMessages([]);
+    setReadLines(new Map());
+    console.log('[ChatWindow] Cleared all messages due to cipher reset - all previous messages terminated, chat will start over');
+    
+    // Update cipher key
+    if (message.newCipherKey) {
+      setCipherKey(message.newCipherKey);
+    }
+    
+    // If all acknowledged, clear pending state
+    if (message.allAcknowledged) {
+      setCipherResetPending(false);
+      setCipherResetAcknowledged(true);
+    }
+  }, []);
+
+  const handleCipherAcknowledged = useCallback((message) => {
+    console.log('[ChatWindow] Cipher acknowledged event received:', message);
+    const currentUserId = parseInt(JSON.parse(localStorage.getItem('user') || '{}').id || '0');
+    
+    // Always update acknowledgment state when we receive an acknowledgment event
+    // This works for both: when current user acknowledges and when other participant acknowledges
+    if (message.acknowledgedBy === currentUserId) {
+      // Current user acknowledged
+      setCipherResetAcknowledged(true);
+      console.log('[ChatWindow] Current user acknowledged cipher reset');
+    } else {
+      // Other participant acknowledged
+      console.log('[ChatWindow] Other participant acknowledged cipher reset');
+      // Show that the other participant has acknowledged
+      // The UI should reflect this state
+    }
+    
+    // If all participants have acknowledged, clear pending state
+    if (message.allAcknowledged) {
+      console.log('[ChatWindow] All participants have acknowledged cipher reset');
+      setCipherResetPending(false);
+      setCipherResetAcknowledged(true);
+    }
+  }, []);
+
+  const handleChatTerminated = useCallback((message) => {
+    // Prevent duplicate alerts
+    if (terminationHandled) {
+      console.log('[ChatWindow] Termination already handled, ignoring duplicate event');
+      return;
+    }
+    
+    console.log('[ChatWindow] Chat terminated by other participant:', message);
+    setTerminationHandled(true);
+    alert('This chat session has been terminated by the other participant. All data has been permanently deleted.');
+    navigate('/chat');
+  }, [navigate, terminationHandled]);
+
+  const handleMessagesDeleted = useCallback((wsMessage) => {
+    console.log('[ChatWindow] Messages deleted event received:', wsMessage);
+    if (wsMessage.messageIds && Array.isArray(wsMessage.messageIds) && wsMessage.messageIds.length > 0) {
+      console.log(`[ChatWindow] Removing ${wsMessage.messageIds.length} deleted message(s) from UI (syncing with other participant)`);
+      console.log(`[ChatWindow] Deleted message IDs:`, wsMessage.messageIds);
+      
+      setMessages(prev => {
+        const beforeCount = prev.length;
+        const beforeIds = prev.map(m => m.id);
+        console.log(`[ChatWindow] Before deletion: ${beforeCount} messages, IDs:`, beforeIds);
+        
+        const filtered = prev.filter(m => !wsMessage.messageIds.includes(m.id));
+        const removedCount = beforeCount - filtered.length;
+        const afterIds = filtered.map(m => m.id);
+        
+        console.log(`[ChatWindow] Removed ${removedCount} deleted message(s). Before: ${beforeCount}, After: ${filtered.length}`);
+        console.log(`[ChatWindow] After deletion: ${filtered.length} messages, IDs:`, afterIds);
+        console.log(`[ChatWindow] Messages removed:`, beforeIds.filter(id => !afterIds.includes(id)));
+        
+        // Ensure messages stay sorted by order for consistency
+        // This is critical for both participants to see identical screens
+        return filtered.sort((a, b) => {
+          if (a.message_order && b.message_order) {
+            return a.message_order - b.message_order;
+          }
+          return new Date(a.created_at) - new Date(b.created_at);
+        });
+      });
+      
+      setReadLines(prev => {
+        const newMap = new Map(prev);
+        wsMessage.messageIds.forEach(id => newMap.delete(id));
+        return newMap;
+      });
+    } else {
+      console.log('[ChatWindow] messages_deleted event received but no messageIds or empty array');
+    }
+  }, []);
+
+  const handleWebSocketError = useCallback((message) => {
+    console.error('[ChatWindow] WebSocket error:', message);
+    setError(message.message || 'WebSocket error occurred');
+  }, []);
+
+  useEffect(() => {
+    loadSession();
+    
+    if (!accessToken) {
+      setError('Not authenticated');
+      return;
+    }
+
+    // Set up handlers FIRST, before connecting
+    // This ensures handlers are ready when messages arrive (including 'connected' message)
+    chatWebSocket.off('new_message', handleNewMessage);
+    chatWebSocket.off('message_sent', handleMessageSent);
+    chatWebSocket.off('cipher_reset', handleCipherReset);
+    chatWebSocket.off('cipher_acknowledged', handleCipherAcknowledged);
+    chatWebSocket.off('chat_terminated', handleChatTerminated);
+    chatWebSocket.off('messages_deleted', handleMessagesDeleted);
+    chatWebSocket.off('notification');
+    chatWebSocket.off('error', handleWebSocketError);
+    
+    chatWebSocket.on('new_message', handleNewMessage);
+    chatWebSocket.on('message_sent', handleMessageSent);
+    chatWebSocket.on('cipher_reset', handleCipherReset);
+    chatWebSocket.on('cipher_acknowledged', handleCipherAcknowledged);
+    chatWebSocket.on('chat_terminated', handleChatTerminated);
+    chatWebSocket.on('messages_deleted', handleMessagesDeleted);
+    chatWebSocket.on('notification', (msg) => {
+      // Note: chat_terminated is handled by the direct handler above
+      // We don't need to handle it again here to avoid duplicate alerts
+      if (msg.notification && msg.notification.type !== 'chat_terminated') {
+        // Handle other notification types if needed
+        console.log('[ChatWindow] Received notification:', msg.notification);
+      }
+    });
+    chatWebSocket.on('error', handleWebSocketError);
+
+    // Connect WebSocket (or use existing connection)
+    const setupConnection = () => {
+      // If already connected, just join the session
+      if (chatWebSocket.isConnected()) {
+        console.log('[ChatWindow] WebSocket already connected, joining session');
+        setWsConnected(true);
+        setTimeout(() => {
+          console.log('[ChatWindow] Joining session (already connected):', sessionId);
+          chatWebSocket.joinSession(parseInt(sessionId));
+        }, 100);
+        return;
+      }
+
+      // Otherwise, connect first
+      chatWebSocket.connect(
+        accessToken,
+        () => {
+          console.log('[ChatWindow] WebSocket connection confirmed by server');
+          setWsConnected(true);
+          
+          // Join session after connection is confirmed
+          setTimeout(() => {
+            console.log('[ChatWindow] Joining session after connection:', sessionId);
+            chatWebSocket.joinSession(parseInt(sessionId));
+          }, 200);
+        },
+        (error) => {
+          console.error('[ChatWindow] WebSocket connection error:', error);
+          setWsConnected(false);
+          setError('Failed to connect to chat server. Using polling fallback.');
+        }
+      );
+    };
+
+    // Small delay to ensure session data is loaded
+    const timer = setTimeout(setupConnection, 500);
+
+    return () => {
+      clearTimeout(timer);
+      // Cleanup: remove handlers
+      chatWebSocket.off('new_message', handleNewMessage);
+      chatWebSocket.off('message_sent', handleMessageSent);
+      chatWebSocket.off('cipher_reset', handleCipherReset);
+      chatWebSocket.off('cipher_acknowledged', handleCipherAcknowledged);
+      chatWebSocket.off('chat_terminated', handleChatTerminated);
+      chatWebSocket.off('messages_deleted', handleMessagesDeleted);
+      chatWebSocket.off('notification');
+      chatWebSocket.off('error', handleWebSocketError);
+      // Don't disconnect - other components might be using it
+    };
+  }, [sessionId, accessToken, handleNewMessage, handleMessageSent, handleCipherReset, handleCipherAcknowledged, handleChatTerminated, handleMessagesDeleted, handleWebSocketError]);
+
+  // Note: Message removal is now handled by the backend when new messages arrive
+  // Messages are only deleted when BOTH participants have read them
+  // The frontend receives 'messages_deleted' events to update the UI
+
+  // Handle browser tab/window close or navigation away
+  useEffect(() => {
+    if (!sessionId || isTerminating) return;
+
+    const handleBeforeUnload = (e) => {
+      // Skip if already terminating
+      if (isTerminatingRef.current) {
+        return;
+      }
+      // Standard way to show browser warning
+      e.preventDefault();
+      e.returnValue = 'Leaving this page will terminate the chat session and all data will be permanently lost. Are you sure you want to leave?';
+      return e.returnValue;
+    };
+
+    // Add beforeunload listener for browser navigation (tab close, refresh, external links, etc.)
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    // Handle browser back/forward buttons
+    const handlePopState = async (e) => {
+      // Skip if already terminating (e.g., user clicked Terminate Chat button)
+      if (isTerminatingRef.current) {
+        return; // Let navigation proceed without confirmation
+      }
+      
+      const confirmed = window.confirm('Leaving this page will terminate the chat session and all data will be permanently lost. Are you sure you want to leave?');
+      if (confirmed) {
+        isTerminatingRef.current = true;
+        setIsTerminating(true);
+        try {
+          await chatsAPI.closeSession(sessionId);
+        } catch (err) {
+          console.error('Error terminating session on navigation:', err);
+        }
+        // Navigation will proceed naturally
+      } else {
+        // Prevent navigation by pushing state back
+        e.preventDefault();
+        window.history.pushState(null, '', window.location.pathname);
+      }
+    };
+
+    // Push a state to enable back button detection
+    window.history.pushState(null, '', window.location.pathname);
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [sessionId, isTerminating]);
+
+  // Create a wrapper function for navigation that checks termination
+  const navigateWithTermination = useCallback(async (to) => {
+    if (isTerminating || isTerminatingRef.current) {
+      navigate(to);
+      return;
+    }
+
+    const confirmed = window.confirm('Leaving this page will terminate the chat session and all data will be permanently lost. Are you sure you want to leave?');
+    if (confirmed) {
+      isTerminatingRef.current = true;
+      setIsTerminating(true);
+      try {
+        await chatsAPI.closeSession(sessionId);
+      } catch (err) {
+        console.error('Error terminating session on navigation:', err);
+      }
+      navigate(to);
+    }
+  }, [sessionId, navigate, isTerminating]);
+
+  useEffect(() => {
+    // Scroll to bottom when messages change
+    scrollToBottom();
+  }, [messages]);
+
+  // Poll for new messages as a fallback if WebSocket fails
+  // This ensures messages appear even if WebSocket has issues
+  useEffect(() => {
+    if (!sessionId || !cipherKey) return;
+
+    let pollCount = 0;
+    const pollInterval = setInterval(async () => {
+      pollCount++;
+      try {
+        const response = await chatsAPI.getMessages(sessionId);
+        const newMessages = response.data.messages || [];
+        
+        // Sync with server: completely replace local state with server state
+        // This ensures both participants see the EXACT same conversation
+        setMessages(prev => {
+          // Sort server messages by order to ensure consistent display
+          const serverMessagesSorted = newMessages.sort((a, b) => {
+            if (a.message_order && b.message_order) {
+              return a.message_order - b.message_order;
+            }
+            return new Date(a.created_at) - new Date(b.created_at);
+          });
+          
+          // Check if there are any differences
+          const prevIds = prev.map(m => m.id).sort().join(',');
+          const serverIds = serverMessagesSorted.map(m => m.id).sort().join(',');
+          
+          // Log message details for debugging
+          if (prevIds !== serverIds || prev.length !== serverMessagesSorted.length) {
+            console.log(`[ChatWindow] Polling sync: ${prev.length} -> ${serverMessagesSorted.length} messages (ensuring perfect sync)`);
+            console.log(`[ChatWindow] Server messages:`, serverMessagesSorted.map(m => `id=${m.id}, order=${m.message_order}, sender=${m.sender_id}`));
+            console.log(`[ChatWindow] Previous messages:`, prev.map(m => `id=${m.id}, order=${m.message_order}, sender=${m.sender_id}`));
+            
+            // IMPORTANT: Always use server state as source of truth
+            // This ensures BOTH participants see IDENTICAL screens
+            // Server state is authoritative - if a message is missing from server, it was deleted
+            // and both participants must see it removed
+            return serverMessagesSorted;
+          }
+          
+          // No changes, keep current state
+          return prev;
+        });
+        
+        // Log polling status every 10 polls (20 seconds)
+        if (pollCount % 10 === 0) {
+          console.log('[ChatWindow] Polling active, WebSocket connected:', chatWebSocket.isConnected());
+        }
+      } catch (err) {
+        // Silently fail - WebSocket is primary method
+        if (pollCount % 10 === 0) {
+          console.debug('[ChatWindow] Polling error (non-critical):', err);
+        }
+      }
+    }, 1000); // Poll every 1 second for faster updates
+
+    return () => clearInterval(pollInterval);
+  }, [sessionId, cipherKey]);
+
+  const loadSession = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      
+      const response = await chatsAPI.getSession(sessionId);
+      setSession(response.data.session);
+      setCipherKey(response.data.cipherKey);
+      
+      // Reset cipher reset state on session load - only WebSocket events should trigger pending state
+      setCipherResetPending(false);
+      setCipherResetAcknowledged(false);
+      setCipherResetRequestedBy(null);
+      
+      // Join session
+      await chatsAPI.joinSession(sessionId);
+      
+      // Load initial messages
+      await loadMessages();
+    } catch (err) {
+      console.error('Error loading chat session:', err);
+      setError(err.response?.data?.message || 'Failed to load chat session');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadMessages = async () => {
+    try {
+      const response = await chatsAPI.getMessages(sessionId);
+      const messages = response.data.messages || [];
+      // Sort by message_order to ensure consistent display for both participants
+      const sortedMessages = messages.sort((a, b) => {
+        if (a.message_order && b.message_order) {
+          return a.message_order - b.message_order;
+        }
+        return new Date(a.created_at) - new Date(b.created_at);
+      });
+      console.log(`[ChatWindow] Loaded ${sortedMessages.length} messages (ensuring sync with other participant)`);
+      console.log(`[ChatWindow] Messages:`, sortedMessages.map(m => `id=${m.id}, order=${m.message_order}, sender=${m.sender_id}`));
+      // IMPORTANT: Set ALL messages from server, regardless of sender - both participants must see identical screens
+      setMessages(sortedMessages);
+    } catch (err) {
+      console.error('Error loading messages:', err);
+    }
+  };
+
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    
+    if (!newMessage.trim() || !cipherKey || sending) {
+      return;
+    }
+
+    const messageText = newMessage.trim();
+    setNewMessage('');
+    setSending(true);
+    setError('');
+
+    try {
+      // Try WebSocket first if connected
+      if (chatWebSocket.isConnected()) {
+        console.log('[ChatWindow] Sending message via WebSocket:', messageText);
+        chatWebSocket.sendMessage(messageText, cipherKey);
+        // Message will appear via 'new_message' WebSocket event
+      } else {
+        // Fallback to REST API if WebSocket not available
+        console.log('[ChatWindow] WebSocket not connected, using REST API fallback');
+        const response = await chatsAPI.sendMessage(sessionId, messageText, cipherKey);
+        
+        // Add message to state immediately
+        if (response.data.chatMessage) {
+          const currentUserId = parseInt(JSON.parse(localStorage.getItem('user') || '{}').id || '0');
+          setMessages(prev => {
+            const updated = [...prev, {
+              id: response.data.chatMessage.id,
+              sender_id: currentUserId,
+              message: messageText,
+              message_order: response.data.chatMessage.message_order,
+              created_at: response.data.chatMessage.created_at
+            }];
+            return updated.sort((a, b) => {
+              if (a.message_order && b.message_order) {
+                return a.message_order - b.message_order;
+              }
+              return new Date(a.created_at) - new Date(b.created_at);
+            });
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Error sending message:', err);
+      setError('Failed to send message');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleResetCipher = async () => {
+    if (!window.confirm('WARNING: Resetting the cipher key will TERMINATE ALL PREVIOUS MESSAGES in this chat. The chat will start over with a new encryption key. Both participants must acknowledge the reset to proceed. Are you sure you want to continue?')) {
+      return;
+    }
+
+    try {
+      await chatsAPI.resetCipher(sessionId);
+      setCipherResetPending(true);
+      setCipherResetAcknowledged(false);
+    } catch (err) {
+      console.error('Error resetting cipher:', err);
+      setError('Failed to reset cipher key');
+    }
+  };
+
+  const handleAcknowledgeCipher = async () => {
+    try {
+      // Use WebSocket if connected, otherwise fallback to REST API
+      if (chatWebSocket.isConnected()) {
+        console.log('[ChatWindow] Acknowledging cipher via WebSocket');
+        chatWebSocket.acknowledgeCipher();
+        // The WebSocket handler will update the state via handleCipherAcknowledged callback
+      } else {
+        console.log('[ChatWindow] WebSocket not connected, using REST API fallback');
+        const response = await chatsAPI.acknowledgeCipher(sessionId);
+        // Update cipher key if provided
+        if (response.data.newCipherKey) {
+          setCipherKey(response.data.newCipherKey);
+        }
+        setCipherResetAcknowledged(true);
+        // If all acknowledged, clear pending state
+        if (response.data.allAcknowledged) {
+          setCipherResetPending(false);
+        }
+      }
+    } catch (err) {
+      console.error('Error acknowledging cipher:', err);
+      setError('Failed to acknowledge cipher reset');
+    }
+  };
+
+  const handleLineRead = async (messageId, lineIndex) => {
+    // Get current read state
+    const currentReadSet = new Set(readLines.get(messageId) || []);
+    currentReadSet.add(lineIndex);
+    
+    // Update read lines state immediately for UI feedback
+    setReadLines(prev => {
+      const newMap = new Map(prev);
+      newMap.set(messageId, currentReadSet);
+      return newMap;
+    });
+
+    // Check if this is the last line to read
+    const message = messages.find(m => m.id === messageId);
+    if (message && message.message) {
+      const lines = message.message.split('\n');
+      // Filter out empty lines for counting purposes (but still track them)
+      const nonEmptyLines = lines.filter(line => line.trim().length > 0);
+      const totalLines = lines.length; // Use total lines including empty ones
+      
+      // If all lines are now read, mark as read on server
+      // Server will delete when BOTH participants have read it
+      if (currentReadSet.size >= totalLines) {
+        console.log(`[ChatWindow] All lines read for message ${messageId}, marking as read on server`);
+        try {
+          // Mark as read on server (will delete when both participants have read)
+          await chatsAPI.markMessageRead(sessionId, messageId);
+          chatWebSocket.markMessageRead(messageId, parseInt(sessionId));
+          
+          // Don't remove from UI yet - wait for server to notify when both have read
+          // The message will be removed when the next message arrives or via messages_deleted event
+        } catch (err) {
+          console.error('Error marking message as read:', err);
+        }
+      } else {
+        console.log(`[ChatWindow] Line ${lineIndex} read for message ${messageId}. Read: ${currentReadSet.size}/${totalLines}`);
+      }
+    }
+  };
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const renderMessage = (message) => {
+    if (!message.message) return null;
+    
+    const lines = message.message.split('\n');
+    const readSet = readLines.get(message.id) || new Set();
+    const currentUserId = parseInt(JSON.parse(localStorage.getItem('user') || '{}').id || '0');
+    const isOwnMessage = message.sender_id === currentUserId;
+    
+    // Get username for the sender
+    let senderUsername = 'Unknown';
+    if (session && session.participants) {
+      const senderParticipant = session.participants.find(p => p.user_id === message.sender_id);
+      if (senderParticipant) {
+        senderUsername = senderParticipant.username || senderParticipant.email || 'Unknown';
+      }
+    }
+    
+    // Format timestamp: "username: 10:30:21 PM"
+    const timestamp = new Date(message.created_at).toLocaleTimeString('en-US', { 
+      hour: 'numeric', 
+      minute: '2-digit', 
+      second: '2-digit',
+      hour12: true 
+    });
+    const timestampText = `${senderUsername}: ${timestamp}`;
+    
+    // For own messages, show all lines immediately (no redaction)
+    // For received messages, apply one-line-at-a-time reading
+
+    return (
+      <div
+        key={message.id}
+        className={`mb-4 ${isOwnMessage ? 'text-right' : 'text-left'}`}
+      >
+        <div className={`inline-block max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+          isOwnMessage
+            ? 'bg-blue-600 text-white'
+            : 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100'
+        }`}>
+          {lines.map((line, lineIndex) => {
+            // For own messages, show all lines immediately
+            if (isOwnMessage) {
+              return (
+                <div key={lineIndex} className="mb-1">
+                  <span>{line || '\u00A0'}</span>
+                </div>
+              );
+            }
+            
+            // For received messages, apply one-line-at-a-time reading
+            const isRead = readSet.has(lineIndex);
+            // Find the first unread line index
+            const firstUnreadIndex = lines.findIndex((_, idx) => !readSet.has(idx));
+            // Show this line if it's read, or if it's the first unread line (only one visible at a time)
+            const shouldShow = isRead || lineIndex === firstUnreadIndex;
+            
+            return (
+              <div
+                key={lineIndex}
+                className={`mb-1 ${shouldShow ? '' : 'opacity-0 select-none pointer-events-none'}`}
+                style={{
+                  minHeight: shouldShow ? 'auto' : '1.5em',
+                  userSelect: shouldShow ? 'auto' : 'none'
+                }}
+              >
+                {shouldShow ? (
+                  <span
+                    onClick={() => !isRead && handleLineRead(message.id, lineIndex)}
+                    className={isRead ? '' : 'cursor-pointer hover:underline'}
+                  >
+                    {line || '\u00A0'}
+                  </span>
+                ) : (
+                  <span className="text-gray-400 dark:text-gray-500 select-none">••••••••</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          {timestampText}
+        </p>
+      </div>
+    );
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600 dark:text-gray-400">Loading chat...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !session) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <p className="text-red-600 dark:text-red-400 mb-4">{error}</p>
+          <button
+            onClick={() => navigateWithTermination('/bookmarks')}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const currentUserId = parseInt(JSON.parse(localStorage.getItem('user') || '{}').id || '0');
+  const otherParticipant = session?.participants?.find(p => p.user_id !== currentUserId);
+
+  return (
+    <div className="flex flex-col h-screen bg-white dark:bg-gray-900">
+      {/* Header */}
+      <div className="border-b border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+            Chat with {otherParticipant?.username || 'User'}
+          </h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            End-to-end encrypted • Messages disposed after reading
+            {wsConnected ? (
+              <span className="ml-2 text-green-600 dark:text-green-400">● Real-time</span>
+            ) : (
+              <span className="ml-2 text-yellow-600 dark:text-yellow-400">● Polling (1s)</span>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center space-x-2">
+          {cipherResetPending && !cipherResetAcknowledged && (
+            <button
+              onClick={handleAcknowledgeCipher}
+              className="px-3 py-1.5 bg-yellow-600 text-white text-sm rounded hover:bg-yellow-700"
+            >
+              Acknowledge Cipher Reset
+            </button>
+          )}
+          <button
+            onClick={handleResetCipher}
+            className="px-3 py-1.5 bg-red-600 text-white text-sm rounded hover:bg-red-700"
+            disabled={cipherResetPending}
+          >
+            Reset Cipher
+          </button>
+          <button
+            onClick={async () => {
+              if (isTerminating || isTerminatingRef.current) return; // Prevent double-clicks
+              
+              if (window.confirm('Are you sure you want to terminate this chat? All chat data will be permanently lost.')) {
+                // Set ref immediately (synchronous) to prevent other handlers from firing
+                isTerminatingRef.current = true;
+                setIsTerminating(true);
+                
+                try {
+                  const response = await chatsAPI.closeSession(sessionId);
+                  console.log('[ChatWindow] Chat session terminated:', response);
+                  // Wait a bit longer to ensure backend has processed the close
+                  await new Promise(resolve => setTimeout(resolve, 500));
+                  // Navigate directly - ref will prevent other handlers from showing confirmations
+                  navigate('/chat', { replace: true });
+                } catch (err) {
+                  console.error('Error terminating session:', err);
+                  isTerminatingRef.current = false; // Reset on error
+                  setIsTerminating(false);
+                  setError('Failed to terminate chat session');
+                }
+              }
+            }}
+            disabled={isTerminating}
+            className="px-3 py-1.5 bg-red-600 dark:bg-red-700 text-white text-sm rounded hover:bg-red-700 dark:hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Terminate Chat
+          </button>
+        </div>
+      </div>
+
+      {/* Cipher Reset Alert */}
+      {cipherResetPending && (
+        <div className="bg-yellow-50 dark:bg-yellow-900/20 border-b border-yellow-200 dark:border-yellow-800 p-3">
+          <p className="text-sm text-yellow-800 dark:text-yellow-200 font-semibold mb-1">
+            WARNING: Cipher key has been reset
+          </p>
+          <p className="text-sm text-yellow-800 dark:text-yellow-200">
+            {cipherResetAcknowledged
+              ? 'You have acknowledged the cipher reset. Waiting for other participant to acknowledge. Once both acknowledge, ALL PREVIOUS MESSAGES WILL BE TERMINATED and the chat will start over with a new encryption key.'
+              : 'The cipher key has been reset. ALL PREVIOUS MESSAGES WILL BE TERMINATED and the chat will start over. Please acknowledge to continue. Both participants must acknowledge for the reset to complete.'}
+          </p>
+        </div>
+      )}
+
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {messages.length === 0 ? (
+          <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
+            <p>No messages yet. Start the conversation!</p>
+            <p className="text-sm mt-2">Messages are encrypted and disposed after reading.</p>
+          </div>
+        ) : (
+          messages.map(renderMessage)
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Error Display */}
+      {error && (
+        <div className="px-4 py-2 bg-red-100 dark:bg-red-900/30 border-t border-red-200 dark:border-red-800">
+          <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+        </div>
+      )}
+
+      {/* Message Input */}
+      <form onSubmit={handleSendMessage} className="border-t border-gray-200 dark:border-gray-700 p-4">
+        <div className="flex space-x-2">
+          <input
+            type="text"
+            value={newMessage}
+            onChange={(e) => setNewMessage(e.target.value)}
+            placeholder="Type a message..."
+            className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+            disabled={sending || !cipherKey || cipherResetPending}
+          />
+          <button
+            type="submit"
+            disabled={sending || !newMessage.trim() || !cipherKey || cipherResetPending}
+            className="px-6 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {sending ? 'Sending...' : 'Send'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default ChatWindow;
+

@@ -13,6 +13,8 @@ dotenv.config();
 // Initialize database
 import './config/database.js';
 import User from './models/User.js';
+import ChatSession from './models/ChatSession.js';
+import ChatMessage from './models/ChatMessage.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -84,6 +86,7 @@ import noteRoutes from './routes/notes.js';
 import noteCategoryRoutes from './routes/note-categories.js';
 import sharedNoteRoutes from './routes/shared-notes.js';
 import noteAttachmentRoutes from './routes/note-attachments.js';
+import chatRoutes from './routes/chats.js';
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -107,6 +110,7 @@ app.use('/api/notes', (req, res, next) => {
   }
 });
 app.use('/api/notes', noteAttachmentRoutes);
+app.use('/api/chats', chatRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -138,9 +142,13 @@ app.use((req, res) => {
 
 // Run on HTTP - Cloudflare tunnel handles SSL termination
 // This improves performance by avoiding SSL overhead in Node.js
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT} (HTTP - SSL handled by Cloudflare tunnel)`);
 });
+
+// Initialize WebSocket server for chat
+import { initializeWebSocketServer } from './utils/websocket.js';
+initializeWebSocketServer(server);
 
 // Cleanup expired unverified accounts every 5 minutes
 setInterval(() => {
@@ -153,4 +161,28 @@ setInterval(() => {
     console.error('Error cleaning up expired unverified accounts:', error);
   }
 }, 5 * 60 * 1000); // 5 minutes
+
+// Cleanup expired chat sessions every hour
+setInterval(() => {
+  try {
+    const deletedCount = ChatSession.deleteExpired();
+    if (deletedCount > 0) {
+      console.log(`Cleaned up ${deletedCount} expired chat session(s)`);
+    }
+  } catch (error) {
+    console.error('Error cleaning up expired chat sessions:', error);
+  }
+}, 60 * 60 * 1000); // 1 hour
+
+// Cleanup old read messages every hour
+setInterval(() => {
+  try {
+    const deletedCount = ChatMessage.deleteOldReadMessages(1);
+    if (deletedCount > 0) {
+      console.log(`Cleaned up ${deletedCount} old read message(s)`);
+    }
+  } catch (error) {
+    console.error('Error cleaning up old read messages:', error);
+  }
+}, 60 * 60 * 1000); // 1 hour
 

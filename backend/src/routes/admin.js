@@ -22,7 +22,7 @@ router.get('/users', async (req, res) => {
       dark_mode: user.dark_mode || 0,
       background_image: user.background_image || null,
       background_opacity: user.background_opacity || 10,
-      zip_code: user.zip_code || '85142',
+      zip_code: user.zip_code || null,
       is_admin: user.is_admin || 0,
       is_suspended: user.is_suspended || 0,
       last_login_at: user.last_login_at || null,
@@ -53,7 +53,7 @@ router.get('/users/:id', async (req, res) => {
       dark_mode: user.dark_mode || 0,
       background_image: user.background_image || null,
       background_opacity: user.background_opacity || 10,
-      zip_code: user.zip_code || '85142',
+      zip_code: user.zip_code || null,
       is_admin: user.is_admin || 0,
       is_suspended: user.is_suspended || 0,
       last_login_at: user.last_login_at || null,
@@ -124,7 +124,7 @@ router.post('/users', [
           dark_mode: user.dark_mode || 0,
           background_image: user.background_image || null,
           background_opacity: user.background_opacity || 10,
-          zip_code: user.zip_code || '85142',
+          zip_code: user.zip_code || null,
           is_admin: user.is_admin || 0,
           created_at: user.created_at
         }
@@ -222,7 +222,7 @@ router.put('/users/:id', [
           dark_mode: updatedUser.dark_mode || 0,
           background_image: updatedUser.background_image || null,
           background_opacity: updatedUser.background_opacity || 10,
-          zip_code: updatedUser.zip_code || '85142',
+          zip_code: updatedUser.zip_code || '10036',
           is_admin: updatedUser.is_admin || 0,
           created_at: updatedUser.created_at
         }

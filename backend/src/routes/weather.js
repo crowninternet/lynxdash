@@ -5,7 +5,7 @@
  * Open-Meteo is a free, open-source weather API that doesn't require API keys.
  * 
  * Features:
- * - Fetches current weather conditions for zip code 85142 (Queen Creek, AZ)
+ * - Fetches current weather conditions for zip code 10036 (New York, NY)
  * - Caches weather data for 10 minutes to reduce API calls
  * - Returns cached data if API is unavailable (graceful degradation)
  * - Converts metric units to imperial (Celsius to Fahrenheit, km/h to mph, hPa to inHg)
@@ -21,12 +21,12 @@ const router = express.Router();
 
 /**
  * Weather location configuration
- * Default coordinates for zip code 85142 (Queen Creek, Arizona)
+ * Default coordinates for zip code 10036 (New York, NY)
  * These coordinates are used as fallback if geocoding fails
  */
-const DEFAULT_LATITUDE = 33.2487;
-const DEFAULT_LONGITUDE = -111.6343;
-const DEFAULT_ZIP = '85142';
+const DEFAULT_LATITUDE = 40.7589;
+const DEFAULT_LONGITUDE = -73.9851;
+const DEFAULT_ZIP = '10036';
 
 /**
  * In-memory cache for weather data
@@ -60,7 +60,7 @@ let geocodeCache = {};
 /**
  * Geocode zip code to coordinates using Nominatim (OpenStreetMap)
  * 
- * @param {string} zipCode - US zip code (e.g., "85142")
+ * @param {string} zipCode - US zip code (e.g., "10036")
  * @returns {Promise<{latitude: number, longitude: number, name: string}>}
  */
 async function geocodeZipCode(zipCode) {
@@ -115,7 +115,7 @@ async function geocodeZipCode(zipCode) {
  * Fetches current weather data from Open-Meteo API for the specified zip code.
  * 
  * Query Parameters:
- * - zip_code (optional): US zip code (defaults to '85142')
+ * - zip_code (optional): US zip code (defaults to '10036')
  * 
  * Process:
  * 1. Gets zip_code from query parameter or uses default

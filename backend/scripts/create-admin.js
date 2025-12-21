@@ -63,8 +63,14 @@ const BCRYPT_ROUNDS = 12;
 const passwordHash = bcrypt.hashSync(password, BCRYPT_ROUNDS);
 
 // Create admin user
-const stmt = db.prepare('INSERT INTO users (username, email, password_hash, is_admin, is_verified) VALUES (?, ?, ?, ?, ?)');
-const result = stmt.run(username, email, passwordHash, 1, 1);
+// Default values for new users
+const defaultBackgroundImage = '/uploads/images/bg_5_1766357566580_lynx_bkgrnd.jpg';
+const defaultBackgroundOpacity = 50; // 50% opacity
+const defaultDarkMode = 1; // Dark mode enabled by default
+const defaultZipCode = '10036'; // Default zip code for weather
+
+const stmt = db.prepare('INSERT INTO users (username, email, password_hash, is_admin, is_verified, dark_mode, background_image, background_opacity, zip_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const result = stmt.run(username, email, passwordHash, 1, 1, defaultDarkMode, defaultBackgroundImage, defaultBackgroundOpacity, defaultZipCode);
 
 console.log('✅ Admin user created successfully!');
 console.log('');
