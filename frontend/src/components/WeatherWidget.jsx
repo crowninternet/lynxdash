@@ -99,7 +99,7 @@ function WeatherWidget({ zipCode }) {
       // Always set loading to false, regardless of success or failure
       setLoading(false);
     }
-  }, []);
+  }, [zipCode]); // Re-fetch when zipCode changes
 
   /**
    * useEffect - Component lifecycle and auto-refresh logic
@@ -148,7 +148,7 @@ function WeatherWidget({ zipCode }) {
       mounted = false; // Prevent state updates after unmount
       clearInterval(interval); // Clear the refresh interval
     };
-  }, [fetchWeather]);
+  }, [fetchWeather, zipCode]); // Re-fetch when zipCode changes
 
   /**
    * formatTime - Formats an ISO date string to a readable time format

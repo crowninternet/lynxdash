@@ -1,11 +1,14 @@
 import express from 'express';
 import { body, validationResult } from 'express-validator';
+import multer from 'multer';
 import ChatSession from '../models/ChatSession.js';
 import ChatMessage from '../models/ChatMessage.js';
+import ChatAttachment from '../models/ChatAttachment.js';
 import User from '../models/User.js';
 import { authenticateToken } from '../middleware/auth.js';
 import emailService from '../services/email.js';
 import { notifyUser } from '../utils/websocket.js';
+import { scanFile } from '../utils/fileSecurity.js';
 import db from '../config/database.js';
 import crypto from 'crypto';
 
@@ -19,6 +22,106 @@ router.use((req, res, next) => {
   }
   return authenticateToken(req, res, next);
 });
+
+// Configure multer for memory storage (we'll encrypt and store in DB, not filesystem)
+const storage = multer.memoryStorage();
+
+// File validation - same allowed types as note attachments
+const allowedMimeTypes = [
+  // Documents
+  'application/pdf', // PDF
+  'application/msword', // Word .doc
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // Word .docx
+  'application/vnd.ms-excel', // Excel .xls
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // Excel .xlsx
+  'application/vnd.ms-powerpoint', // PowerPoint .ppt
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation', // PowerPoint .pptx
+  'text/csv', // CSV
+  'application/csv', // CSV (alternative MIME type)
+  'text/comma-separated-values', // CSV (alternative MIME type)
+  'text/x-csv', // CSV (alternative MIME type)
+  // Images
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp', // Images
+  // Video
+  'video/mp4', // MP4
+  'video/x-msvideo', // AVI
+  'video/quicktime', // MOV
+  'video/x-matroska', // MKV
+  'video/webm', // WebM
+  // Audio
+  'audio/mpeg', // MP3
+  'audio/wav', // WAV
+  'audio/x-wav', // WAV (alternative)
+  'audio/ogg', // OGG
+  'audio/webm', // WebM audio
+  'audio/aac', // AAC
+  'audio/flac', // FLAC
+  // Archives
+  'application/zip', // ZIP
+  'application/x-rar-compressed', // RAR
+  'application/x-7z-compressed', // 7Z
+  'application/x-tar', // TAR
+  'application/gzip', // GZIP
+];
+
+const fileFilter = (req, file, cb) => {
+  // Normalize MIME type for comparison (lowercase)
+  const normalizedMimeType = file.mimetype ? file.mimetype.toLowerCase() : '';
+  
+  // Check if MIME type is in allowed list (case-insensitive)
+  const isAllowed = allowedMimeTypes.some(type => type.toLowerCase() === normalizedMimeType);
+  
+  // Also check file extension as fallback for CSV files (browsers sometimes send different MIME types)
+  const fileExtension = file.originalname ? file.originalname.toLowerCase().split('.').pop() : '';
+  const isCsvByExtension = fileExtension === 'csv';
+  
+  if (isAllowed || isCsvByExtension) {
+    cb(null, true);
+  } else {
+    const fileType = file.mimetype || 'unknown';
+    cb(new Error(`File type rejected: "${fileType}" is not allowed. Supported types: PDF, Images (JPEG, PNG, GIF, WebP), Word, Excel, PowerPoint, CSV, Video (MP4, AVI, MOV, MKV, WebM), Audio (MP3, WAV, OGG, AAC, FLAC), Archives (ZIP, RAR, 7Z, TAR, GZIP)`), false);
+  }
+};
+
+const upload = multer({
+  storage: storage,
+  limits: {
+    fileSize: 10 * 1024 * 1024 // 10MB limit for chat attachments
+  },
+  fileFilter: fileFilter
+});
+
+// Error handling middleware for multer errors
+const handleMulterError = (err, req, res, next) => {
+  if (err) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        message: 'File size rejected: File exceeds 10MB limit. Maximum allowed size is 10MB.',
+        reason: 'file_size_exceeded',
+        maxSize: '10MB'
+      });
+    }
+    if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+      return res.status(400).json({
+        message: 'File upload rejected: Unexpected file field. Please use the "file" field name.',
+        reason: 'invalid_field_name'
+      });
+    }
+    // Handle fileFilter errors (file type rejection)
+    if (err.message && err.message.includes('File type rejected')) {
+      return res.status(400).json({
+        message: err.message,
+        reason: 'file_type_rejected'
+      });
+    }
+    // Handle other multer errors
+    return res.status(400).json({
+      message: err.message || 'File upload failed',
+      reason: 'upload_error'
+    });
+  }
+  next();
+};
 
 /**
  * POST /api/chats/invite
@@ -149,6 +252,14 @@ router.get('/:sessionId', async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
+    // Update session timestamp to reflect activity (user viewing/accessing chat)
+    const updateSessionStmt = db.prepare(`
+      UPDATE chat_sessions
+      SET updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `);
+    updateSessionStmt.run(parseInt(sessionId));
+
     // Get cipher key for user
     const cipherKey = ChatSession.getCipherKeyForUser(sessionId, userId);
     if (!cipherKey) {
@@ -186,6 +297,12 @@ router.post('/:sessionId/join', async (req, res) => {
     const { sessionId } = req.params;
     const userId = req.user.id;
 
+    // Get session before joining to check if it was pending
+    const sessionBefore = ChatSession.findById(sessionId);
+    if (!sessionBefore) {
+      return res.status(404).json({ message: 'Chat session not found' });
+    }
+
     const session = ChatSession.join(sessionId, userId);
     if (!session) {
       return res.status(404).json({ message: 'Chat session not found or you are not a participant' });
@@ -195,6 +312,26 @@ router.post('/:sessionId/join', async (req, res) => {
     const cipherKey = ChatSession.getCipherKeyForUser(sessionId, userId);
     if (!cipherKey) {
       return res.status(500).json({ message: 'Failed to retrieve cipher key' });
+    }
+
+    // If session was pending and is now active, notify the initiator
+    if (sessionBefore.status === 'pending' && session.status === 'active') {
+      const sessionWithParticipants = ChatSession.findByIdWithParticipants(sessionId);
+      if (sessionWithParticipants) {
+        const initiator = sessionWithParticipants.participants.find(p => p.user_id === sessionBefore.initiator_id);
+        const recipient = sessionWithParticipants.participants.find(p => p.user_id === userId);
+        
+        if (initiator && recipient) {
+          // Notify initiator that recipient has joined
+          notifyUser(sessionBefore.initiator_id, {
+            type: 'chat_accepted',
+            sessionId: parseInt(sessionId),
+            acceptedBy: recipient.username || recipient.email,
+            message: `${recipient.username || recipient.email} has accepted your chat invitation`
+          });
+          console.log(`[Chats] Notified initiator ${sessionBefore.initiator_id} that recipient ${userId} joined session ${sessionId}`);
+        }
+      }
     }
 
     res.json({
@@ -476,6 +613,283 @@ router.post('/:sessionId/close', async (req, res) => {
   } catch (error) {
     console.error('Error terminating chat session:', error);
     res.status(500).json({ message: 'Failed to terminate chat session', error: error.message });
+  }
+});
+
+/**
+ * POST /api/chats/:sessionId/messages/:messageId/attachments
+ * Upload a file attachment for a chat message
+ */
+router.post('/:sessionId/messages/:messageId/attachments', upload.single('file'), handleMulterError, async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'No file provided' });
+    }
+
+    const { sessionId, messageId } = req.params;
+    const userId = req.user.id;
+
+    // Verify user is a participant
+    const session = ChatSession.findById(sessionId);
+    if (!session) {
+      return res.status(404).json({ message: 'Chat session not found or has been terminated' });
+    }
+
+    if (session.status === 'closed') {
+      return res.status(410).json({ message: 'Chat session has been terminated' });
+    }
+
+    const participantsStmt = db.prepare(`
+      SELECT user_id FROM chat_participants
+      WHERE chat_session_id = ? AND user_id = ?
+    `);
+    const participant = participantsStmt.get(sessionId, userId);
+    if (!participant) {
+      return res.status(403).json({ message: 'You are not a participant in this chat' });
+    }
+
+    // Verify message belongs to session and user is sender
+    const messageStmt = db.prepare(`
+      SELECT id, sender_id, chat_session_id FROM chat_messages
+      WHERE id = ? AND chat_session_id = ?
+    `);
+    const message = messageStmt.get(parseInt(messageId), parseInt(sessionId));
+    if (!message) {
+      return res.status(404).json({ message: 'Message not found or does not belong to this session' });
+    }
+    if (message.sender_id !== userId) {
+      return res.status(403).json({ message: 'You can only attach files to your own messages' });
+    }
+
+    // Check if message already has an attachment (one attachment per message)
+    if (ChatAttachment.hasAttachment(parseInt(messageId), parseInt(sessionId))) {
+      return res.status(400).json({ message: 'This message already has an attachment. Only one attachment per message is allowed.' });
+    }
+
+    // Convert file buffer to Buffer if needed
+    const fileBuffer = Buffer.isBuffer(req.file.buffer) ? req.file.buffer : Buffer.from(req.file.buffer);
+
+    // Security scan
+    const scanResult = await scanFile(
+      fileBuffer,
+      req.file.originalname,
+      req.file.mimetype,
+      {
+        enableVirusScan: process.env.ENABLE_VIRUS_SCAN === 'true',
+        strictMode: true,
+      }
+    );
+
+    if (!scanResult.safe) {
+      console.error('[ChatAttachment] Security scan failed:', {
+        filename: req.file.originalname,
+        issues: scanResult.issues,
+        warnings: scanResult.warnings,
+      });
+      
+      let errorMessage = 'File upload rejected: ';
+      if (scanResult.issues.length > 0) {
+        errorMessage += scanResult.issues.join('; ');
+      } else {
+        errorMessage += 'Security validation failed';
+      }
+      
+      return res.status(400).json({
+        message: errorMessage,
+        issues: scanResult.issues,
+        filename: req.file.originalname,
+        reason: 'security_scan_failed'
+      });
+    }
+
+    if (scanResult.warnings.length > 0) {
+      console.warn('[ChatAttachment] Security warnings:', {
+        filename: req.file.originalname,
+        warnings: scanResult.warnings,
+      });
+    }
+
+    // Get cipher key for encryption
+    const cipherKey = ChatSession.getCipherKeyForUser(sessionId, userId);
+    if (!cipherKey) {
+      return res.status(500).json({ message: 'Failed to retrieve cipher key' });
+    }
+
+    // Create attachment
+    const attachment = ChatAttachment.create(
+      parseInt(messageId),
+      parseInt(sessionId),
+      userId,
+      req.file.originalname,
+      req.file.mimetype,
+      req.file.size,
+      fileBuffer,
+      cipherKey
+    );
+
+    // Update session timestamp to reflect activity
+    const updateSessionStmt = db.prepare(`
+      UPDATE chat_sessions
+      SET updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `);
+    updateSessionStmt.run(parseInt(sessionId));
+
+    // Get recipient ID (the other participant)
+    const sessionWithParticipants = ChatSession.findByIdWithParticipants(sessionId);
+    const recipient = sessionWithParticipants.participants.find(p => p.user_id !== userId);
+    
+    // Notify recipient via WebSocket
+    if (recipient) {
+      notifyUser(recipient.user_id, {
+        type: 'attachment_uploaded',
+        sessionId: parseInt(sessionId),
+        messageId: parseInt(messageId),
+        attachmentId: attachment.id,
+        filename: attachment.filename,
+        fileSize: attachment.file_size,
+        mimeType: attachment.mime_type
+      });
+    }
+
+    res.status(201).json(attachment);
+  } catch (error) {
+    console.error('Error uploading chat attachment:', error);
+    if (error.message.includes('cipher key')) {
+      return res.status(400).json({ message: error.message });
+    }
+    if (error.message.includes('File type not allowed')) {
+      return res.status(400).json({ message: error.message });
+    }
+    res.status(500).json({ message: 'Error uploading attachment', error: error.message });
+  }
+});
+
+/**
+ * GET /api/chats/:sessionId/messages/:messageId/attachments
+ * Get attachment metadata for a message
+ */
+router.get('/:sessionId/messages/:messageId/attachments', async (req, res) => {
+  try {
+    const { sessionId, messageId } = req.params;
+    const userId = req.user.id;
+
+    // Verify user is a participant
+    const session = ChatSession.findById(sessionId);
+    if (!session) {
+      return res.status(404).json({ message: 'Chat session not found or has been terminated' });
+    }
+
+    if (session.status === 'closed') {
+      return res.status(410).json({ message: 'Chat session has been terminated' });
+    }
+
+    const participantsStmt = db.prepare(`
+      SELECT user_id FROM chat_participants
+      WHERE chat_session_id = ? AND user_id = ?
+    `);
+    const participant = participantsStmt.get(sessionId, userId);
+    if (!participant) {
+      return res.status(403).json({ message: 'You are not a participant in this chat' });
+    }
+
+    // Get attachment metadata (method will get cipher key internally)
+    const attachment = ChatAttachment.findByMessageId(parseInt(messageId), parseInt(sessionId), userId);
+    
+    if (!attachment) {
+      return res.status(404).json({ message: 'No attachment found for this message' });
+    }
+
+    res.json(attachment);
+  } catch (error) {
+    console.error('Error fetching attachment metadata:', error);
+    res.status(500).json({ message: 'Failed to fetch attachment metadata', error: error.message });
+  }
+});
+
+/**
+ * GET /api/chats/:sessionId/messages/:messageId/attachments/:attachmentId/download
+ * Download a file attachment
+ */
+router.get('/:sessionId/messages/:messageId/attachments/:attachmentId/download', async (req, res) => {
+  try {
+    const { sessionId, messageId, attachmentId } = req.params;
+    const userId = req.user.id;
+
+    // Verify user is a participant
+    const session = ChatSession.findById(sessionId);
+    if (!session) {
+      return res.status(404).json({ message: 'Chat session not found or has been terminated' });
+    }
+
+    if (session.status === 'closed') {
+      return res.status(410).json({ message: 'Chat session has been terminated' });
+    }
+
+    const participantsStmt = db.prepare(`
+      SELECT user_id FROM chat_participants
+      WHERE chat_session_id = ? AND user_id = ?
+    `);
+    const participant = participantsStmt.get(sessionId, userId);
+    if (!participant) {
+      return res.status(403).json({ message: 'You are not a participant in this chat' });
+    }
+
+    // Verify message belongs to session
+    const messageStmt = db.prepare(`
+      SELECT id, chat_session_id FROM chat_messages
+      WHERE id = ? AND chat_session_id = ?
+    `);
+    const message = messageStmt.get(parseInt(messageId), parseInt(sessionId));
+    if (!message) {
+      return res.status(404).json({ message: 'Message not found or does not belong to this session' });
+    }
+
+    // Get cipher key
+    const cipherKey = ChatSession.getCipherKeyForUser(sessionId, userId);
+    if (!cipherKey) {
+      return res.status(500).json({ message: 'Failed to retrieve cipher key' });
+    }
+
+    // Get attachment with decrypted data
+    const attachment = ChatAttachment.findByIdDecrypted(parseInt(attachmentId), parseInt(sessionId), userId);
+    if (!attachment || attachment.chat_message_id !== parseInt(messageId)) {
+      return res.status(404).json({ message: 'Attachment not found' });
+    }
+
+    // Mark as downloaded (only if not already downloaded)
+    if (!attachment.downloaded_by_recipient) {
+      ChatAttachment.markAsDownloaded(parseInt(attachmentId), parseInt(sessionId));
+
+      // Notify sender via WebSocket
+      const sender = User.findById(attachment.sender_id);
+      if (sender && sender.id !== userId) {
+        notifyUser(attachment.sender_id, {
+          type: 'attachment_downloaded',
+          sessionId: parseInt(sessionId),
+          messageId: parseInt(messageId),
+          attachmentId: parseInt(attachmentId),
+          downloadedBy: userId
+        });
+      }
+
+      // Delete attachment from database after download
+      ChatAttachment.delete(parseInt(attachmentId), parseInt(sessionId));
+    }
+
+    // Set headers for file download
+    res.setHeader('Content-Type', attachment.mime_type);
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(attachment.filename)}"`);
+    res.setHeader('Content-Length', attachment.file_size);
+
+    // Send decrypted binary data
+    res.send(attachment.data);
+  } catch (error) {
+    console.error('Error downloading chat attachment:', error);
+    if (error.message.includes('cipher key')) {
+      return res.status(400).json({ message: error.message });
+    }
+    res.status(500).json({ message: 'Error downloading attachment', error: error.message });
   }
 });
 

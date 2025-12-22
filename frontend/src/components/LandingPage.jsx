@@ -141,7 +141,7 @@ function LandingPage() {
               Your Secure Digital Dashboard
             </h1>
             <p className="text-xl md:text-2xl text-gray-400 mb-8 max-w-3xl mx-auto">
-              Organize your bookmarks, create encrypted notes, and stay productive with a privacy-first dashboard built for security.
+              Organize your bookmarks, create encrypted notes, chat in real time with end-to-end encryption, and stay productive with a privacy-first dashboard and communications tool built for security.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               {isLoggedIn ? (
@@ -183,7 +183,7 @@ function LandingPage() {
       </section>
 
       {/* Secure Chat Feature Section */}
-      <section className="py-20 bg-gradient-to-b from-gray-900 via-gray-800 to-gray-800/50">
+      <section className="py-20 bg-gradient-to-br from-blue-900/40 via-indigo-900/30 to-purple-900/40 border-y border-blue-800/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-full mb-6">
@@ -201,7 +201,7 @@ function LandingPage() {
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
             {/* End-to-End Encryption */}
-            <div className="bg-gray-800/70 backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all">
+            <div className="backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all" style={{ backgroundColor: '#0e121d' }}>
               <div className="w-10 h-10 bg-blue-600/20 rounded-lg flex items-center justify-center mb-4">
                 <svg className="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -214,7 +214,7 @@ function LandingPage() {
             </div>
 
             {/* Ephemeral Messages */}
-            <div className="bg-gray-800/70 backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all">
+            <div className="backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all" style={{ backgroundColor: '#0e121d' }}>
               <div className="w-10 h-10 bg-purple-600/20 rounded-lg flex items-center justify-center mb-4">
                 <svg className="w-6 h-6 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -227,7 +227,7 @@ function LandingPage() {
             </div>
 
             {/* Disposable Cipher Keys */}
-            <div className="bg-gray-800/70 backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all">
+            <div className="backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all" style={{ backgroundColor: '#0e121d' }}>
               <div className="w-10 h-10 bg-green-600/20 rounded-lg flex items-center justify-center mb-4">
                 <svg className="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
@@ -240,7 +240,7 @@ function LandingPage() {
             </div>
 
             {/* Real-Time Communication */}
-            <div className="bg-gray-800/70 backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all">
+            <div className="backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all" style={{ backgroundColor: '#0e121d' }}>
               <div className="w-10 h-10 bg-yellow-600/20 rounded-lg flex items-center justify-center mb-4">
                 <svg className="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -252,21 +252,21 @@ function LandingPage() {
               </p>
             </div>
 
-            {/* Privacy Controls */}
-            <div className="bg-gray-800/70 backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all">
+            {/* Encrypted Files */}
+            <div className="backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all" style={{ backgroundColor: '#0e121d' }}>
               <div className="w-10 h-10 bg-pink-600/20 rounded-lg flex items-center justify-center mb-4">
                 <svg className="w-6 h-6 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
               </div>
-              <h3 className="text-lg font-semibold text-white mb-2">Privacy Controls</h3>
+              <h3 className="text-lg font-semibold text-white mb-2">Encrypted Files</h3>
               <p className="text-gray-400 text-sm">
-                Control your visibility for chat invitations. Hidden users can still be invited via username or email, with email notifications sent.
+                Send encrypted files directly through your live chat sessions. Once the recipient downloads the encrypted file, it is immediately terminated from the chat screen and files are never stored on the server.
               </p>
             </div>
 
             {/* Session Management */}
-            <div className="bg-gray-800/70 backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all">
+            <div className="backdrop-blur-sm p-6 rounded-xl border border-gray-700 hover:border-blue-500 transition-all" style={{ backgroundColor: '#0e121d' }}>
               <div className="w-10 h-10 bg-indigo-600/20 rounded-lg flex items-center justify-center mb-4">
                 <svg className="w-6 h-6 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />

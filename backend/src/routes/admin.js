@@ -222,7 +222,7 @@ router.put('/users/:id', [
           dark_mode: updatedUser.dark_mode || 0,
           background_image: updatedUser.background_image || null,
           background_opacity: updatedUser.background_opacity || 10,
-          zip_code: updatedUser.zip_code || '10036',
+          zip_code: updatedUser.zip_code || null,
           is_admin: updatedUser.is_admin || 0,
           created_at: updatedUser.created_at
         }

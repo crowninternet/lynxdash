@@ -140,8 +140,14 @@ async function geocodeZipCode(zipCode) {
  */
 router.get('/weather', async (req, res) => {
   try {
-    // Get zip_code from query parameter or use default
-    const zipCode = req.query.zip_code || DEFAULT_ZIP;
+    // Get zip_code from query parameter
+    // If zip_code is not provided, undefined, null, empty string, or the string "null", use DEFAULT_ZIP
+    // This ensures users with null zip_code in database see New York weather (default)
+    // But users who have set a zip_code will use their own zip code
+    const providedZipCode = req.query.zip_code;
+    const zipCode = (providedZipCode && providedZipCode !== 'null' && providedZipCode.trim() !== '') 
+      ? providedZipCode 
+      : DEFAULT_ZIP;
     
     // Check cache first to avoid unnecessary API calls
     // If cached data exists and is still fresh (less than TTL), return it immediately
@@ -283,7 +289,11 @@ router.get('/weather', async (req, res) => {
      * return it rather than showing an error. This provides a better
      * user experience by showing recent weather data instead of an error.
      */
-    const zipCode = req.query.zip_code || DEFAULT_ZIP;
+    // If zip_code is not provided, undefined, null, empty string, or the string "null", use DEFAULT_ZIP
+    const providedZipCode = req.query.zip_code;
+    const zipCode = (providedZipCode && providedZipCode !== 'null' && providedZipCode.trim() !== '') 
+      ? providedZipCode 
+      : DEFAULT_ZIP;
     if (weatherCache.data[zipCode]) {
       console.log('API error, returning cached data');
       return res.json(weatherCache.data[zipCode]);
@@ -383,7 +393,11 @@ function getWeatherDescription(code) {
  */
 router.get('/settings', async (req, res) => {
   try {
-    const zipCode = req.query.zip_code || DEFAULT_ZIP;
+    // If zip_code is not provided, undefined, null, empty string, or the string "null", use DEFAULT_ZIP
+    const providedZipCode = req.query.zip_code;
+    const zipCode = (providedZipCode && providedZipCode !== 'null' && providedZipCode.trim() !== '') 
+      ? providedZipCode 
+      : DEFAULT_ZIP;
     const location = await geocodeZipCode(zipCode);
     res.json({
       zip: zipCode,

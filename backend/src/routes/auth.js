@@ -2,9 +2,10 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import ChatSession from '../models/ChatSession.js';
 import PasswordResetToken from '../models/PasswordResetToken.js';
 import emailService from '../services/email.js';
-import { generateToken, generateRefreshToken, verifyRefreshToken, JWT_SECRET } from '../middleware/auth.js';
+import { generateToken, generateRefreshToken, verifyRefreshToken, JWT_SECRET, authenticateToken } from '../middleware/auth.js';
 import db from '../config/database.js';
 import { isUsernameBlocked } from '../utils/blockedUsernames.js';
 
@@ -204,6 +205,7 @@ router.post('/login', [
           dark_mode: user.dark_mode || 0,
           background_image: user.background_image || null,
           background_opacity: user.background_opacity || 10,
+          zip_code: user.zip_code || null,
           is_admin: user.is_admin || 0
         }
       });
@@ -213,6 +215,27 @@ router.post('/login', [
     }
   }
 ]);
+
+// Logout endpoint - terminate all active chat sessions
+router.post('/logout', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    // Terminate all active chat sessions for this user
+    const terminatedCount = ChatSession.terminateAllForUser(userId);
+    if (terminatedCount > 0) {
+      console.log(`[Auth] Terminated ${terminatedCount} chat session(s) for user ${userId} on logout`);
+    }
+    
+    res.json({ 
+      message: 'Logout successful',
+      chatSessionsTerminated: terminatedCount
+    });
+  } catch (error) {
+    console.error('Logout error:', error);
+    res.status(500).json({ message: 'Logout failed', error: error.message });
+  }
+});
 
 // Refresh token endpoint
 router.post('/refresh', [
@@ -488,6 +511,7 @@ router.post('/verify-email', [
           username: user.username,
           email: user.email,
           dark_mode: user.dark_mode || 0,
+          zip_code: user.zip_code || null,
           is_admin: user.is_admin || 0
         }
       });
@@ -565,6 +589,7 @@ router.post('/verify-mfa', [
           dark_mode: user.dark_mode || 0,
           background_image: user.background_image || null,
           background_opacity: user.background_opacity || 10,
+          zip_code: user.zip_code || null,
           is_admin: user.is_admin || 0
         }
       });

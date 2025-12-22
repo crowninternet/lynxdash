@@ -505,6 +505,13 @@ async function handleAcknowledgeCipher(ws, sessionId, userId) {
 }
 
 /**
+ * Get session connections map (for cleanup checks)
+ */
+export function getSessionConnections() {
+  return sessionConnections;
+}
+
+/**
  * Send notification to user (for chat invites)
  */
 export function notifyUser(userId, notification) {
@@ -512,7 +519,7 @@ export function notifyUser(userId, notification) {
     const connections = userConnections.get(userId);
     for (const ws of connections) {
       // Send direct events for chat-related notifications that ChatWindow listens for
-      const directEventTypes = ['chat_terminated', 'messages_deleted', 'cipher_acknowledged', 'cipher_reset'];
+      const directEventTypes = ['chat_terminated', 'messages_deleted', 'cipher_acknowledged', 'cipher_reset', 'attachment_uploaded', 'attachment_downloaded', 'chat_accepted'];
       
       if (directEventTypes.includes(notification.type)) {
         // Send direct event for ChatWindow component

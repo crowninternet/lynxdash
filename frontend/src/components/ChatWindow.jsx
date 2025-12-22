@@ -20,8 +20,12 @@ function ChatWindow() {
   const [wsConnected, setWsConnected] = useState(false);
   const [isTerminating, setIsTerminating] = useState(false);
   const [terminationHandled, setTerminationHandled] = useState(false);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [attachmentFile, setAttachmentFile] = useState(null);
+  const [messageAttachments, setMessageAttachments] = useState(new Map()); // messageId -> attachment metadata
   const isTerminatingRef = useRef(false); // Use ref to track termination status immediately
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
   const accessToken = localStorage.getItem('accessToken');
 
   // Define handlers with useCallback to ensure stable references
@@ -70,7 +74,7 @@ function ChatWindow() {
     }
   }, [sessionId]);
 
-  const handleMessageSent = useCallback((wsMessage) => {
+  const handleMessageSent = useCallback(async (wsMessage) => {
     console.log('[ChatWindow] Message sent confirmation:', wsMessage);
     // Message was sent successfully - replace temp message with real one
     if (wsMessage.message && wsMessage.message.id) {
@@ -79,6 +83,25 @@ function ChatWindow() {
           ? wsMessage.message
           : m
       ));
+      
+      // Upload attachment if one was selected
+      const currentAttachmentFile = attachmentFile;
+      if (currentAttachmentFile && wsMessage.message.id) {
+        setUploadingAttachment(true);
+        try {
+          await chatsAPI.uploadAttachment(sessionId, wsMessage.message.id, currentAttachmentFile);
+          console.log('[ChatWindow] Attachment uploaded successfully');
+          setAttachmentFile(null);
+          if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+          }
+        } catch (err) {
+          console.error('Error uploading attachment:', err);
+          setError(err.response?.data?.message || 'Failed to upload attachment');
+        } finally {
+          setUploadingAttachment(false);
+        }
+      }
     } else if (wsMessage.messageId) {
       // Fallback: just update the ID
       setMessages(prev => prev.map(m => 
@@ -86,8 +109,27 @@ function ChatWindow() {
           ? { ...m, id: wsMessage.messageId }
           : m
       ));
+      
+      // Upload attachment if one was selected
+      const currentAttachmentFile = attachmentFile;
+      if (currentAttachmentFile && wsMessage.messageId) {
+        setUploadingAttachment(true);
+        try {
+          await chatsAPI.uploadAttachment(sessionId, wsMessage.messageId, currentAttachmentFile);
+          console.log('[ChatWindow] Attachment uploaded successfully');
+          setAttachmentFile(null);
+          if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+          }
+        } catch (err) {
+          console.error('Error uploading attachment:', err);
+          setError(err.response?.data?.message || 'Failed to upload attachment');
+        } finally {
+          setUploadingAttachment(false);
+        }
+      }
     }
-  }, []);
+  }, [attachmentFile, sessionId]);
 
   const handleCipherReset = useCallback(async (message) => {
     console.log('[ChatWindow] Cipher reset event received:', message);
@@ -194,6 +236,35 @@ function ChatWindow() {
     setError(message.message || 'WebSocket error occurred');
   }, []);
 
+  const handleAttachmentUploaded = useCallback((wsMessage) => {
+    console.log('[ChatWindow] Attachment uploaded event received:', wsMessage);
+    if (wsMessage.messageId && wsMessage.attachmentId) {
+      setMessageAttachments(prev => {
+        const newMap = new Map(prev);
+        newMap.set(wsMessage.messageId, {
+          id: wsMessage.attachmentId,
+          filename: wsMessage.filename,
+          fileSize: wsMessage.fileSize,
+          mimeType: wsMessage.mimeType,
+          downloaded: false
+        });
+        return newMap;
+      });
+    }
+  }, []);
+
+  const handleAttachmentDownloaded = useCallback((wsMessage) => {
+    console.log('[ChatWindow] Attachment downloaded event received:', wsMessage);
+    if (wsMessage.messageId && wsMessage.attachmentId) {
+      // Remove attachment from UI after download
+      setMessageAttachments(prev => {
+        const newMap = new Map(prev);
+        newMap.delete(wsMessage.messageId);
+        return newMap;
+      });
+    }
+  }, []);
+
   useEffect(() => {
     loadSession();
     
@@ -210,6 +281,8 @@ function ChatWindow() {
     chatWebSocket.off('cipher_acknowledged', handleCipherAcknowledged);
     chatWebSocket.off('chat_terminated', handleChatTerminated);
     chatWebSocket.off('messages_deleted', handleMessagesDeleted);
+    chatWebSocket.off('attachment_uploaded', handleAttachmentUploaded);
+    chatWebSocket.off('attachment_downloaded', handleAttachmentDownloaded);
     chatWebSocket.off('notification');
     chatWebSocket.off('error', handleWebSocketError);
     
@@ -219,6 +292,8 @@ function ChatWindow() {
     chatWebSocket.on('cipher_acknowledged', handleCipherAcknowledged);
     chatWebSocket.on('chat_terminated', handleChatTerminated);
     chatWebSocket.on('messages_deleted', handleMessagesDeleted);
+    chatWebSocket.on('attachment_uploaded', handleAttachmentUploaded);
+    chatWebSocket.on('attachment_downloaded', handleAttachmentDownloaded);
     chatWebSocket.on('notification', (msg) => {
       // Note: chat_terminated is handled by the direct handler above
       // We don't need to handle it again here to avoid duplicate alerts
@@ -275,11 +350,13 @@ function ChatWindow() {
       chatWebSocket.off('cipher_acknowledged', handleCipherAcknowledged);
       chatWebSocket.off('chat_terminated', handleChatTerminated);
       chatWebSocket.off('messages_deleted', handleMessagesDeleted);
+      chatWebSocket.off('attachment_uploaded', handleAttachmentUploaded);
+      chatWebSocket.off('attachment_downloaded', handleAttachmentDownloaded);
       chatWebSocket.off('notification');
       chatWebSocket.off('error', handleWebSocketError);
       // Don't disconnect - other components might be using it
     };
-  }, [sessionId, accessToken, handleNewMessage, handleMessageSent, handleCipherReset, handleCipherAcknowledged, handleChatTerminated, handleMessagesDeleted, handleWebSocketError]);
+  }, [sessionId, accessToken, handleNewMessage, handleMessageSent, handleCipherReset, handleCipherAcknowledged, handleChatTerminated, handleMessagesDeleted, handleAttachmentUploaded, handleAttachmentDownloaded, handleWebSocketError]);
 
   // Note: Message removal is now handled by the backend when new messages arrive
   // Messages are only deleted when BOTH participants have read them
@@ -463,11 +540,185 @@ function ChatWindow() {
       console.log(`[ChatWindow] Messages:`, sortedMessages.map(m => `id=${m.id}, order=${m.message_order}, sender=${m.sender_id}`));
       // IMPORTANT: Set ALL messages from server, regardless of sender - both participants must see identical screens
       setMessages(sortedMessages);
+      
+      // Fetch attachments for all messages
+      const attachmentPromises = sortedMessages.map(async (message) => {
+        try {
+          const attachmentResponse = await chatsAPI.getMessageAttachment(sessionId, message.id);
+          if (attachmentResponse.data && attachmentResponse.data.id) {
+            return {
+              messageId: message.id,
+              attachment: {
+                id: attachmentResponse.data.id,
+                filename: attachmentResponse.data.filename,
+                fileSize: attachmentResponse.data.file_size,
+                mimeType: attachmentResponse.data.mime_type,
+                downloaded: attachmentResponse.data.downloaded_by_recipient === 1
+              }
+            };
+          }
+        } catch (err) {
+          // Message doesn't have an attachment, ignore error
+          if (err.response?.status !== 404) {
+            console.debug(`[ChatWindow] Error fetching attachment for message ${message.id}:`, err);
+          }
+        }
+        return null;
+      });
+      
+      const attachmentResults = await Promise.all(attachmentPromises);
+      const attachmentsMap = new Map();
+      attachmentResults.forEach(result => {
+        if (result && result.attachment) {
+          attachmentsMap.set(result.messageId, result.attachment);
+        }
+      });
+      
+      if (attachmentsMap.size > 0) {
+        console.log(`[ChatWindow] Loaded ${attachmentsMap.size} attachment(s) for messages`);
+        setMessageAttachments(prev => {
+          const newMap = new Map(prev);
+          attachmentsMap.forEach((attachment, messageId) => {
+            newMap.set(messageId, attachment);
+            console.log(`[ChatWindow] Added attachment for message ${messageId}:`, attachment);
+          });
+          return newMap;
+        });
+      }
     } catch (err) {
       console.error('Error loading messages:', err);
     }
   };
 
+
+  const handleFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file size (10MB limit)
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      setError(`File size exceeds 10MB limit. Selected file: ${(file.size / 1024 / 1024).toFixed(2)}MB`);
+      e.target.value = ''; // Clear input
+      return;
+    }
+
+    // Validate file type (basic check - backend does full validation)
+    const allowedTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'text/csv',
+      'application/csv',
+      'text/comma-separated-values',
+      'text/x-csv',
+      'image/jpeg',
+      'image/png',
+      'image/gif',
+      'image/webp',
+      'video/mp4',
+      'video/x-msvideo',
+      'video/quicktime',
+      'video/x-matroska',
+      'video/webm',
+      'audio/mpeg',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/ogg',
+      'audio/webm',
+      'audio/aac',
+      'audio/flac',
+      'application/zip',
+      'application/x-rar-compressed',
+      'application/x-7z-compressed',
+      'application/x-tar',
+      'application/gzip'
+    ];
+
+    if (!allowedTypes.includes(file.type) && !file.name.toLowerCase().endsWith('.csv')) {
+      setError(`File type not allowed: ${file.type || 'unknown'}`);
+      e.target.value = ''; // Clear input
+      return;
+    }
+
+    setAttachmentFile(file);
+    setError('');
+  };
+
+  const handleAttachmentUpload = async (messageId) => {
+    if (!attachmentFile || !messageId || uploadingAttachment) {
+      return;
+    }
+
+    setUploadingAttachment(true);
+    setError('');
+
+    try {
+      const response = await chatsAPI.uploadAttachment(sessionId, messageId, attachmentFile);
+      console.log('[ChatWindow] Attachment uploaded successfully');
+      
+      // Add attachment to local state so sender can see it too
+      if (response.data && response.data.id) {
+        setMessageAttachments(prev => {
+          const newMap = new Map(prev);
+          newMap.set(messageId, {
+            id: response.data.id,
+            filename: response.data.filename,
+            fileSize: response.data.file_size,
+            mimeType: response.data.mime_type,
+            downloaded: false
+          });
+          return newMap;
+        });
+      }
+      
+      setAttachmentFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    } catch (err) {
+      console.error('Error uploading attachment:', err);
+      setError(err.response?.data?.message || 'Failed to upload attachment');
+    } finally {
+      setUploadingAttachment(false);
+    }
+  };
+
+  const handleAttachmentDownload = async (messageId, attachmentId) => {
+    try {
+      const response = await chatsAPI.downloadAttachment(sessionId, messageId, attachmentId);
+      
+      // Get attachment metadata to determine filename
+      const attachment = messageAttachments.get(messageId);
+      const filename = attachment?.filename || 'attachment';
+
+      // Create blob URL and trigger download
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      // Remove attachment from UI immediately (backend already deleted it and notified sender via WebSocket)
+      // The WebSocket event will also trigger removal, but we do it here for immediate feedback
+      setMessageAttachments(prev => {
+        const newMap = new Map(prev);
+        newMap.delete(messageId);
+        return newMap;
+      });
+      console.log(`[ChatWindow] Attachment ${attachmentId} downloaded and removed from message ${messageId}`);
+    } catch (err) {
+      console.error('Error downloading attachment:', err);
+      setError(err.response?.data?.message || 'Failed to download attachment');
+    }
+  };
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -482,11 +733,14 @@ function ChatWindow() {
     setError('');
 
     try {
+      let sentMessageId = null;
+      
       // Try WebSocket first if connected
       if (chatWebSocket.isConnected()) {
         console.log('[ChatWindow] Sending message via WebSocket:', messageText);
         chatWebSocket.sendMessage(messageText, cipherKey);
         // Message will appear via 'new_message' WebSocket event
+        // We'll need to wait for the message ID to upload attachment
       } else {
         // Fallback to REST API if WebSocket not available
         console.log('[ChatWindow] WebSocket not connected, using REST API fallback');
@@ -494,6 +748,7 @@ function ChatWindow() {
         
         // Add message to state immediately
         if (response.data.chatMessage) {
+          sentMessageId = response.data.chatMessage.id;
           const currentUserId = parseInt(JSON.parse(localStorage.getItem('user') || '{}').id || '0');
           setMessages(prev => {
             const updated = [...prev, {
@@ -510,6 +765,17 @@ function ChatWindow() {
               return new Date(a.created_at) - new Date(b.created_at);
             });
           });
+        }
+      }
+
+      // Upload attachment if one was selected
+      if (attachmentFile) {
+        // If we have the message ID, upload immediately
+        if (sentMessageId) {
+          await handleAttachmentUpload(sentMessageId);
+        } else {
+          // If using WebSocket, wait for message_sent event to get the message ID
+          // We'll handle this in handleMessageSent
         }
       }
     } catch (err) {
@@ -612,6 +878,7 @@ function ChatWindow() {
     const readSet = readLines.get(message.id) || new Set();
     const currentUserId = parseInt(JSON.parse(localStorage.getItem('user') || '{}').id || '0');
     const isOwnMessage = message.sender_id === currentUserId;
+    const attachment = messageAttachments.get(message.id);
     
     // Get username for the sender
     let senderUsername = 'Unknown';
@@ -683,6 +950,34 @@ function ChatWindow() {
               </div>
             );
           })}
+          
+          {/* Attachment indicator - shown to both sender and recipient */}
+          {attachment && !attachment.downloaded && (
+            <div className={`mt-2 pt-2 border-t ${isOwnMessage ? 'border-blue-400' : 'border-gray-300 dark:border-gray-600'}`}>
+              <div className={`flex items-center justify-between mb-1 ${isOwnMessage ? 'text-white' : ''}`}>
+                <div className="flex items-center space-x-2">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                  </svg>
+                  <span className="text-xs truncate max-w-[200px]">{attachment.filename}</span>
+                  <span className={`text-xs ${isOwnMessage ? 'opacity-90' : 'opacity-75'}`}>
+                    ({(attachment.fileSize / 1024).toFixed(1)} KB)
+                  </span>
+                </div>
+                {!isOwnMessage && (
+                  <button
+                    onClick={() => handleAttachmentDownload(message.id, attachment.id)}
+                    className="px-2 py-1 text-xs bg-blue-600 dark:bg-blue-700 text-white rounded hover:bg-blue-700 dark:hover:bg-blue-600"
+                  >
+                    Download
+                  </button>
+                )}
+              </div>
+              <p className={`text-xs italic mt-1 ${isOwnMessage ? 'text-white opacity-90' : 'opacity-75'}`}>
+                Note: File will be deleted from chat once downloaded.
+              </p>
+            </div>
+          )}
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
           {timestampText}
@@ -822,21 +1117,66 @@ function ChatWindow() {
 
       {/* Message Input */}
       <form onSubmit={handleSendMessage} className="border-t border-gray-200 dark:border-gray-700 p-4">
+        {attachmentFile && (
+          <div className="mb-2 flex items-center justify-between bg-blue-50 dark:bg-blue-900/20 px-3 py-2 rounded-lg">
+            <div className="flex items-center space-x-2">
+              <svg className="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+              </svg>
+              <span className="text-sm text-gray-700 dark:text-gray-300 truncate max-w-[300px]">
+                {attachmentFile.name} ({(attachmentFile.size / 1024).toFixed(1)} KB)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAttachmentFile(null);
+                if (fileInputRef.current) {
+                  fileInputRef.current.value = '';
+                }
+              }}
+              className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        )}
         <div className="flex space-x-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            onChange={handleFileSelect}
+            className="hidden"
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.jpg,.jpeg,.png,.gif,.webp,.mp4,.avi,.mov,.mkv,.webm,.mp3,.wav,.ogg,.aac,.flac,.zip,.rar,.7z,.tar,.gz"
+            disabled={sending || !cipherKey || cipherResetPending || uploadingAttachment}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={sending || !cipherKey || cipherResetPending || uploadingAttachment}
+            className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            title="Attach file (10MB max)"
+          >
+            <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+            </svg>
+          </button>
           <input
             type="text"
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             placeholder="Type a message..."
             className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-            disabled={sending || !cipherKey || cipherResetPending}
+            disabled={sending || !cipherKey || cipherResetPending || uploadingAttachment}
           />
           <button
             type="submit"
-            disabled={sending || !newMessage.trim() || !cipherKey || cipherResetPending}
+            disabled={sending || (!newMessage.trim() && !attachmentFile) || !cipherKey || cipherResetPending || uploadingAttachment}
             className="px-6 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {sending ? 'Sending...' : 'Send'}
+            {uploadingAttachment ? 'Uploading...' : sending ? 'Sending...' : 'Send'}
           </button>
         </div>
       </form>

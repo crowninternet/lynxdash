@@ -1,6 +1,7 @@
 import db from '../config/database.js';
 import { generateChatCipherKey, encryptCipherKeyForStorage, decryptCipherKeyFromStorage } from '../services/chatEncryption.js';
 import User from './User.js';
+import { notifyUser } from '../utils/websocket.js';
 
 class ChatSession {
   /**
@@ -318,16 +319,145 @@ class ChatSession {
   }
   
   /**
-   * Delete expired chat sessions (older than 24 hours)
+   * Delete inactive chat sessions (no activity for 5 minutes)
+   * Also checks if sessions have active WebSocket connections
+   * @param {Map} sessionConnections - Map of sessionId -> Set of WebSocket connections (optional, for checking active connections)
+   * @param {boolean} onStartup - If true, terminate all sessions without active connections (not just 5+ minutes old)
    * @returns {number} - Number of sessions deleted
    */
-  static deleteExpired() {
-    const stmt = db.prepare(`
-      DELETE FROM chat_sessions
-      WHERE created_at < datetime('now', '-24 hours')
+  static deleteExpired(sessionConnections = null, onStartup = false) {
+    // On startup, get ALL active sessions (not just 5+ minutes old)
+    // Otherwise, only get sessions inactive for 5+ minutes
+    const inactiveSessionsStmt = onStartup 
+      ? db.prepare(`
+          SELECT id, initiator_id, status, updated_at
+          FROM chat_sessions
+          WHERE status != 'closed'
+        `)
+      : db.prepare(`
+          SELECT id, initiator_id, status, updated_at
+          FROM chat_sessions
+          WHERE status != 'closed'
+          AND updated_at < datetime('now', '-5 minutes')
+        `);
+    const inactiveSessions = inactiveSessionsStmt.all();
+    
+    if (inactiveSessions.length === 0) {
+      return 0;
+    }
+    
+    console.log(`[ChatSession] Found ${inactiveSessions.length} inactive session(s) to check for termination`);
+    
+    // Terminate each inactive session (this will delete all associated data)
+    let deletedCount = 0;
+    for (const session of inactiveSessions) {
+      try {
+        // Check if session has active WebSocket connections
+        // If sessionConnections is provided and session has active connections, skip termination
+        if (sessionConnections && sessionConnections.has(session.id)) {
+          const connections = sessionConnections.get(session.id);
+          if (connections && connections.size > 0) {
+            console.log(`[ChatSession] Skipping session ${session.id} - has ${connections.size} active WebSocket connection(s)`);
+            continue;
+          }
+        }
+        
+        // Get session with participants to notify them
+        const sessionWithParticipants = this.findByIdWithParticipants(session.id);
+        if (!sessionWithParticipants) {
+          // Session already deleted, skip
+          continue;
+        }
+        
+        // Use close method to properly clean up all data and notify participants
+        const result = this.close(session.id, session.initiator_id);
+        if (result && result.success) {
+          deletedCount++;
+          console.log(`[ChatSession] Auto-terminated inactive session ${session.id} (last activity: ${session.updated_at})`);
+          
+          // Notify all participants that the session was auto-terminated due to inactivity
+          if (result.otherParticipantIds && result.otherParticipantIds.length > 0) {
+            const terminationMessage = {
+              type: 'chat_terminated',
+              sessionId: parseInt(session.id),
+              terminatedBy: 'System',
+              message: 'Chat session was automatically terminated due to inactivity (no activity for 5 minutes).'
+            };
+            
+            // Notify initiator
+            notifyUser(session.initiator_id, terminationMessage);
+            
+            // Notify other participants
+            result.otherParticipantIds.forEach(otherUserId => {
+              notifyUser(otherUserId, terminationMessage);
+            });
+          }
+        }
+      } catch (error) {
+        console.error(`[ChatSession] Error terminating inactive session ${session.id}:`, error);
+        // Fallback: direct deletion if close fails
+        try {
+          const deleteStmt = db.prepare('DELETE FROM chat_sessions WHERE id = ?');
+          deleteStmt.run(session.id);
+          deletedCount++;
+        } catch (deleteError) {
+          console.error(`[ChatSession] Error deleting inactive session ${session.id}:`, deleteError);
+        }
+      }
+    }
+    
+    return deletedCount;
+  }
+
+  /**
+   * Terminate all active chat sessions for a user (e.g., on logout)
+   * @param {number} userId - User ID
+   * @returns {number} - Number of sessions terminated
+   */
+  static terminateAllForUser(userId) {
+    // Get all active sessions for this user
+    const sessionsStmt = db.prepare(`
+      SELECT DISTINCT cs.id, cs.initiator_id
+      FROM chat_sessions cs
+      JOIN chat_participants cp ON cs.id = cp.chat_session_id
+      WHERE cp.user_id = ? AND cs.status != 'closed'
     `);
-    const result = stmt.run();
-    return result.changes;
+    const sessions = sessionsStmt.all(userId);
+    
+    if (sessions.length === 0) {
+      return 0;
+    }
+    
+    console.log(`[ChatSession] Terminating ${sessions.length} active session(s) for user ${userId} (logout)`);
+    
+    let terminatedCount = 0;
+    for (const session of sessions) {
+      try {
+        const result = this.close(session.id, userId);
+        if (result && result.success) {
+          terminatedCount++;
+          console.log(`[ChatSession] Terminated session ${session.id} for user ${userId} (logout)`);
+          
+          // Notify other participants
+          if (result.otherParticipantIds && result.otherParticipantIds.length > 0) {
+            const terminationMessage = {
+              type: 'chat_terminated',
+              sessionId: parseInt(session.id),
+              terminatedBy: 'System',
+              message: 'Chat session was terminated because the other participant logged out.'
+            };
+            
+            result.otherParticipantIds.forEach(otherUserId => {
+              notifyUser(otherUserId, terminationMessage);
+            });
+          }
+        }
+      } catch (error) {
+        console.error(`[ChatSession] Error terminating session ${session.id} for user ${userId}:`, error);
+      }
+    }
+    
+    return terminatedCount;
   }
 }
 

@@ -319,6 +319,18 @@ try {
   }
 }
 
+// Run chat attachments migration if table doesn't exist
+try {
+  const chatAttachmentsMigrationPath = join(__dirname, '../../migrations/add_chat_attachments.sql');
+  const chatAttachmentsMigrationSQL = readFileSync(chatAttachmentsMigrationPath, 'utf8');
+  db.exec(chatAttachmentsMigrationSQL);
+} catch (error) {
+  // Table might already exist, ignore error
+  if (!error.message.includes('already exists')) {
+    console.warn('Chat attachments migration warning:', error.message);
+  }
+}
+
 console.log('Database initialized successfully');
 
 export default db;

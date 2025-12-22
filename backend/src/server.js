@@ -147,7 +147,7 @@ const server = app.listen(PORT, '0.0.0.0', () => {
 });
 
 // Initialize WebSocket server for chat
-import { initializeWebSocketServer } from './utils/websocket.js';
+import { initializeWebSocketServer, getSessionConnections } from './utils/websocket.js';
 initializeWebSocketServer(server);
 
 // Cleanup expired unverified accounts every 5 minutes
@@ -162,17 +162,34 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000); // 5 minutes
 
-// Cleanup expired chat sessions every hour
+// Cleanup inactive chat sessions every 1 minute (sessions inactive for 5+ minutes)
 setInterval(() => {
   try {
-    const deletedCount = ChatSession.deleteExpired();
+    const sessionConnections = getSessionConnections();
+    const deletedCount = ChatSession.deleteExpired(sessionConnections);
     if (deletedCount > 0) {
-      console.log(`Cleaned up ${deletedCount} expired chat session(s)`);
+      console.log(`Cleaned up ${deletedCount} inactive chat session(s) (no activity for 5+ minutes)`);
     }
   } catch (error) {
-    console.error('Error cleaning up expired chat sessions:', error);
+    console.error('Error cleaning up inactive chat sessions:', error);
   }
-}, 60 * 60 * 1000); // 1 hour
+}, 1 * 60 * 1000); // 1 minute
+
+// Also cleanup inactive sessions on server startup (after WebSocket server initializes)
+// On startup, terminate ALL sessions without active connections (users logged out = no connections)
+setTimeout(() => {
+  try {
+    const sessionConnections = getSessionConnections();
+    const startupDeletedCount = ChatSession.deleteExpired(sessionConnections, true);
+    if (startupDeletedCount > 0) {
+      console.log(`Cleaned up ${startupDeletedCount} chat session(s) on server startup (no active connections)`);
+    } else {
+      console.log('[ChatSession] No inactive sessions to clean up on server startup');
+    }
+  } catch (error) {
+    console.error('Error cleaning up inactive chat sessions on startup:', error);
+  }
+}, 2000); // Wait 2 seconds for WebSocket server to initialize
 
 // Cleanup old read messages every hour
 setInterval(() => {

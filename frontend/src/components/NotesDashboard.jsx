@@ -608,8 +608,18 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
                 </svg>
               </button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   setSaving(true);
+                  
+                  // Call logout API to terminate chat sessions
+                  try {
+                    const { authAPI } = await import('../services/api.js');
+                    await authAPI.logout();
+                  } catch (error) {
+                    console.error('Error calling logout API:', error);
+                    // Continue with logout even if API call fails
+                  }
+                  
                   onLogout();
                   setTimeout(() => {
                     localStorage.removeItem('user');

@@ -63,9 +63,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     // Update currentUser when user prop changes (e.g., after login)
     setCurrentUser(user);
     
-    // If user doesn't have background_image (e.g., loaded from localStorage),
-    // load the full profile to get background_image
-    if (user && !user.background_image) {
+    // Always load the full profile on mount to ensure we have latest data including zip_code
+    // This ensures zip_code and other settings are always up-to-date
+    if (user) {
       loadUserProfile();
     }
   }, [user]); // Run when user prop changes
@@ -187,6 +187,10 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     // Don't set loading to true - render UI immediately
     // This allows the Dashboard to appear instantly while data loads in background
     try {
+      // Always load user profile first to ensure we have latest zip_code and other settings
+      // This is critical for weather widget to use correct zip code
+      await loadUserProfile();
+      
       // Load bookmarks and categories in parallel
       const [bookmarksRes, categoriesRes] = await Promise.all([
         bookmarksAPI.getAll(),
@@ -591,9 +595,19 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
                 </svg>
               </button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   // Optimistic logout - clear UI immediately for instant feedback
                   setSaving(true);
+                  
+                  // Call logout API to terminate chat sessions
+                  try {
+                    const { authAPI } = await import('../services/api.js');
+                    await authAPI.logout();
+                  } catch (error) {
+                    console.error('Error calling logout API:', error);
+                    // Continue with logout even if API call fails
+                  }
+                  
                   // Call onLogout immediately to update parent state
                   onLogout();
                   // Clear storage after small delay for visual feedback
