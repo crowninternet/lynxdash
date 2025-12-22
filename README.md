@@ -38,6 +38,9 @@ A beautiful, modern dashboard application for organizing and accessing frequentl
   - Privacy controls for chat invitations
   - Email notifications for hidden users
   - Session termination with permanent data deletion
+  - Encrypted file attachments (10MB limit, auto-deleted after recipient download)
+  - Sound notifications for chat invitations
+  - Automatic session termination after 5 minutes of inactivity or on logout
 - **Responsive Design**: Modern, mobile-friendly UI built with Tailwind CSS with swipeable category drawer
 - **Performance Optimized**: Client-side filtering, progressive loading, and optimized API calls
 
