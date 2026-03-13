@@ -17,3 +17,4 @@ CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(chat_sessi
 CREATE INDEX IF NOT EXISTS idx_chat_messages_order ON chat_messages(chat_session_id, message_order);
 CREATE INDEX IF NOT EXISTS idx_chat_messages_sender ON chat_messages(sender_id);
 
+

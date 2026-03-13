@@ -93,7 +93,8 @@ class ChatSession {
     const stmt = db.prepare(`
       SELECT DISTINCT cs.id, cs.initiator_id, cs.status, cs.created_at, cs.updated_at,
              u1.username as initiator_username,
-             u2.id as other_user_id, u2.username as other_username
+             u2.id as other_user_id, u2.username as other_username,
+             cp1.joined_at as user_joined_at
       FROM chat_sessions cs
       JOIN chat_participants cp1 ON cs.id = cp1.chat_session_id
       JOIN chat_participants cp2 ON cs.id = cp2.chat_session_id
@@ -126,6 +127,38 @@ class ChatSession {
     `);
     return stmt.all(userId, userId);
   }
+
+  /**
+   * Get pending chat invitations for a user (where they are the recipient, not the initiator)
+   * This includes both pending sessions and recently joined active sessions (within 5 minutes)
+   * to show the badge even after clicking email link
+   * @param {number} userId - User ID
+   * @returns {Array} - Array of pending/recent chat sessions where user is the recipient
+   */
+  static findPendingInvitationsByUserId(userId) {
+    const stmt = db.prepare(`
+      SELECT DISTINCT cs.id, cs.initiator_id, cs.status, cs.created_at, cs.updated_at,
+             u1.username as initiator_username, cp.joined_at
+      FROM chat_sessions cs
+      JOIN chat_participants cp ON cs.id = cp.chat_session_id
+      JOIN users u1 ON cs.initiator_id = u1.id
+      WHERE cp.user_id = ?
+        AND cs.initiator_id != ?
+        AND (
+          cs.status = 'pending'
+          OR (
+            cs.status = 'active'
+            AND cp.joined_at IS NOT NULL
+            AND datetime(cp.joined_at) > datetime('now', '-5 minutes')
+          )
+        )
+        AND cs.status != 'closed'
+      ORDER BY cs.created_at DESC
+    `);
+    const result = stmt.all(userId, userId);
+    console.log(`[ChatSession] findPendingInvitationsByUserId(${userId}): found ${result.length} pending/recent invitation(s)`);
+    return result;
+  }
   
   /**
    * Join a chat session (mark as active)
@@ -152,6 +185,15 @@ class ChatSession {
       WHERE id = ?
     `);
     updateStmt.run(sessionId);
+    
+    // Update participant's joined_at timestamp to track when they actually joined
+    // This helps show the badge for recently joined invitations
+    const updateParticipantStmt = db.prepare(`
+      UPDATE chat_participants
+      SET joined_at = CURRENT_TIMESTAMP
+      WHERE chat_session_id = ? AND user_id = ?
+    `);
+    updateParticipantStmt.run(sessionId, userId);
     
     return this.findById(sessionId);
   }

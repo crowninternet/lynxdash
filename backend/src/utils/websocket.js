@@ -121,6 +121,15 @@ async function handleWebSocketMessage(ws, message, userId) {
       await handleAcknowledgeCipher(ws, message.sessionId, userId);
       break;
     
+    case 'typing_start':
+      console.log(`[WebSocket] Received typing_start event from user ${userId} for session ${message.sessionId}`);
+      await handleTypingStart(ws, message.sessionId, userId);
+      break;
+    
+    case 'typing_stop':
+      await handleTypingStop(ws, message.sessionId, userId);
+      break;
+    
     default:
       ws.send(JSON.stringify({
         type: 'error',
@@ -502,6 +511,98 @@ async function handleAcknowledgeCipher(ws, sessionId, userId) {
       message: 'Failed to acknowledge cipher key'
     }));
   }
+}
+
+/**
+ * Handle typing start
+ */
+async function handleTypingStart(ws, sessionId, userId) {
+  console.log(`[WebSocket] ===== handleTypingStart called: sessionId=${sessionId}, userId=${userId}, ws.currentSessionId=${ws.currentSessionId}`);
+  
+  if (!ws.currentSessionId || ws.currentSessionId !== sessionId) {
+    console.log(`[WebSocket] Typing start rejected: user not in session (currentSessionId: ${ws.currentSessionId}, requested: ${sessionId})`);
+    return; // User must be in the session
+  }
+
+  const session = ChatSession.findByIdWithParticipants(sessionId);
+  if (!session) {
+    console.log(`[WebSocket] Typing start rejected: session ${sessionId} not found`);
+    return;
+  }
+
+  console.log(`[WebSocket] Session ${sessionId} has ${session.participants.length} participants`);
+
+  // Get typing user's username
+  const typingUser = session.participants.find(p => p.user_id === userId);
+  const username = typingUser?.username || typingUser?.email || 'User';
+  console.log(`[WebSocket] Typing user: ${username} (userId: ${userId})`);
+
+  // Notify other participants
+  session.participants.forEach(participant => {
+    if (participant.user_id !== userId) {
+      console.log(`[WebSocket] Checking participant ${participant.user_id} (${participant.username || participant.email})`);
+      if (userConnections.has(participant.user_id)) {
+        const connections = userConnections.get(participant.user_id);
+        console.log(`[WebSocket] Participant ${participant.user_id} has ${connections.size} connection(s)`);
+        for (const participantWs of connections) {
+          console.log(`[WebSocket] Checking connection: currentSessionId=${participantWs.currentSessionId}, target=${sessionId}`);
+          if (participantWs.currentSessionId === sessionId) {
+            try {
+              const typingMessage = {
+                type: 'user_typing',
+                sessionId: parseInt(sessionId),
+                userId,
+                username,
+                isTyping: true
+              };
+              participantWs.send(JSON.stringify(typingMessage));
+              console.log(`[WebSocket] ✓ Sent typing indicator for user ${userId} (${username}) to user ${participant.user_id} in session ${sessionId}`);
+            } catch (err) {
+              console.error(`[WebSocket] Error sending typing indicator:`, err);
+            }
+          } else {
+            console.log(`[WebSocket] Connection for participant ${participant.user_id} not in session ${sessionId} (currentSessionId: ${participantWs.currentSessionId})`);
+          }
+        }
+      } else {
+        console.log(`[WebSocket] Participant ${participant.user_id} not connected`);
+      }
+    }
+  });
+}
+
+/**
+ * Handle typing stop
+ */
+async function handleTypingStop(ws, sessionId, userId) {
+  if (!ws.currentSessionId || ws.currentSessionId !== sessionId) {
+    return;
+  }
+
+  const session = ChatSession.findByIdWithParticipants(sessionId);
+  if (!session) return;
+
+  // Notify other participants
+  session.participants.forEach(participant => {
+    if (participant.user_id !== userId && userConnections.has(participant.user_id)) {
+      const connections = userConnections.get(participant.user_id);
+      for (const participantWs of connections) {
+        if (participantWs.currentSessionId === sessionId) {
+          try {
+            participantWs.send(JSON.stringify({
+              type: 'user_typing',
+              sessionId: parseInt(sessionId),
+              userId,
+              isTyping: false
+            }));
+            console.log(`[WebSocket] Sent typing stop for user ${userId} to user ${participant.user_id}`);
+          } catch (err) {
+            console.error(`[WebSocket] Error sending typing stop:`, err);
+          }
+        }
+      }
+    }
+  });
 }
 
 /**

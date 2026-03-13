@@ -249,6 +249,52 @@ class ChatWebSocket {
   }
 
   /**
+   * Send typing start indicator
+   * @param {number} sessionId - Chat session ID (optional, uses currentSessionId if not provided)
+   */
+  sendTypingStart(sessionId = null) {
+    if (!this.isConnected()) {
+      console.error('[ChatWS] Not connected, cannot send typing indicator');
+      return;
+    }
+    
+    const targetSessionId = sessionId || this.currentSessionId;
+    if (!targetSessionId) {
+      console.error('[ChatWS] No session ID provided for typing indicator');
+      return;
+    }
+
+    console.log('[ChatWS] Sending typing start indicator for session:', targetSessionId);
+    this.send({
+      type: 'typing_start',
+      sessionId: targetSessionId
+    });
+  }
+
+  /**
+   * Send typing stop indicator
+   * @param {number} sessionId - Chat session ID (optional, uses currentSessionId if not provided)
+   */
+  sendTypingStop(sessionId = null) {
+    if (!this.isConnected()) {
+      console.error('[ChatWS] Not connected, cannot send typing stop');
+      return;
+    }
+    
+    const targetSessionId = sessionId || this.currentSessionId;
+    if (!targetSessionId) {
+      console.error('[ChatWS] No session ID provided for typing stop');
+      return;
+    }
+
+    console.log('[ChatWS] Sending typing stop indicator for session:', targetSessionId);
+    this.send({
+      type: 'typing_stop',
+      sessionId: targetSessionId
+    });
+  }
+
+  /**
    * Send raw message
    * @param {Object} message - Message object
    */

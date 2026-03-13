@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useDrop } from 'react-dnd';
 import { useNavigate } from 'react-router-dom';
 import CategorySidebar from './CategorySidebar';
@@ -8,7 +8,7 @@ import BookmarkForm from './BookmarkForm';
 import UserSettings from './UserSettings';
 import LoadingOverlay from './LoadingOverlay';
 import ChatInviteModal from './ChatInviteModal';
-import { bookmarksAPI, categoriesAPI, userAPI } from '../services/api';
+import { bookmarksAPI, categoriesAPI, userAPI, chatsAPI } from '../services/api';
 import lynxLogoWhite from '../lynx-white.svg';
 import lynxLogo from '../lynx.svg';
 
@@ -23,6 +23,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const [showChatInvite, setShowChatInvite] = useState(false);
   const [editingBookmark, setEditingBookmark] = useState(null);
   const [currentUser, setCurrentUser] = useState(user);
+  const [pendingChatInvitations, setPendingChatInvitations] = useState([]);
   const [loading, setLoading] = useState(false); // Start as false - render immediately
   const [saving, setSaving] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
@@ -54,13 +55,14 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
     // Use setTimeout to defer data loading slightly, allowing UI to render first
     const timer = setTimeout(() => {
       loadData();
-    }, 0); // Defer to next tick, allowing React to render first
+    }, 0); // Defer to next tick, allowing UI to render first
     
     return () => clearTimeout(timer);
   }, []); // Empty dependency array - only run once on mount
 
   useEffect(() => {
     // Update currentUser when user prop changes (e.g., after login)
+    console.log('[Dashboard] User prop changed:', user?.id, user?.username);
     setCurrentUser(user);
     
     // Always load the full profile on mount to ensure we have latest data including zip_code
@@ -69,6 +71,88 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       loadUserProfile();
     }
   }, [user]); // Run when user prop changes
+
+  // Check for pending chat invitations - define before useEffects that use it
+  const checkPendingInvitations = useCallback(async () => {
+    try {
+      console.log('[Dashboard] ===== Checking for pending chat invitations =====');
+      console.log('[Dashboard] Current user ID:', user?.id || currentUser?.id);
+      const response = await chatsAPI.getPendingInvitations();
+      console.log('[Dashboard] Full response object:', response);
+      console.log('[Dashboard] Response status:', response?.status);
+      console.log('[Dashboard] Response data:', JSON.stringify(response?.data, null, 2));
+      const invitations = response?.data?.invitations || [];
+      console.log('[Dashboard] ===== Found', invitations.length, 'pending invitation(s) =====');
+      if (invitations.length > 0) {
+        console.log('[Dashboard] Invitations:', invitations);
+      }
+      setPendingChatInvitations(invitations);
+      console.log('[Dashboard] State updated with', invitations.length, 'invitation(s)');
+    } catch (error) {
+      console.error('[Dashboard] ===== ERROR checking pending chat invitations =====');
+      console.error('[Dashboard] Error object:', error);
+      console.error('[Dashboard] Error message:', error.message);
+      console.error('[Dashboard] Error response:', error.response?.data);
+      console.error('[Dashboard] Error status:', error.response?.status);
+      setPendingChatInvitations([]);
+    }
+  }, [user?.id, currentUser?.id]);
+
+  // Debug: Log state changes for pending invitations
+  useEffect(() => {
+    console.log('[Dashboard] Pending invitations state changed:', pendingChatInvitations?.length || 0, 'items');
+    if (pendingChatInvitations && pendingChatInvitations.length > 0) {
+      console.log('[Dashboard] Badge should be visible with', pendingChatInvitations.length, 'invitation(s)');
+    }
+  }, [pendingChatInvitations]);
+
+  // Check for pending invitations when user prop changes (most reliable)
+  useEffect(() => {
+    console.log('[Dashboard] useEffect triggered for user.id change, user?.id:', user?.id);
+    if (user?.id) {
+      console.log('[Dashboard] User prop detected (ID:', user.id, '), checking pending invitations');
+      // Check immediately
+      checkPendingInvitations();
+      // Also check after a small delay to ensure state is fully set
+      const timer = setTimeout(() => {
+        console.log('[Dashboard] Delayed check (user prop change)');
+        checkPendingInvitations();
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      console.log('[Dashboard] No user.id found, skipping check');
+    }
+  }, [user?.id, checkPendingInvitations]);
+
+  // Check for pending invitations when component mounts, when currentUser changes, and when window regains focus
+  useEffect(() => {
+    console.log('[Dashboard] useEffect for pending invitations check - currentUser:', currentUser?.id);
+    if (currentUser?.id) {
+      console.log('[Dashboard] currentUser exists (ID:', currentUser.id, '), calling checkPendingInvitations');
+      // Check immediately
+      checkPendingInvitations();
+      
+      // Also check after a short delay to catch any timing issues
+      const delayTimer = setTimeout(() => {
+        console.log('[Dashboard] Delayed check for pending invitations');
+        checkPendingInvitations();
+      }, 500);
+      
+      // Refresh pending invitations when window regains focus (user returns to tab)
+      const handleFocus = () => {
+        console.log('[Dashboard] Window focus - checking pending invitations');
+        checkPendingInvitations();
+      };
+      
+      window.addEventListener('focus', handleFocus);
+      return () => {
+        clearTimeout(delayTimer);
+        window.removeEventListener('focus', handleFocus);
+      };
+    } else {
+      console.log('[Dashboard] currentUser is null/undefined, skipping pending invitations check');
+    }
+  }, [currentUser?.id, checkPendingInvitations]);
 
   // Reload user profile when settings modal closes to ensure zip_code is updated
   useEffect(() => {
@@ -560,14 +644,38 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             <div className="flex items-center gap-1 sm:gap-2 md:gap-4 flex-shrink-0">
               {/* Chat invite button */}
               <button
-                onClick={() => setShowChatInvite(true)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  console.log('[Dashboard] ===== CHAT ICON CLICKED =====');
+                  console.log('[Dashboard] Pending invitations:', pendingChatInvitations);
+                  console.log('[Dashboard] Navigating to /chat');
+                  // Always navigate to /chat screen (users can invite from there)
+                  navigate('/chat');
+                }}
                 className="p-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0 relative z-10"
-                title="Start Chat"
-                aria-label="Start Chat"
+                title={pendingChatInvitations.length > 0 ? `${pendingChatInvitations.length} pending invitation(s)` : "Chat"}
+                aria-label={pendingChatInvitations.length > 0 ? `${pendingChatInvitations.length} pending invitation(s)` : "Chat"}
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                 </svg>
+                {/* Red badge indicator for pending invitations */}
+                {pendingChatInvitations && pendingChatInvitations.length > 0 && (
+                  <span 
+                    className="absolute top-0 right-0 block h-6 w-6 rounded-full bg-red-600 border-2 border-white dark:border-gray-900 z-50 flex items-center justify-center shadow-xl animate-pulse" 
+                    title={`${pendingChatInvitations.length} pending invitation(s)`}
+                    style={{ 
+                      minWidth: '24px', 
+                      minHeight: '24px',
+                      transform: 'translate(30%, -30%)',
+                      fontSize: '11px',
+                      lineHeight: '1'
+                    }}
+                  >
+                    <span className="text-white font-extrabold leading-none">{pendingChatInvitations.length}</span>
+                  </span>
+                )}
               </button>
               {/* Mobile gear icon - visible on small screens only */}
               <button

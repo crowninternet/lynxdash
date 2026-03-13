@@ -39,3 +39,4 @@ for (const user of users) {
 console.log(`\nCleaned up ${cleanedCount} invalid background image reference(s)`);
 db.close();
 
+

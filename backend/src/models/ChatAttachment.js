@@ -218,3 +218,4 @@ class ChatAttachment {
 
 export default ChatAttachment;
 
+

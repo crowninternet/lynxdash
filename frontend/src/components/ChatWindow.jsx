@@ -23,9 +23,13 @@ function ChatWindow() {
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState(null);
   const [messageAttachments, setMessageAttachments] = useState(new Map()); // messageId -> attachment metadata
+  const [otherUserTyping, setOtherUserTyping] = useState(null); // { username, userId } or null
   const isTerminatingRef = useRef(false); // Use ref to track termination status immediately
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const typingSentRef = useRef(false);
+  const typingDelayTimeoutRef = useRef(null);
   const accessToken = localStorage.getItem('accessToken');
 
   // Define handlers with useCallback to ensure stable references
@@ -71,6 +75,13 @@ function ChatWindow() {
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
       }, 100);
+      
+      // Clear typing indicator when other user sends a message
+      const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+      const currentUserId = parseInt(currentUser?.id || '0');
+      if (wsMessage.message.sender_id !== currentUserId) {
+        setOtherUserTyping(null);
+      }
     }
   }, [sessionId]);
 
@@ -265,6 +276,60 @@ function ChatWindow() {
     }
   }, []);
 
+  const handleUserTyping = useCallback((wsMessage) => {
+    console.log('[ChatWindow] ===== USER TYPING EVENT RECEIVED =====', wsMessage);
+    console.log('[ChatWindow] isTyping:', wsMessage.isTyping);
+    console.log('[ChatWindow] userId:', wsMessage.userId);
+    console.log('[ChatWindow] username:', wsMessage.username);
+    
+    if (wsMessage.isTyping) {
+      // Get username - use the username from the message first, then try session
+      let username = wsMessage.username || 'User';
+      
+      // Try to get username from current session state if not provided
+      setSession(currentSession => {
+        if (!username || username === 'User') {
+          if (currentSession?.participants) {
+            const typingUser = currentSession.participants.find(p => p.user_id === wsMessage.userId);
+            if (typingUser) {
+              username = typingUser.username || typingUser.email || 'User';
+              console.log('[ChatWindow] Found username from session:', username);
+            }
+          }
+        }
+        return currentSession;
+      });
+      
+      // Set typing indicator immediately
+      console.log(`[ChatWindow] ✓ Setting typing indicator for user ${wsMessage.userId} (${username})`);
+      setOtherUserTyping({
+        username,
+        userId: wsMessage.userId
+      });
+      
+      // Auto-hide after 5 seconds if no message arrives
+      setTimeout(() => {
+        setOtherUserTyping(prev => {
+          // Only clear if it's still the same user
+          if (prev && prev.userId === wsMessage.userId) {
+            console.log(`[ChatWindow] Auto-hiding typing indicator for user ${wsMessage.userId}`);
+            return null;
+          }
+          return prev;
+        });
+      }, 5000);
+    } else {
+      // Stop typing
+      console.log(`[ChatWindow] Clearing typing indicator for user ${wsMessage.userId}`);
+      setOtherUserTyping(prev => {
+        if (prev && prev.userId === wsMessage.userId) {
+          return null;
+        }
+        return prev;
+      });
+    }
+  }, []);
+
   useEffect(() => {
     loadSession();
     
@@ -283,6 +348,7 @@ function ChatWindow() {
     chatWebSocket.off('messages_deleted', handleMessagesDeleted);
     chatWebSocket.off('attachment_uploaded', handleAttachmentUploaded);
     chatWebSocket.off('attachment_downloaded', handleAttachmentDownloaded);
+    chatWebSocket.off('user_typing', handleUserTyping);
     chatWebSocket.off('notification');
     chatWebSocket.off('error', handleWebSocketError);
     
@@ -294,6 +360,7 @@ function ChatWindow() {
     chatWebSocket.on('messages_deleted', handleMessagesDeleted);
     chatWebSocket.on('attachment_uploaded', handleAttachmentUploaded);
     chatWebSocket.on('attachment_downloaded', handleAttachmentDownloaded);
+    chatWebSocket.on('user_typing', handleUserTyping);
     chatWebSocket.on('notification', (msg) => {
       // Note: chat_terminated is handled by the direct handler above
       // We don't need to handle it again here to avoid duplicate alerts
@@ -352,11 +419,29 @@ function ChatWindow() {
       chatWebSocket.off('messages_deleted', handleMessagesDeleted);
       chatWebSocket.off('attachment_uploaded', handleAttachmentUploaded);
       chatWebSocket.off('attachment_downloaded', handleAttachmentDownloaded);
+      chatWebSocket.off('user_typing', handleUserTyping);
       chatWebSocket.off('notification');
       chatWebSocket.off('error', handleWebSocketError);
+      
+      // Cleanup typing indicators
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+      if (typingDelayTimeoutRef.current) {
+        clearTimeout(typingDelayTimeoutRef.current);
+      }
+      if (typingSentRef.current && chatWebSocket.isConnected() && sessionId) {
+        chatWebSocket.sendTypingStop(sessionId);
+        typingSentRef.current = false;
+      }
       // Don't disconnect - other components might be using it
     };
-  }, [sessionId, accessToken, handleNewMessage, handleMessageSent, handleCipherReset, handleCipherAcknowledged, handleChatTerminated, handleMessagesDeleted, handleAttachmentUploaded, handleAttachmentDownloaded, handleWebSocketError]);
+  }, [sessionId, accessToken, handleNewMessage, handleMessageSent, handleCipherReset, handleCipherAcknowledged, handleChatTerminated, handleMessagesDeleted, handleAttachmentUploaded, handleAttachmentDownloaded, handleUserTyping, handleWebSocketError]);
+
+  // Debug: Log when otherUserTyping state changes
+  useEffect(() => {
+    console.log('[ChatWindow] otherUserTyping state changed:', otherUserTyping);
+  }, [otherUserTyping]);
 
   // Note: Message removal is now handled by the backend when new messages arrive
   // Messages are only deleted when BOTH participants have read them
@@ -725,6 +810,18 @@ function ChatWindow() {
     
     if (!newMessage.trim() || !cipherKey || sending) {
       return;
+    }
+
+    // Stop typing indicator when message is sent
+    if (typingSentRef.current && chatWebSocket.isConnected() && sessionId) {
+      chatWebSocket.sendTypingStop(sessionId);
+      typingSentRef.current = false;
+    }
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+    if (typingDelayTimeoutRef.current) {
+      clearTimeout(typingDelayTimeoutRef.current);
     }
 
     const messageText = newMessage.trim();
@@ -1105,6 +1202,12 @@ function ChatWindow() {
         ) : (
           messages.map(renderMessage)
         )}
+        {/* Typing Indicator */}
+        {otherUserTyping && (
+          <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400 italic animate-pulse bg-gray-50 dark:bg-gray-800/50 border-t border-gray-200 dark:border-gray-700">
+            <span className="inline-block">✎ {otherUserTyping.username} is typing...</span>
+          </div>
+        )}
         <div ref={messagesEndRef} />
       </div>
 
@@ -1166,7 +1269,75 @@ function ChatWindow() {
           <input
             type="text"
             value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setNewMessage(value);
+              
+              // Send typing indicator when user starts typing (after 500ms delay)
+              if (value.trim() && chatWebSocket.isConnected() && sessionId && cipherKey) {
+                console.log('[ChatWindow] User typing detected, typingSentRef:', typingSentRef.current);
+                
+                // Clear existing delay timeout
+                if (typingDelayTimeoutRef.current) {
+                  clearTimeout(typingDelayTimeoutRef.current);
+                  typingDelayTimeoutRef.current = null;
+                }
+                
+                if (!typingSentRef.current) {
+                  console.log('[ChatWindow] Setting up typing start timeout (500ms delay)');
+                  // Capture sessionId in closure to ensure it's available in timeout
+                  const capturedSessionId = sessionId;
+                  // Wait 500ms before sending "typing" to avoid spamming
+                  typingDelayTimeoutRef.current = setTimeout(() => {
+                    console.log('[ChatWindow] Typing start timeout fired, checking conditions...');
+                    console.log('[ChatWindow] WebSocket connected:', chatWebSocket.isConnected());
+                    console.log('[ChatWindow] SessionId (captured):', capturedSessionId);
+                    console.log('[ChatWindow] SessionId (current):', sessionId);
+                    if (chatWebSocket.isConnected() && capturedSessionId) {
+                      console.log('[ChatWindow] Conditions met, sending typing start');
+                      chatWebSocket.sendTypingStart(capturedSessionId);
+                      typingSentRef.current = true;
+                      console.log('[ChatWindow] ✓ Typing start sent, typingSentRef set to true');
+                    } else {
+                      console.log('[ChatWindow] ✗ Conditions not met: connected=', chatWebSocket.isConnected(), 'sessionId=', capturedSessionId);
+                    }
+                  }, 500);
+                } else {
+                  console.log('[ChatWindow] Typing already sent, skipping start');
+                }
+                
+                // Clear existing timeout
+                if (typingTimeoutRef.current) {
+                  clearTimeout(typingTimeoutRef.current);
+                  typingTimeoutRef.current = null;
+                }
+                
+                // Send "stop typing" after 3 seconds of inactivity
+                typingTimeoutRef.current = setTimeout(() => {
+                  console.log('[ChatWindow] Typing inactivity timeout fired (3s)');
+                  if (chatWebSocket.isConnected() && sessionId && typingSentRef.current) {
+                    chatWebSocket.sendTypingStop(sessionId);
+                    typingSentRef.current = false;
+                    console.log('[ChatWindow] Typing stop sent due to inactivity');
+                  }
+                }, 3000);
+              } else if (!value.trim()) {
+                // If input is cleared, stop typing immediately
+                console.log('[ChatWindow] Input cleared, stopping typing');
+                if (typingSentRef.current && chatWebSocket.isConnected() && sessionId) {
+                  chatWebSocket.sendTypingStop(sessionId);
+                  typingSentRef.current = false;
+                }
+                if (typingTimeoutRef.current) {
+                  clearTimeout(typingTimeoutRef.current);
+                  typingTimeoutRef.current = null;
+                }
+                if (typingDelayTimeoutRef.current) {
+                  clearTimeout(typingDelayTimeoutRef.current);
+                  typingDelayTimeoutRef.current = null;
+                }
+              }
+            }}
             placeholder="Type a message..."
             className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
             disabled={sending || !cipherKey || cipherResetPending || uploadingAttachment}

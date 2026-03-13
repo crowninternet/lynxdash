@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useDrop } from 'react-dnd';
 import { useNavigate } from 'react-router-dom';
 import NoteCategorySidebar from './NoteCategorySidebar';
@@ -10,7 +10,7 @@ import ShareNoteModal from './ShareNoteModal';
 import UserSettings from './UserSettings';
 import LoadingOverlay from './LoadingOverlay';
 import ChatInviteModal from './ChatInviteModal';
-import { notesAPI, noteCategoriesAPI, userAPI, noteAttachmentsAPI } from '../services/api';
+import { notesAPI, noteCategoriesAPI, userAPI, noteAttachmentsAPI, chatsAPI } from '../services/api';
 import lynxLogoWhite from '../lynx-white.svg';
 import lynxLogo from '../lynx.svg';
 
@@ -30,6 +30,7 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
   const [viewingNote, setViewingNote] = useState(null);
   const [sharingNote, setSharingNote] = useState(null);
   const [currentUser, setCurrentUser] = useState(user);
+  const [pendingChatInvitations, setPendingChatInvitations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [categoryLoading, setCategoryLoading] = useState(false);
@@ -63,6 +64,21 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
     return () => clearTimeout(timer);
   }, []);
 
+  // Check for pending chat invitations
+  const checkPendingInvitations = useCallback(async () => {
+    try {
+      console.log('[NotesDashboard] Checking for pending chat invitations...');
+      const response = await chatsAPI.getPendingInvitations();
+      console.log('[NotesDashboard] Pending invitations response:', response.data);
+      const invitations = response.data.invitations || [];
+      console.log('[NotesDashboard] Found', invitations.length, 'pending invitation(s)');
+      setPendingChatInvitations(invitations);
+    } catch (error) {
+      console.error('[NotesDashboard] Error checking pending chat invitations:', error);
+      setPendingChatInvitations([]);
+    }
+  }, []);
+
   useEffect(() => {
     setCurrentUser(user);
     
@@ -70,6 +86,34 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
       loadUserProfile();
     }
   }, [user]);
+
+  // Check for pending invitations when user changes
+  useEffect(() => {
+    if (user) {
+      // Small delay to ensure user state is fully set
+      const timer = setTimeout(() => {
+        checkPendingInvitations();
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [user, checkPendingInvitations]);
+
+  // Check for pending invitations when component mounts and when window regains focus
+  useEffect(() => {
+    if (currentUser) {
+      checkPendingInvitations();
+      
+      // Refresh pending invitations when window regains focus (user returns to tab)
+      const handleFocus = () => {
+        checkPendingInvitations();
+      };
+      
+      window.addEventListener('focus', handleFocus);
+      return () => {
+        window.removeEventListener('focus', handleFocus);
+      };
+    }
+  }, [currentUser, checkPendingInvitations]);
 
   // Store background image path in sessionStorage to track when image changes
   // Only use timestamp for cache busting when image was recently updated
@@ -573,14 +617,33 @@ function NotesDashboard({ user, onLogout, onUserUpdate }) {
               </div>
               {/* Chat invite button */}
               <button
-                onClick={() => setShowChatInvite(true)}
-                className="p-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0"
-                title="Start Chat"
-                aria-label="Start Chat"
+                onClick={() => {
+                  // Always navigate to /chat screen (users can invite from there)
+                  navigate('/chat');
+                }}
+                className="p-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors flex-shrink-0 relative z-10"
+                title={pendingChatInvitations.length > 0 ? `${pendingChatInvitations.length} pending invitation(s)` : "Chat"}
+                aria-label={pendingChatInvitations.length > 0 ? `${pendingChatInvitations.length} pending invitation(s)` : "Chat"}
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                 </svg>
+                {/* Red badge indicator for pending invitations */}
+                {pendingChatInvitations && pendingChatInvitations.length > 0 && (
+                  <span 
+                    className="absolute top-0 right-0 block h-6 w-6 rounded-full bg-red-600 border-2 border-white dark:border-gray-900 z-50 flex items-center justify-center shadow-xl animate-pulse" 
+                    title={`${pendingChatInvitations.length} pending invitation(s)`}
+                    style={{ 
+                      minWidth: '24px', 
+                      minHeight: '24px',
+                      transform: 'translate(30%, -30%)',
+                      fontSize: '11px',
+                      lineHeight: '1'
+                    }}
+                  >
+                    <span className="text-white font-extrabold leading-none">{pendingChatInvitations.length}</span>
+                  </span>
+                )}
               </button>
               {/* Mobile gear icon - visible on small screens only */}
               <button

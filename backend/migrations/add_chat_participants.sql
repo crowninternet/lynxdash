@@ -16,3 +16,4 @@ CREATE TABLE IF NOT EXISTS chat_participants (
 CREATE INDEX IF NOT EXISTS idx_chat_participants_session ON chat_participants(chat_session_id, user_id);
 CREATE INDEX IF NOT EXISTS idx_chat_participants_user ON chat_participants(user_id);
 
+

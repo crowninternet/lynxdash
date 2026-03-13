@@ -89,3 +89,4 @@ Fixed the zip code default behavior so that the default value (10036 - New York,
 - `frontend/src/components/UserSettings.jsx`
 - `frontend/src/components/Dashboard.jsx`
 
+

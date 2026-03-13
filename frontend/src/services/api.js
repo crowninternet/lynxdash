@@ -308,7 +308,6 @@ export const authAPI = {
     authApi.post('/api/auth/verify-mfa', { mfaToken, code }),
   refresh: (refreshToken) =>
     authApi.post('/api/auth/refresh', { refreshToken }),
-  logout: () => api.post('/api/auth/logout'),
   suspendedUserAction: (userId, action, password) =>
     authApi.post('/api/auth/suspended-user-action', { user_id: userId, action, password }),
   verifyEmail: (userId, code) =>
@@ -336,6 +335,38 @@ export const categoriesAPI = {
   update: (id, data) => api.put(`/api/categories/${id}`, data),
   delete: (id) => api.delete(`/api/categories/${id}`),
   reorder: (categories) => api.post('/api/categories/reorder', { categories }),
+};
+
+export const chatsAPI = {
+  invite: (identifier) => api.post('/api/chats/invite', { identifier }),
+  getSessions: () => api.get('/api/chats/sessions'),
+  getPendingInvitations: () => api.get('/api/chats/pending-invitations'),
+  getSession: (sessionId) => api.get(`/api/chats/${sessionId}`),
+  joinSession: (sessionId) => api.post(`/api/chats/${sessionId}/join`),
+  sendMessage: (sessionId, message, cipherKey) => 
+    api.post(`/api/chats/${sessionId}/messages`, { message, cipherKey }),
+  getMessages: (sessionId) => api.get(`/api/chats/${sessionId}/messages`),
+  resetCipher: (sessionId) => api.post(`/api/chats/${sessionId}/reset-cipher`),
+  acknowledgeCipher: (sessionId) => api.post(`/api/chats/${sessionId}/acknowledge-cipher`),
+  markMessageRead: (sessionId, messageId) => 
+    api.post(`/api/chats/${sessionId}/messages/${messageId}/read`),
+  closeSession: (sessionId) => api.post(`/api/chats/${sessionId}/close`),
+  uploadAttachment: (sessionId, messageId, file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post(`/api/chats/${sessionId}/messages/${messageId}/attachments`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      },
+      timeout: 120000
+    });
+  },
+  getMessageAttachment: (sessionId, messageId) => 
+    api.get(`/api/chats/${sessionId}/messages/${messageId}/attachments`),
+  downloadAttachment: (sessionId, messageId, attachmentId) =>
+    api.get(`/api/chats/${sessionId}/messages/${messageId}/attachments/${attachmentId}/download`, {
+      responseType: 'blob'
+    }),
 };
 
 export const userAPI = {
@@ -383,14 +414,11 @@ export const passwordResetAPI = {
 
 export const weatherAPI = {
   getWeather: (zipCode) => {
-    // Always send zip_code parameter, even if null/empty, so backend knows it's explicitly null
-    // Backend will only use DEFAULT_ZIP when parameter is undefined (not provided)
-    const params = { zip_code: zipCode || null };
+    const params = zipCode ? { zip_code: zipCode } : {};
     return api.get('/api/weather/weather', { params, timeout: 15000 });
   },
   getSettings: (zipCode) => {
-    // Always send zip_code parameter, even if null/empty
-    const params = { zip_code: zipCode || null };
+    const params = zipCode ? { zip_code: zipCode } : {};
     return api.get('/api/weather/settings', { params, timeout: 5000 });
   },
   updateSettings: (settings) => api.put('/api/weather/settings', settings, { timeout: 5000 }),
@@ -477,44 +505,6 @@ export const noteAttachmentsAPI = {
       timeout: 120000 // 120 second timeout for large file downloads
     }),
   delete: (noteId, attachmentId) => api.delete(`/api/notes/${noteId}/attachments/${attachmentId}`),
-};
-
-export const chatsAPI = {
-  invite: (identifier) => api.post('/api/chats/invite', { identifier }),
-  getSessions: () => api.get('/api/chats/sessions'),
-  getSession: (sessionId) => api.get(`/api/chats/${sessionId}`),
-  joinSession: (sessionId) => api.post(`/api/chats/${sessionId}/join`),
-  sendMessage: (sessionId, message, cipherKey) => 
-    api.post(`/api/chats/${sessionId}/messages`, { message, cipherKey }),
-  getMessages: (sessionId) => api.get(`/api/chats/${sessionId}/messages`),
-  resetCipher: (sessionId) => api.post(`/api/chats/${sessionId}/reset-cipher`),
-  acknowledgeCipher: (sessionId) => api.post(`/api/chats/${sessionId}/acknowledge-cipher`),
-  markMessageRead: (sessionId, messageId) => 
-    api.post(`/api/chats/${sessionId}/messages/${messageId}/read`),
-  closeSession: (sessionId) => api.post(`/api/chats/${sessionId}/close`),
-  uploadAttachment: (sessionId, messageId, file) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    return api.post(`/api/chats/${sessionId}/messages/${messageId}/attachments`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      },
-      timeout: 60000, // 60 second timeout for file uploads (10MB limit)
-      onUploadProgress: (progressEvent) => {
-        if (progressEvent.total) {
-          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-          console.log(`Chat attachment upload progress: ${percentCompleted}%`);
-        }
-      }
-    });
-  },
-  getMessageAttachment: (sessionId, messageId) => 
-    api.get(`/api/chats/${sessionId}/messages/${messageId}/attachments`),
-  downloadAttachment: (sessionId, messageId, attachmentId) => 
-    api.get(`/api/chats/${sessionId}/messages/${messageId}/attachments/${attachmentId}/download`, {
-      responseType: 'blob',
-      timeout: 60000 // 60 second timeout for file downloads (10MB limit)
-    }),
 };
 
 export default api;

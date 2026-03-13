@@ -22,3 +22,4 @@ CREATE INDEX IF NOT EXISTS idx_chat_attachments_session ON chat_attachments(chat
 CREATE INDEX IF NOT EXISTS idx_chat_attachments_sender ON chat_attachments(sender_id);
 CREATE INDEX IF NOT EXISTS idx_chat_attachments_downloaded ON chat_attachments(downloaded_by_recipient, downloaded_at);
 
+

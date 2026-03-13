@@ -24,3 +24,4 @@ console.log('New accounts will still get zip_code = "10036" as default.\n');
 
 db.close();
 
+

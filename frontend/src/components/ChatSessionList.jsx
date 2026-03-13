@@ -12,6 +12,10 @@ function ChatSessionList() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  
+  // Get current user ID to determine if they are the recipient
+  const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const currentUserId = currentUser?.id;
 
   useEffect(() => {
     loadSessions();
@@ -120,7 +124,7 @@ function ChatSessionList() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
             <p className="text-lg text-gray-600 dark:text-gray-400 mb-2">No active chat sessions</p>
-            <p className="text-sm text-gray-500 dark:text-gray-500 mb-4">Invite someone to start a secure chat</p>
+            <p className="text-sm text-gray-500 dark:text-gray-500 mb-4">Invite someone to start a secure chat. A chat invite must be to a user in the system.</p>
             <button
               onClick={() => setShowInviteModal(true)}
               className="px-4 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
@@ -142,7 +146,7 @@ function ChatSessionList() {
                       {session.other_username}
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      {session.status === 'active' ? 'Active' : 'Pending'}
+                      {session.initiator_id !== currentUserId && !session.user_joined_at ? 'Click to Join' : 'Active'}
                     </p>
                   </div>
                   <div className="ml-4 flex-shrink-0">

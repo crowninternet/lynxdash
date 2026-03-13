@@ -228,6 +228,23 @@ router.get('/sessions', async (req, res) => {
 });
 
 /**
+ * GET /api/chats/pending-invitations
+ * Get pending chat invitations for the current user (where they are the recipient)
+ */
+router.get('/pending-invitations', async (req, res) => {
+  try {
+    const userId = req.user.id;
+    console.log('[Chats] Fetching pending invitations for user:', userId);
+    const pendingInvitations = ChatSession.findPendingInvitationsByUserId(userId);
+    console.log('[Chats] Found', pendingInvitations.length, 'pending invitation(s) for user', userId);
+    res.json({ invitations: pendingInvitations });
+  } catch (error) {
+    console.error('Error fetching pending chat invitations:', error);
+    res.status(500).json({ message: 'Failed to fetch pending chat invitations', error: error.message });
+  }
+});
+
+/**
  * GET /api/chats/:sessionId
  * Get chat session details
  */
